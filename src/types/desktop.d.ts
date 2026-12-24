@@ -1,0 +1,42 @@
+import type { LoaderType, LogLevel, MinecraftAccount } from './launcher';
+
+export interface DesktopLaunchPayload {
+  version: string;
+  versionType?: 'release' | 'snapshot';
+  loader: LoaderType;
+  ramGb: number;
+  resolution: string;
+  jvmArgs?: string;
+  gameDir: string;
+  expectedAccountId?: string;
+  expectedAccountName?: string;
+  mods: Array<{
+    project_id: string;
+    slug?: string;
+    title?: string;
+    filename?: string;
+    downloadUrl?: string;
+  }>;
+}
+
+export interface SingularityDesktopBridge {
+  isDesktop: true;
+  restoreSession: () => Promise<MinecraftAccount | null>;
+  loginMicrosoft: () => Promise<MinecraftAccount>;
+  logout: () => Promise<{ ok: boolean }>;
+  openModsFolder: (gameDir: string) => Promise<string>;
+  stopMinecraft: () => Promise<{ stopped: boolean }>;
+  launchMinecraft: (payload: DesktopLaunchPayload) => Promise<{ ok: boolean; root: string }>;
+  onProgress: (
+    cb: (data: { stage: string; percent: number; running?: boolean; closed?: boolean }) => void,
+  ) => () => void;
+  onLog: (cb: (data: { level: LogLevel; source: string; message: string }) => void) => () => void;
+}
+
+declare global {
+  interface Window {
+    singularityDesktop?: SingularityDesktopBridge;
+  }
+}
+
+export {};

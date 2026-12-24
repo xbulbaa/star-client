@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Oxanium", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #03050a;
+    color: #eef3fa;
+    font-family: var(--font-sans);
+    overflow: hidden;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(125, 211, 252, 0.28) rgba(255, 255, 255, 0.03);
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: rgba(125, 211, 252, 0.28);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(125, 211, 252, 0.52);
+  }
+}
+
+/* 3D Spatial Perspective Stage */
+.cosmic-stage {
+  perspective: 1400px;
+  perspective-origin: 48% 50%;
+  transform-style: preserve-3d;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+/* Smoked Glacial-Obsidian Glass Surfaces (no backdrop-filter over active WebGL canvas) */
+.obsidian-panel {
+  background: linear-gradient(
+    148deg,
+    rgba(9, 13, 24, 0.86) 0%,
+    rgba(5, 8, 16, 0.8) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.13);
+  box-shadow:
+    0 30px 75px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(56, 189, 248, 0.07),
+    inset 0 1px 0 rgba(224, 242, 254, 0.12);
+}
+
+.obsidian-rail {
+  background: linear-gradient(
+    180deg,
+    rgba(8, 12, 22, 0.86) 0%,
+    rgba(4, 7, 14, 0.82) 100%
+  );
+  border: 1px solid rgba(186, 230, 253, 0.12);
+  box-shadow:
+    12px 24px 60px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(224, 242, 254, 0.1);
+}
+
+.obsidian-sub {
+  background: rgba(186, 230, 253, 0.035);
+  border: 1px solid rgba(186, 230, 253, 0.09);
+}
+
+/* 3D Tab Spatial Transition (vertical + depth orbital drift matching right rail) */
+.tab-plane {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition:
+    transform 680ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 460ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.tab-plane-active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) scale(1);
+  z-index: 2;
+}
+
+.tab-plane-left {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-40px, -110px, -360px) rotateX(16deg) rotateY(10deg) scale(0.84);
+  z-index: 1;
+}
+
+.tab-plane-right {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(-40px, 110px, -360px) rotateX(-16deg) rotateY(10deg) scale(0.84);
+  z-index: 1;
+}
+
+/* Gentle zero-gravity drift for floating panels */
+@keyframes cosmicFloatA {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes cosmicFloatB {
+  0%, 100% {
+    transform: translate3d(0, -3px, 0);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+
+.float-a {
+  animation: cosmicFloatA 7.5s ease-in-out infinite;
+}
+
+.float-b {
+  animation: cosmicFloatB 9s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float-a,
+  .float-b {
+    animation: none !important;
+  }
+
+  .tab-plane {
+    transition-duration: 150ms !important;
+  }
+
+  .tab-plane-left,
+  .tab-plane-right {
+    transform: none !important;
+  }
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Custom Range Slider */
+input[type="range"].cosmic-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(186, 230, 253, 0.16);
+  outline: none;
+}
+
+input[type="range"].cosmic-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #38bdf8;
+  border: 2px solid #e0f2fe;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.72);
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+input[type="range"].cosmic-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"].cosmic-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #38bdf8;
+  border: 2px solid #e0f2fe;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.72);
+  cursor: pointer;
+}

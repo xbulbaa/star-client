@@ -1,0 +1,193 @@
+export type TabId = 'play' | 'mods' | 'cosmetics' | 'logs' | 'settings';
+
+export type SkinPose = 'idle' | 'walk' | 'wave';
+
+export type CapePresetId =
+  | 'none'
+  | 'official'
+  | 'horizon'
+  | 'quasar'
+  | 'obsidian'
+  | 'migrator'
+  | 'creeper'
+  | 'phoenix'
+  | 'amethyst'
+  | 'aurora'
+  | 'blizzard'
+  | 'eclipse'
+  | 'enderman'
+  | 'nether'
+  | 'diamond'
+  | 'sakura'
+  | 'emerald'
+  | 'galaxy'
+  | 'custom';
+
+export type HeadAccessoryId = 'none' | 'halo' | 'crown' | 'visor';
+export type WingsId = 'none' | 'void_wings' | 'ice_wings';
+export type AuraId = 'none' | 'ice_ring' | 'stardust';
+
+export interface CosmeticState {
+  capeId: CapePresetId;
+  customCapeDataUrl: string | null;
+  customSkinDataUrl: string | null;
+  headAccessory: HeadAccessoryId;
+  wings: WingsId;
+  aura: AuraId;
+  armModelOverride: 'auto' | 'classic' | 'slim';
+}
+
+export interface MinecraftAccount {
+  id: string;
+  name: string;
+  model: 'classic' | 'slim';
+  skinUrl: string | null;
+  capeUrl: string | null;
+  authMethod: 'microsoft';
+  loggedInAt: number;
+  offlineFallback?: boolean;
+}
+
+export interface ModrinthHit {
+  project_id: string;
+  slug: string;
+  title: string;
+  description: string;
+  author: string;
+  categories: string[];
+  display_categories?: string[];
+  versions: string[];
+  downloads: number;
+  follows: number;
+  icon_url: string | null;
+  date_created: string;
+  date_modified: string;
+  latest_version?: string;
+  license?: string;
+  project_type: 'mod' | 'shader' | 'resourcepack' | 'modpack';
+  client_side?: string;
+  server_side?: string;
+}
+
+export interface ModrinthVersionFile {
+  url: string;
+  filename: string;
+  primary: boolean;
+  size: number;
+}
+
+export interface ModrinthVersion {
+  id: string;
+  project_id: string;
+  name: string;
+  version_number: string;
+  game_versions: string[];
+  loaders: string[];
+  version_type: 'release' | 'beta' | 'alpha';
+  downloads: number;
+  date_published: string;
+  files: ModrinthVersionFile[];
+}
+
+export interface InstalledMod {
+  project_id: string;
+  slug: string;
+  title: string;
+  author: string;
+  icon_url: string | null;
+  project_type: 'mod' | 'shader' | 'resourcepack' | 'modpack';
+  versionLabel: string;
+  loader: string;
+  enabled: boolean;
+  installedAt: number;
+  downloadUrl?: string;
+  filename?: string;
+}
+
+export type LogLevel = 'INFO' | 'WARN' | 'ERROR' | 'MODS' | 'GAME';
+
+export interface LauncherLog {
+  id: string;
+  timestamp: string;
+  level: LogLevel;
+  source: string;
+  message: string;
+}
+
+export type LoaderType = 'fabric' | 'neoforge' | 'forge' | 'quilt' | 'vanilla';
+
+export type ProfileIconId = 'sparkles' | 'sword' | 'compass' | 'cpu' | 'flame' | 'box';
+export type ProfileAccentId = 'sky' | 'indigo' | 'emerald' | 'amber' | 'rose' | 'violet';
+
+export interface GameProfile {
+  id: string;
+  name: string;
+  version: string;
+  versionType?: 'release' | 'snapshot';
+  loader: LoaderType;
+  lastPlayed?: string;
+  icon?: ProfileIconId;
+  accent?: ProfileAccentId;
+  ramGb?: number;
+  isCustom?: boolean;
+}
+
+export interface LauncherSettings {
+  ramGb: number;
+  resolution: '1280x720' | '1920x1080' | '2560x1440' | 'fullscreen';
+  defaultLoader: LoaderType;
+  jvmArgs: string;
+  gameDir: string;
+  blackHoleIntensity: 'low' | 'balanced' | 'ultra';
+  enable3DTransitions: boolean;
+  autoSwitchLogs: boolean;
+}
+
+export const DEFAULT_SETTINGS: LauncherSettings = {
+  ramGb: 6,
+  resolution: '1920x1080',
+  defaultLoader: 'fabric',
+  jvmArgs: '-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20',
+  gameDir: '~/SingularityLauncher/instances/default',
+  blackHoleIntensity: 'balanced',
+  enable3DTransitions: true,
+  autoSwitchLogs: false,
+};
+
+export const GAME_PROFILES: GameProfile[] = [
+  {
+    id: 'fabric-1-21-4',
+    name: 'Singularity Core',
+    version: '1.21.4',
+    loader: 'fabric',
+    lastPlayed: 'Dzisiaj',
+    icon: 'sparkles',
+    accent: 'sky',
+  },
+  {
+    id: 'neoforge-1-21-1',
+    name: 'Horizon Tech',
+    version: '1.21.1',
+    loader: 'neoforge',
+    lastPlayed: '2 dni temu',
+    icon: 'cpu',
+    accent: 'indigo',
+  },
+  {
+    id: 'forge-1-20-1',
+    name: 'Astral Archive',
+    version: '1.20.1',
+    loader: 'forge',
+    lastPlayed: 'Tydzień temu',
+    icon: 'compass',
+    accent: 'amber',
+  },
+  {
+    id: 'vanilla-1-21-4',
+    name: 'Czysty Vanilla',
+    version: '1.21.4',
+    loader: 'vanilla',
+    icon: 'box',
+    accent: 'emerald',
+  },
+];

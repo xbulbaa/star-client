@@ -1,0 +1,21 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('singularityDesktop', {
+  isDesktop: true,
+  restoreSession: () => ipcRenderer.invoke('singularity:restore-session'),
+  loginMicrosoft: () => ipcRenderer.invoke('singularity:login-microsoft'),
+  logout: () => ipcRenderer.invoke('singularity:logout'),
+  openModsFolder: (gameDir) => ipcRenderer.invoke('singularity:open-mods-folder', gameDir),
+  stopMinecraft: () => ipcRenderer.invoke('singularity:stop-minecraft'),
+  launchMinecraft: (payload) => ipcRenderer.invoke('singularity:launch-minecraft', payload),
+  onProgress: (cb) => {
+    const listener = (_e, data) => cb(data);
+    ipcRenderer.on('singularity:progress', listener);
+    return () => ipcRenderer.removeListener('singularity:progress', listener);
+  },
+  onLog: (cb) => {
+    const listener = (_e, data) => cb(data);
+    ipcRenderer.on('singularity:log', listener);
+    return () => ipcRenderer.removeListener('singularity:log', listener);
+  },
+});

@@ -1,0 +1,625 @@
+const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
+const { execFile } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const https = require('https');
+const os = require('os');
+
+let mainWindow = null;
+let cachedMclcAuth = null;
+let cachedProfile = null;
+let activeGameProcess = null;
+let isLaunchingNow = false;
+
+const SESSION_FILE = () => path.join(app.getPath('userData'), 'ms-session.enc');
+
+function resolveGameDir(rawDir) {
+  if (typeof rawDir !== 'string' || !rawDir.trim()) {
+    return path.join(app.getPath('appData'), '.singularity-launcher');
+  }
+  const expanded = rawDir.startsWith('~')
+    ? path.join(os.homedir(), rawDir.slice(1))
+    : rawDir;
+  return path.resolve(expanded);
+}
+
+function send(channel, payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload);
+  }
+}
+
+function isAllowedHost(rawUrl, allowedHosts) {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' && allowedHosts.includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function fetchJsonHttps(url, allowedHosts) {
+  return new Promise((resolve, reject) => {
+    if (!isAllowedHost(url, allowedHosts)) {
+      reject(new Error('Niedozwolony adres HTTPS'));
+      return;
+    }
+    const req = https.get(
+      url,
+      {
+        timeout: 15000,
+        headers: { 'User-Agent': 'SingularityLauncher/1.0 (desktop)' },
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          data += chunk;
+          if (data.length > 3 * 1024 * 1024) {
+            req.destroy(new Error('Odpowiedź zbyt duża'));
+          }
+        });
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(data));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('Przekroczono czas połączenia')));
+    req.on('error', reject);
+  });
+}
+
+function downloadModJar(url, destPath, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 3) {
+      reject(new Error('Zbyt wiele przekierowań podczas pobierania moda'));
+      return;
+    }
+    if (!isAllowedHost(url, ['cdn.modrinth.com'])) {
+      reject(new Error('Zablokowano pobieranie spoza cdn.modrinth.com'));
+      return;
+    }
+    const tmpPath = `${destPath}.part`;
+    const file = fs.createWriteStream(tmpPath);
+    const req = https.get(
+      url,
+      {
+        timeout: 30000,
+        headers: { 'User-Agent': 'SingularityLauncher/1.0 (desktop)' },
+      },
+      (res) => {
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          file.close();
+          fs.unlink(tmpPath, () => {});
+          downloadModJar(res.headers.location, destPath, redirects + 1).then(resolve, reject);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          file.close();
+          fs.unlink(tmpPath, () => {});
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        res.pipe(file);
+        file.on('finish', () => {
+          file.close(() => {
+            fs.rename(tmpPath, destPath, (err) => {
+              if (err) reject(err);
+              else resolve(destPath);
+            });
+          });
+        });
+      },
+    );
+    req.on('timeout', () => {
+      file.close();
+      fs.unlink(tmpPath, () => {});
+      req.destroy(new Error('Przekroczono czas pobierania moda'));
+    });
+    req.on('error', (err) => {
+      file.close();
+      fs.unlink(tmpPath, () => {});
+      reject(err);
+    });
+  });
+}
+
+function detectJavaMajor() {
+  return new Promise((resolve) => {
+    execFile('java', ['-version'], { timeout: 6000 }, (_err, stdout, stderr) => {
+      const output = `${stdout || ''}\n${stderr || ''}`;
+      const m = output.match(/version "(\d+)(?:\.(\d+))?/i);
+      if (!m) {
+        resolve(null);
+        return;
+      }
+      const first = Number(m[1]);
+      const major = first === 1 && m[2] ? Number(m[2]) : first;
+      resolve(Number.isFinite(major) ? major : null);
+    });
+  });
+}
+
+function requiredJavaForVersion(mcVersion) {
+  const m = String(mcVersion).match(/^1\.(\d+)(?:\.(\d+))?/);
+  if (!m) return 21; // Modern snapshots require Java 21
+  const minor = Number(m[1]);
+  const patch = Number(m[2] || 0);
+  if (minor > 20 || (minor === 20 && patch >= 5)) return 21;
+  if (minor >= 17) return 17;
+  return 8;
+}
+
+function saveEncryptedSession(xboxParentToken, profile) {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    const payload = JSON.stringify({ parentToken: xboxParentToken, profile });
+    const encrypted = safeStorage.encryptString(payload);
+    fs.writeFileSync(SESSION_FILE(), encrypted);
+  } catch {
+    // ignore persistence errors silently
+  }
+}
+
+function clearSavedSession() {
+  cachedMclcAuth = null;
+  cachedProfile = null;
+  try {
+    if (fs.existsSync(SESSION_FILE())) fs.unlinkSync(SESSION_FILE());
+  } catch {
+    // ignore
+  }
+}
+
+function mapProfile(token) {
+  const p = token.profile || {};
+  const skin = Array.isArray(p.skins) ? p.skins.find((s) => s.state === 'ACTIVE') || p.skins[0] : null;
+  const cape = Array.isArray(p.capes) ? p.capes.find((c) => c.state === 'ACTIVE') || p.capes[0] : null;
+  const model = skin && String(skin.variant || '').toUpperCase() === 'SLIM' ? 'slim' : 'classic';
+  return {
+    id: p.id || cachedMclcAuth?.uuid || 'ms-user',
+    name: p.name || cachedMclcAuth?.name || 'Gracz',
+    model,
+    skinUrl: skin?.url || null,
+    capeUrl: cape?.url || null,
+    authMethod: 'microsoft',
+    loggedInAt: Date.now(),
+  };
+}
+
+async function performInteractiveLogin() {
+  const { Auth } = require('msmc');
+  const authManager = new Auth('select_account');
+  const xboxManager = await authManager.launch('electron');
+  const token = await xboxManager.getMinecraft();
+  if (!token || !token.profile || !token.profile.id) {
+    clearSavedSession();
+    throw new Error('To konto Microsoft nie posiada licencji Minecraft: Java Edition.');
+  }
+  const mclcAuth = token.mclc();
+  if (!mclcAuth || !mclcAuth.access_token) {
+    clearSavedSession();
+    throw new Error('Nie udało się uzyskać tokenu dostępu dla Minecraft: Java Edition.');
+  }
+  cachedMclcAuth = mclcAuth;
+  cachedProfile = mapProfile(token);
+  if (typeof xboxManager.save === 'function') {
+    saveEncryptedSession(xboxManager.save(), cachedProfile);
+  }
+  return cachedProfile;
+}
+
+async function ensureFabricProfile(mcVersion, root) {
+  const loaders = await fetchJsonHttps(
+    `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}`,
+    ['meta.fabricmc.net'],
+  );
+  if (!Array.isArray(loaders) || loaders.length === 0) {
+    throw new Error(`Nie znaleziono Fabric Loader dla Minecraft ${mcVersion}.`);
+  }
+  const stable = loaders.find((l) => l?.loader?.stable) || loaders[0];
+  const loaderVer = stable?.loader?.version;
+  if (!loaderVer || !/^[0-9a-zA-Z._-]+$/.test(loaderVer)) {
+    throw new Error('Nieprawidłowa wersja Fabric Loader z API.');
+  }
+  const customId = `fabric-loader-${loaderVer}-${mcVersion}`;
+  const versionDir = path.join(root, 'versions', customId);
+  const jsonPath = path.join(versionDir, `${customId}.json`);
+  if (!fs.existsSync(jsonPath)) {
+    fs.mkdirSync(versionDir, { recursive: true });
+    const profileJson = await fetchJsonHttps(
+      `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(loaderVer)}/profile/json`,
+      ['meta.fabricmc.net'],
+    );
+    fs.writeFileSync(jsonPath, JSON.stringify(profileJson, null, 2), 'utf8');
+    send('singularity:log', {
+      level: 'MODS',
+      source: 'Fabric',
+      message: `Automatycznie pobrano i zainstalowano Fabric ${loaderVer} dla Minecraft ${mcVersion}.`,
+    });
+  }
+  return customId;
+}
+
+async function ensureQuiltProfile(mcVersion, root) {
+  const loaders = await fetchJsonHttps(
+    `https://meta.quiltmc.org/v3/versions/loader/${encodeURIComponent(mcVersion)}`,
+    ['meta.quiltmc.org'],
+  );
+  if (!Array.isArray(loaders) || loaders.length === 0) {
+    throw new Error(`Nie znaleziono Quilt Loader dla Minecraft ${mcVersion}.`);
+  }
+  const loaderVer = loaders[0]?.loader?.version;
+  if (!loaderVer || !/^[0-9a-zA-Z._-]+$/.test(loaderVer)) {
+    throw new Error('Nieprawidłowa wersja Quilt Loader z API.');
+  }
+  const customId = `quilt-loader-${loaderVer}-${mcVersion}`;
+  const versionDir = path.join(root, 'versions', customId);
+  const jsonPath = path.join(versionDir, `${customId}.json`);
+  if (!fs.existsSync(jsonPath)) {
+    fs.mkdirSync(versionDir, { recursive: true });
+    const profileJson = await fetchJsonHttps(
+      `https://meta.quiltmc.org/v3/versions/loader/${encodeURIComponent(mcVersion)}/${encodeURIComponent(loaderVer)}/profile/json`,
+      ['meta.quiltmc.org'],
+    );
+    fs.writeFileSync(jsonPath, JSON.stringify(profileJson, null, 2), 'utf8');
+    send('singularity:log', {
+      level: 'MODS',
+      source: 'Quilt',
+      message: `Automatycznie pobrano i zainstalowano Quilt ${loaderVer} dla Minecraft ${mcVersion}.`,
+    });
+  }
+  return customId;
+}
+
+async function resolveModrinthFileForVersion(projectId, mcVersion, loader) {
+  if (!/^[a-zA-Z0-9_-]{2,64}$/.test(String(projectId || ''))) return null;
+  const loaderList = loader === 'quilt' ? ['quilt', 'fabric'] : [loader];
+  const url = `https://api.modrinth.com/v2/project/${encodeURIComponent(projectId)}/version?loaders=${encodeURIComponent(JSON.stringify(loaderList))}&game_versions=${encodeURIComponent(JSON.stringify([mcVersion]))}`;
+  try {
+    const versions = await fetchJsonHttps(url, ['api.modrinth.com']);
+    if (!Array.isArray(versions) || versions.length === 0) return null;
+    const files = versions[0]?.files || [];
+    const primary = files.find((f) => f.primary) || files[0];
+    if (!primary?.url || !primary?.filename) return null;
+    return { url: primary.url, filename: primary.filename, version: versions[0].version_number };
+  } catch {
+    return null;
+  }
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#03050a',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  const devUrl = process.env.SINGULARITY_DEV_URL;
+  if (devUrl) {
+    mainWindow.loadURL(devUrl);
+  } else {
+    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://')) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+}
+
+ipcMain.handle('singularity:restore-session', async () => {
+  try {
+    if (!safeStorage.isEncryptionAvailable() || !fs.existsSync(SESSION_FILE())) return null;
+    const raw = safeStorage.decryptString(fs.readFileSync(SESSION_FILE()));
+    const parsed = JSON.parse(raw);
+    if (!parsed?.parentToken) return null;
+    const { Auth } = require('msmc');
+    const authManager = new Auth('select_account');
+    const xboxManager = await authManager.refresh(parsed.parentToken);
+    const token = await xboxManager.getMinecraft();
+    if (!token?.profile?.id) {
+      clearSavedSession();
+      return null;
+    }
+    cachedMclcAuth = token.mclc();
+    cachedProfile = mapProfile(token);
+    if (typeof xboxManager.save === 'function') {
+      saveEncryptedSession(xboxManager.save(), cachedProfile);
+    }
+    return cachedProfile;
+  } catch {
+    clearSavedSession();
+    return null;
+  }
+});
+
+ipcMain.handle('singularity:login-microsoft', async () => {
+  try {
+    return await performInteractiveLogin();
+  } catch (err) {
+    const msg = err && err.message ? err.message : 'Anulowano logowanie Microsoft.';
+    throw new Error(msg.includes('closed') ? 'Zamknięto okno logowania Microsoft.' : msg);
+  }
+});
+
+ipcMain.handle('singularity:logout', async () => {
+  clearSavedSession();
+  return { ok: true };
+});
+
+ipcMain.handle('singularity:open-mods-folder', async (_event, rawDir) => {
+  const modsDir = path.join(resolveGameDir(rawDir), 'mods');
+  fs.mkdirSync(modsDir, { recursive: true });
+  await shell.openPath(modsDir);
+  return modsDir;
+});
+
+ipcMain.handle('singularity:stop-minecraft', async () => {
+  if (activeGameProcess && !activeGameProcess.killed) {
+    try {
+      activeGameProcess.kill('SIGTERM');
+    } catch {
+      // ignore
+    }
+    activeGameProcess = null;
+    send('singularity:log', { level: 'WARN', source: 'Minecraft', message: 'Wysłano sygnał zatrzymania procesu gry.' });
+    send('singularity:progress', { stage: '', percent: 0, running: false, closed: true });
+    return { stopped: true };
+  }
+  return { stopped: false };
+});
+
+ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
+  if (isLaunchingNow) {
+    throw new Error('Uruchamianie już trwa.');
+  }
+  if (activeGameProcess && !activeGameProcess.killed) {
+    throw new Error('Minecraft: Java Edition jest już uruchomiony.');
+  }
+
+  isLaunchingNow = true;
+  try {
+    const { Client } = require('minecraft-launcher-core');
+    const {
+      version,
+      versionType,
+      loader,
+      ramGb,
+      resolution,
+      jvmArgs,
+      gameDir: rawDir,
+      mods,
+      expectedAccountId,
+      expectedAccountName,
+    } = payload || {};
+
+    const safeVersion =
+      typeof version === 'string' && /^[0-9a-zA-Z._-]{2,24}$/.test(version) ? version : '1.21.4';
+    const safeVersionType = versionType === 'snapshot' ? 'snapshot' : 'release';
+    const safeLoader = ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'].includes(loader)
+      ? loader
+      : 'vanilla';
+    const safeRam = Number.isFinite(ramGb) ? Math.max(2, Math.min(32, Math.round(ramGb))) : 4;
+    const root = resolveGameDir(rawDir);
+    // Isolate mods/saves per version+loader so switching versions never crashes due to old jars
+    const instanceDir = path.join(root, 'instances', `${safeVersion}-${safeLoader}`);
+    const modsDir = path.join(instanceDir, 'mods');
+    fs.mkdirSync(modsDir, { recursive: true });
+
+    // Step 1: Strictly require Microsoft OAuth session matching the selected account
+    const normExpectedId = typeof expectedAccountId === 'string' ? expectedAccountId.replace(/-/g, '').toLowerCase() : '';
+    const normCachedId = typeof cachedProfile?.id === 'string' ? cachedProfile.id.replace(/-/g, '').toLowerCase() : '';
+
+    if (!cachedMclcAuth || (normExpectedId && normCachedId && normExpectedId !== normCachedId)) {
+      send('singularity:progress', {
+        stage: expectedAccountName
+          ? `Wymagane logowanie Microsoft dla ${expectedAccountName}...`
+          : 'Logowanie do konta Microsoft (Java Edition)...',
+        percent: 8,
+        running: false,
+      });
+      await performInteractiveLogin();
+    }
+
+    const activeId = typeof cachedProfile?.id === 'string' ? cachedProfile.id.replace(/-/g, '').toLowerCase() : '';
+    if (normExpectedId && activeId && normExpectedId !== activeId) {
+      throw new Error(
+        `Zalogowano na inne konto Microsoft (${cachedProfile?.name || 'nieznane'}) niż wybrane (${expectedAccountName || expectedAccountId}).`,
+      );
+    }
+
+    send('singularity:log', {
+      level: 'INFO',
+      source: 'Auth',
+      message: `Konto Microsoft zweryfikowane (Java Edition): ${cachedProfile?.name || cachedMclcAuth.name}.`,
+    });
+
+    // Step 2: Verify Java version matching the chosen Minecraft version
+    send('singularity:progress', {
+      stage: `Sprawdzanie Java dla Minecraft ${safeVersion}...`,
+      percent: 16,
+      running: false,
+    });
+    const javaMajor = await detectJavaMajor();
+    const minJava = requiredJavaForVersion(safeVersion);
+    if (!javaMajor) {
+      throw new Error(
+        `Nie wykryto Java w systemie. Zainstaluj Java ${minJava} (Adoptium Temurin), aby uruchomić Minecraft ${safeVersion}.`,
+      );
+    }
+    if (javaMajor < minJava) {
+      throw new Error(
+        `Wykryto Java ${javaMajor}, a Minecraft ${safeVersion} wymaga co najmniej Java ${minJava}.`,
+      );
+    }
+    send('singularity:log', {
+      level: 'INFO',
+      source: 'Java',
+      message: `Wykryto Java ${javaMajor} (wymagane >= ${minJava} dla ${safeVersion}).`,
+    });
+
+    // Step 3: Automatically download and install loader files for the selected version
+    let customVersionId = null;
+    if (safeLoader === 'fabric') {
+      send('singularity:progress', {
+        stage: `Pobieranie plików Fabric dla ${safeVersion}...`,
+        percent: 24,
+        running: false,
+      });
+      customVersionId = await ensureFabricProfile(safeVersion, root);
+    } else if (safeLoader === 'quilt') {
+      send('singularity:progress', {
+        stage: `Pobieranie plików Quilt dla ${safeVersion}...`,
+        percent: 24,
+        running: false,
+      });
+      customVersionId = await ensureQuiltProfile(safeVersion, root);
+    } else if (safeLoader === 'forge' || safeLoader === 'neoforge') {
+      send('singularity:log', {
+        level: 'WARN',
+        source: 'Loader',
+        message: `Automatyczny instalator wbudowany jest dla Vanilla, Fabric i Quilt. Dla „${safeLoader}” (${safeVersion}) sprawdź instalację w ${root}/versions.`,
+      });
+    }
+
+    // Step 4: Automatically resolve & download version-compatible Modrinth .jar mods
+    if (safeLoader !== 'vanilla' && Array.isArray(mods) && mods.length > 0) {
+      for (let i = 0; i < mods.length; i++) {
+        const mod = mods[i];
+        if (!mod) continue;
+
+        send('singularity:progress', {
+          stage: `Pobieranie moda (${i + 1}/${mods.length}): ${mod.title || mod.slug || mod.project_id}`,
+          percent: Math.min(42, 26 + Math.round((i / mods.length) * 16)),
+          running: false,
+        });
+
+        let targetUrl = isAllowedHost(mod.downloadUrl, ['cdn.modrinth.com']) ? mod.downloadUrl : null;
+        let targetFile = mod.filename ? path.basename(String(mod.filename)) : null;
+
+        // Always try resolving exact matching build for the selected version + loader
+        const matched = await resolveModrinthFileForVersion(mod.project_id, safeVersion, safeLoader);
+        if (matched) {
+          targetUrl = matched.url;
+          targetFile = path.basename(matched.filename);
+        } else {
+          send('singularity:log', {
+            level: 'WARN',
+            source: 'Modrinth',
+            message: `Brak wersji moda „${mod.title || mod.project_id}” dla ${safeVersion} (${safeLoader}) — pomijam.`,
+          });
+          continue;
+        }
+
+        if (!targetUrl || !targetFile || !targetFile.endsWith('.jar')) continue;
+        const dest = path.join(modsDir, targetFile);
+        if (!fs.existsSync(dest)) {
+          await downloadModJar(targetUrl, dest);
+          send('singularity:log', {
+            level: 'MODS',
+            source: 'Modrinth',
+            message: `Pobrano ${targetFile} (${safeVersion} ${safeLoader}).`,
+          });
+        }
+      }
+    }
+
+    // Step 5: Auto-download official Mojang version client.jar, libraries, assets, natives & launch Java
+    const opts = {
+      authorization: cachedMclcAuth,
+      root,
+      version: customVersionId
+        ? { number: safeVersion, type: safeVersionType, custom: customVersionId }
+        : { number: safeVersion, type: safeVersionType },
+      overrides: {
+        gameDirectory: instanceDir,
+      },
+      memory: {
+        max: `${safeRam}G`,
+        min: `${Math.min(2, safeRam)}G`,
+      },
+    };
+
+    if (typeof jvmArgs === 'string' && jvmArgs.trim()) {
+      const tokens = jvmArgs.trim().split(/\s+/).filter((t) => t.startsWith('-'));
+      if (tokens.length > 0) opts.customArgs = tokens;
+    }
+
+    if (resolution === 'fullscreen') {
+      opts.window = { fullscreen: true };
+    } else if (typeof resolution === 'string' && /^\d+x\d+$/.test(resolution)) {
+      const [w, h] = resolution.split('x').map(Number);
+      opts.window = { width: w, height: h };
+    }
+
+    const launcher = new Client();
+
+    launcher.on('debug', (e) => {
+      send('singularity:log', { level: 'INFO', source: 'JVM', message: String(e) });
+    });
+
+    launcher.on('data', (e) => {
+      const line = String(e).trim();
+      if (line) send('singularity:log', { level: 'GAME', source: 'Minecraft', message: line });
+    });
+
+    launcher.on('progress', (e) => {
+      const pct = e.total > 0 ? Math.min(98, Math.round(44 + (e.task / e.total) * 54)) : 60;
+      send('singularity:progress', {
+        stage: `Pobieranie plików Minecraft ${safeVersion} (${e.type || 'assets'}): ${e.task}/${e.total}`,
+        percent: pct,
+        running: false,
+      });
+    });
+
+    launcher.on('close', (code) => {
+      activeGameProcess = null;
+      send('singularity:log', {
+        level: code === 0 ? 'INFO' : 'WARN',
+        source: 'Minecraft',
+        message: `Proces gry zakończony (kod ${code}).`,
+      });
+      send('singularity:progress', { stage: '', percent: 0, running: false, closed: true });
+    });
+
+    send('singularity:progress', {
+      stage: `Pobieranie plików i uruchamianie Minecraft ${safeVersion} (${safeLoader})...`,
+      percent: 45,
+      running: false,
+    });
+    const proc = await launcher.launch(opts);
+    activeGameProcess = proc || null;
+    send('singularity:progress', {
+      stage: `Minecraft ${safeVersion} (${safeLoader}) uruchomiony`,
+      percent: 100,
+      running: true,
+    });
+    return { ok: true, root: instanceDir };
+  } finally {
+    isLaunchingNow = false;
+  }
+});
+
+app.whenReady().then(createWindow);
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

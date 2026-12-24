@@ -1,0 +1,6 @@
+{
+  "name": "Singularity Launcher",
+  "description": "Launcher do Minecrafta w stylu czarnej dziury z podglądem skina 3D, integracją z Modrinth i pływającymi zakładkami 3D.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
