@@ -1,15 +1,44 @@
 {
-  "name": "react-example",
+  "name": "singularity-launcher",
+  "productName": "Singularity Launcher",
+  "description": "Launcher Minecraft: Java Edition w stylu czarnej dziury",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
     "start": "tsx server.ts",
     "preview": "vite preview",
-    "clean": "rm -rf dist server.js",
-    "lint": "tsc --noEmit"
+    "clean": "rm -rf dist server.js release",
+    "lint": "tsc --noEmit",
+    "desktop:setup": "npm install minecraft-launcher-core msmc && npm install --save-dev electron electron-builder",
+    "desktop:start": "electron electron/main.cjs",
+    "desktop:build": "electron-builder --win"
+  },
+  "build": {
+    "appId": "com.singularity.launcher",
+    "productName": "Singularity Launcher",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "electron/icon.png",
+      "artifactName": "Singularity-Launcher-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

@@ -5,7 +5,8 @@ contextBridge.exposeInMainWorld('singularityDesktop', {
   restoreSession: () => ipcRenderer.invoke('singularity:restore-session'),
   loginMicrosoft: () => ipcRenderer.invoke('singularity:login-microsoft'),
   logout: () => ipcRenderer.invoke('singularity:logout'),
-  openModsFolder: (gameDir) => ipcRenderer.invoke('singularity:open-mods-folder', gameDir),
+  openModsFolder: (gameDir, version, loader) =>
+    ipcRenderer.invoke('singularity:open-mods-folder', { gameDir, version, loader }),
   stopMinecraft: () => ipcRenderer.invoke('singularity:stop-minecraft'),
   launchMinecraft: (payload) => ipcRenderer.invoke('singularity:launch-minecraft', payload),
   onProgress: (cb) => {

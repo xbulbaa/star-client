@@ -15,8 +15,10 @@ import { LogsTab } from './components/LogsTab';
 import { SettingsTab } from './components/SettingsTab';
 import { MicrosoftLoginModal } from './components/MicrosoftLoginModal';
 import { DockNav } from './components/DockNav';
+import singularityLogo from './assets/images/singularity_logo_1798233020105.jpg';
 import { DEFAULT_COSMETICS } from './utils/cosmetics';
 import { createFallbackSkinCanvas, extractHeadAvatarDataUrl } from './utils/skinTexture';
+import { buildVoidFabricModZipBytes, bytesToBase64 } from './utils/voidFabricMod';
 import {
   DEFAULT_SETTINGS,
   GAME_PROFILES,
@@ -298,7 +300,11 @@ export default function App() {
   const handleOpenModsFolder = async () => {
     if (!window.singularityDesktop?.isDesktop) return;
     try {
-      const folder = await window.singularityDesktop.openModsFolder(settings.gameDir);
+      const folder = await window.singularityDesktop.openModsFolder(
+        settings.gameDir,
+        selectedProfile.version,
+        selectedProfile.loader,
+      );
       addLog('INFO', 'Files', `Otwarto folder modów: ${folder}`);
     } catch {
       addLog('WARN', 'Files', 'Nie udało się otworzyć folderu modów.');
@@ -326,6 +332,16 @@ export default function App() {
       setLaunchStage('Przygotowanie środowiska uruchamiania...');
       if (settings.autoSwitchLogs) setActiveTab('logs');
       try {
+        let voidModBundleBase64: string | undefined;
+        if (settings.enableVoidGui) {
+          try {
+            setLaunchStage('Synchronizacja moda Singularity Void Client...');
+            const voidBytes = buildVoidFabricModZipBytes();
+            voidModBundleBase64 = bytesToBase64(voidBytes);
+          } catch {
+            addLog('WARN', 'Void Client', 'Nie udało się przygotować projektu moda Void Client.');
+          }
+        }
         await window.singularityDesktop.launchMinecraft({
           version: selectedProfile.version,
           versionType: selectedProfile.versionType ?? 'release',
@@ -336,6 +352,8 @@ export default function App() {
           gameDir: settings.gameDir,
           expectedAccountId: account.id,
           expectedAccountName: account.name,
+          enableVoidGui: settings.enableVoidGui,
+          voidModBundleBase64,
           mods: activeMods.map((m) => ({
             project_id: m.project_id,
             slug: m.slug,
@@ -543,14 +561,24 @@ export default function App() {
           }
         >
           <div className="space-y-4 pt-2">
-            {/* Brand Wordmark inside top of left rail */}
+            {/* Brand Logo & Wordmark inside top of left rail */}
             <button
               type="button"
               onClick={() => setActiveTab('play')}
-              className="w-full text-left px-3 py-1 text-base font-bold tracking-[0.18em] text-white hover:text-sky-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              style={{ fontFamily: 'var(--font-display)' }}
+              className="w-full flex items-center gap-2.5 px-2 py-1 text-left text-white hover:text-sky-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer group"
             >
-              SINGULARITY
+              <img
+                src={singularityLogo}
+                alt="Logo Singularity Launcher"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-sky-200/20 shadow-[0_0_16px_rgba(56,189,248,0.22)] group-hover:border-sky-300/45 transition-colors"
+              />
+              <span
+                className="text-[13px] font-bold tracking-[0.16em] truncate"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                SINGULARITY
+              </span>
             </button>
 
             <DockNav
@@ -607,10 +635,20 @@ export default function App() {
           <button
             type="button"
             onClick={() => setActiveTab('play')}
-            className="text-base font-bold tracking-[0.16em] text-white whitespace-nowrap shrink-0 cursor-pointer"
-            style={{ fontFamily: 'var(--font-display)' }}
+            className="flex items-center gap-2 text-white whitespace-nowrap shrink-0 cursor-pointer"
           >
-            SINGULARITY
+            <img
+              src={singularityLogo}
+              alt="Logo Singularity Launcher"
+              referrerPolicy="no-referrer"
+              className="w-7 h-7 rounded-lg object-cover shrink-0 border border-sky-200/20"
+            />
+            <span
+              className="text-sm font-bold tracking-[0.16em]"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              SINGULARITY
+            </span>
           </button>
 
           {account ? (

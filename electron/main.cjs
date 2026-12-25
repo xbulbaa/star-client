@@ -4,12 +4,17 @@ const path = require('path');
 const fs = require('fs');
 const https = require('https');
 const os = require('os');
+const { startLocalAppServer } = require('./apiServer.cjs');
 
 let mainWindow = null;
+let localServer = null;
+let localAppOrigin = null;
 let cachedMclcAuth = null;
 let cachedProfile = null;
 let activeGameProcess = null;
 let isLaunchingNow = false;
+
+app.setName('Singularity Launcher');
 
 const SESSION_FILE = () => path.join(app.getPath('userData'), 'ms-session.enc');
 
@@ -159,6 +164,66 @@ function requiredJavaForVersion(mcVersion) {
   return 8;
 }
 
+function stripLegacyVoidPackFromOptions(instanceDir) {
+  const optionsPath = path.join(instanceDir, 'options.txt');
+  if (!fs.existsSync(optionsPath)) return;
+  try {
+    const rawOptions = fs.readFileSync(optionsPath, 'utf8');
+    const packEntry = 'file/Singularity-Void-GUI.zip';
+    if (!rawOptions.includes(packEntry)) return;
+    const nextLines = rawOptions.split(/\r?\n/).map((line) => {
+      if (!line.startsWith('resourcePacks:')) return line;
+      try {
+        const parsed = JSON.parse(line.slice('resourcePacks:'.length).trim());
+        if (Array.isArray(parsed)) {
+          const filtered = parsed.filter((item) => item !== packEntry);
+          return `resourcePacks:${JSON.stringify(filtered)}`;
+        }
+      } catch {
+        // leave unchanged if unparseable
+      }
+      return line;
+    });
+    fs.writeFileSync(optionsPath, nextLines.join('\n'), 'utf8');
+  } catch {
+    // ignore cleanup failures
+  }
+}
+
+function syncVoidFabricMod(root, instanceDir, safeLoader, base64Bundle) {
+  // Never install as a resource pack (txt); remove legacy resource pack entry if present
+  stripLegacyVoidPackFromOptions(instanceDir);
+
+  const modWorkspaceDir = path.join(root, 'singularity-void-mod');
+  fs.mkdirSync(modWorkspaceDir, { recursive: true });
+
+  if (typeof base64Bundle === 'string' && base64Bundle.length >= 16) {
+    const zipBuf = Buffer.from(base64Bundle, 'base64');
+    if (zipBuf.length >= 22 && zipBuf.length <= 5 * 1024 * 1024 && zipBuf[0] === 0x50 && zipBuf[1] === 0x4b) {
+      fs.writeFileSync(path.join(modWorkspaceDir, 'void-client-1.2.0-fabric.zip'), zipBuf);
+    }
+  }
+
+  // If the user has built the real Fabric mod .jar, auto-copy it into this Fabric instance's mods/ folder
+  if (safeLoader === 'fabric') {
+    const candidates = [
+      path.join(modWorkspaceDir, 'void-client-1.2.0.jar'),
+      path.join(modWorkspaceDir, 'void-client', 'build', 'libs', 'void-client-1.2.0.jar'),
+      path.join(modWorkspaceDir, 'singularity-void-client-1.1.0.jar'),
+      path.join(modWorkspaceDir, 'singularity-void-client', 'build', 'libs', 'singularity-void-client-1.1.0.jar'),
+    ];
+    const builtJar = candidates.find((p) => fs.existsSync(p));
+    if (builtJar) {
+      const modsDir = path.join(instanceDir, 'mods');
+      fs.mkdirSync(modsDir, { recursive: true });
+      fs.copyFileSync(builtJar, path.join(modsDir, path.basename(builtJar)));
+      return 'installed_jar';
+    }
+    return 'synced_source';
+  }
+  return 'skipped_non_fabric';
+}
+
 function saveEncryptedSession(xboxParentToken, profile) {
   try {
     if (!safeStorage.isEncryptionAvailable()) return;
@@ -297,14 +362,26 @@ async function resolveModrinthFileForVersion(projectId, mcVersion, loader) {
   }
 }
 
-function createWindow() {
+async function createWindow() {
+  const iconPath = path.join(__dirname, 'icon.png');
+  const distDir = path.join(__dirname, '..', 'dist');
+  const devUrl = process.env.SINGULARITY_DEV_URL;
+
+  if (!devUrl && !localServer) {
+    const started = await startLocalAppServer(distDir);
+    localServer = started.server;
+    localAppOrigin = started.url;
+  }
+
   mainWindow = new BrowserWindow({
+    title: 'Singularity Launcher',
     width: 1280,
     height: 800,
     minWidth: 960,
     minHeight: 640,
     backgroundColor: '#03050a',
     autoHideMenuBar: true,
+    icon: fs.existsSync(iconPath) ? iconPath : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -313,16 +390,18 @@ function createWindow() {
     },
   });
 
-  const devUrl = process.env.SINGULARITY_DEV_URL;
-  if (devUrl) {
-    mainWindow.loadURL(devUrl);
-  } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
-  }
+  const targetUrl = devUrl || localAppOrigin;
+  await mainWindow.loadURL(targetUrl);
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://')) shell.openExternal(url);
     return { action: 'deny' };
+  });
+
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (targetUrl && url.startsWith(targetUrl)) return;
+    event.preventDefault();
+    if (url.startsWith('https://')) shell.openExternal(url);
   });
 }
 
@@ -366,8 +445,22 @@ ipcMain.handle('singularity:logout', async () => {
   return { ok: true };
 });
 
-ipcMain.handle('singularity:open-mods-folder', async (_event, rawDir) => {
-  const modsDir = path.join(resolveGameDir(rawDir), 'mods');
+ipcMain.handle('singularity:open-mods-folder', async (_event, payload) => {
+  const isObj = payload && typeof payload === 'object';
+  const rawDir = isObj ? payload.gameDir : payload;
+  const rawVersion = isObj ? payload.version : null;
+  const rawLoader = isObj ? payload.loader : null;
+  const root = resolveGameDir(rawDir);
+
+  let modsDir = path.join(root, 'mods');
+  if (
+    typeof rawVersion === 'string' &&
+    /^[0-9a-zA-Z._-]{2,24}$/.test(rawVersion) &&
+    ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'].includes(rawLoader)
+  ) {
+    modsDir = path.join(root, 'instances', `${rawVersion}-${rawLoader}`, 'mods');
+  }
+
   fs.mkdirSync(modsDir, { recursive: true });
   await shell.openPath(modsDir);
   return modsDir;
@@ -410,6 +503,8 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       mods,
       expectedAccountId,
       expectedAccountName,
+      enableVoidGui,
+      voidModBundleBase64,
     } = payload || {};
 
     const safeVersion =
@@ -543,6 +638,32 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       }
     }
 
+    // Step 4b: Sync real Fabric Void Client mod (NOT a resource pack / txt)
+    if (enableVoidGui) {
+      try {
+        const status = syncVoidFabricMod(root, instanceDir, safeLoader, voidModBundleBase64);
+        if (status === 'installed_jar') {
+          send('singularity:log', {
+            level: 'MODS',
+            source: 'Void Client',
+            message: 'Załadowano skompilowany mod Void Client 1.2.0 (Lunar menu + bezramkowe ESC 3D + 12 modułów HUD, EQ domyślne).',
+          });
+        } else if (status === 'synced_source') {
+          send('singularity:log', {
+            level: 'INFO',
+            source: 'Void Client',
+            message: `Zapisano projekt moda Fabric w ${path.join(root, 'singularity-void-mod')} (zbuduj go przez BUILD.bat, nie używam txt).`,
+          });
+        }
+      } catch (err) {
+        send('singularity:log', {
+          level: 'WARN',
+          source: 'Void Client',
+          message: `Nie udało się zsynchronizować moda Void Client: ${err && err.message ? err.message : 'błąd zapisu'}.`,
+        });
+      }
+    }
+
     // Step 5: Auto-download official Mojang version client.jar, libraries, assets, natives & launch Java
     const opts = {
       authorization: cachedMclcAuth,
@@ -619,7 +740,24 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
   }
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  createWindow().catch((err) => {
+    console.error('Failed to start Singularity Launcher:', err);
+    app.quit();
+  });
+});
+
+app.on('before-quit', () => {
+  if (localServer) {
+    try {
+      localServer.close();
+    } catch {
+      // ignore
+    }
+    localServer = null;
+  }
+});
+
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });

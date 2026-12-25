@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RotateCcw, Save, Check } from 'lucide-react';
 import { FloatingCard3D } from './FloatingCard3D';
+import { VoidGuiPreviewCard } from './VoidGuiPreviewCard';
 import {
   DEFAULT_SETTINGS,
   type LauncherSettings,
@@ -59,8 +60,8 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
   };
 
   return (
-    <div className="w-full h-full flex items-center justify-center px-5 md:px-10 pb-5 pt-2 overflow-y-auto">
-      <div className="w-full max-w-[1040px] my-auto preserve-3d">
+    <div className="w-full h-full flex justify-center px-5 md:px-10 py-4 overflow-y-auto">
+      <div className="w-full max-w-[1160px] my-auto preserve-3d">
         <FloatingCard3D
           enable3D={settings.enable3DTransitions}
           floatVariant="a"
@@ -256,6 +257,12 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
               />
             </div>
           </div>
+
+          <VoidGuiPreviewCard
+            enabled={settings.enableVoidGui}
+            onToggle={(next) => update('enableVoidGui', next)}
+            onLog={onLog}
+          />
         </FloatingCard3D>
       </div>
     </div>

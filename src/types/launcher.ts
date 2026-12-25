@@ -141,6 +141,7 @@ export interface LauncherSettings {
   blackHoleIntensity: 'low' | 'balanced' | 'ultra';
   enable3DTransitions: boolean;
   autoSwitchLogs: boolean;
+  enableVoidGui: boolean;
 }
 
 export const DEFAULT_SETTINGS: LauncherSettings = {
@@ -152,12 +153,13 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   blackHoleIntensity: 'balanced',
   enable3DTransitions: true,
   autoSwitchLogs: false,
+  enableVoidGui: true,
 };
 
 export const GAME_PROFILES: GameProfile[] = [
   {
     id: 'fabric-1-21-4',
-    name: 'Singularity Core',
+    name: 'Główny profil',
     version: '1.21.4',
     loader: 'fabric',
     lastPlayed: 'Dzisiaj',
@@ -166,7 +168,7 @@ export const GAME_PROFILES: GameProfile[] = [
   },
   {
     id: 'neoforge-1-21-1',
-    name: 'Horizon Tech',
+    name: 'Technologia',
     version: '1.21.1',
     loader: 'neoforge',
     lastPlayed: '2 dni temu',
@@ -175,7 +177,7 @@ export const GAME_PROFILES: GameProfile[] = [
   },
   {
     id: 'forge-1-20-1',
-    name: 'Astral Archive',
+    name: 'Przygoda',
     version: '1.20.1',
     loader: 'forge',
     lastPlayed: 'Tydzień temu',
@@ -184,7 +186,7 @@ export const GAME_PROFILES: GameProfile[] = [
   },
   {
     id: 'vanilla-1-21-4',
-    name: 'Czysty Vanilla',
+    name: 'Czysta gra',
     version: '1.21.4',
     loader: 'vanilla',
     icon: 'box',

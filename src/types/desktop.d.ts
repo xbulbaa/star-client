@@ -10,6 +10,8 @@ export interface DesktopLaunchPayload {
   gameDir: string;
   expectedAccountId?: string;
   expectedAccountName?: string;
+  enableVoidGui?: boolean;
+  voidModBundleBase64?: string;
   mods: Array<{
     project_id: string;
     slug?: string;
@@ -24,7 +26,7 @@ export interface SingularityDesktopBridge {
   restoreSession: () => Promise<MinecraftAccount | null>;
   loginMicrosoft: () => Promise<MinecraftAccount>;
   logout: () => Promise<{ ok: boolean }>;
-  openModsFolder: (gameDir: string) => Promise<string>;
+  openModsFolder: (gameDir: string, version?: string, loader?: LoaderType) => Promise<string>;
   stopMinecraft: () => Promise<{ stopped: boolean }>;
   launchMinecraft: (payload: DesktopLaunchPayload) => Promise<{ ok: boolean; root: string }>;
   onProgress: (
