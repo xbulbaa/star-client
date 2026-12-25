@@ -204,9 +204,10 @@ function syncVoidFabricMod(root, instanceDir, safeLoader, base64Bundle) {
     }
   }
 
-  // If the user has built the real Fabric mod .jar, auto-copy it into this Fabric instance's mods/ folder
+  // Prefer the Void Client jar bundled directly inside the desktop launcher app (.exe)
   if (safeLoader === 'fabric') {
     const candidates = [
+      path.join(__dirname, 'void-client', 'void-client-1.2.0.jar'),
       path.join(modWorkspaceDir, 'void-client-1.2.0.jar'),
       path.join(modWorkspaceDir, 'void-client', 'build', 'libs', 'void-client-1.2.0.jar'),
       path.join(modWorkspaceDir, 'singularity-void-client-1.1.0.jar'),
@@ -638,28 +639,43 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       }
     }
 
-    // Step 4b: Sync real Fabric Void Client mod (NOT a resource pack / txt)
+    // Step 4b: Sync built-in Void Client inside the desktop launcher (NOT a resource pack / txt)
     if (enableVoidGui) {
       try {
         const status = syncVoidFabricMod(root, instanceDir, safeLoader, voidModBundleBase64);
         if (status === 'installed_jar') {
+          // Ensure Fabric API is installed automatically so Void Client starts without manual downloads
+          const hasFabricApi =
+            fs.existsSync(modsDir) &&
+            fs.readdirSync(modsDir).some((f) => /fabric-api/i.test(f) && f.endsWith('.jar'));
+          if (!hasFabricApi) {
+            const fabricApi = await resolveModrinthFileForVersion('fabric-api', safeVersion, 'fabric');
+            if (fabricApi && fabricApi.url && fabricApi.filename.endsWith('.jar')) {
+              await downloadModJar(fabricApi.url, path.join(modsDir, path.basename(fabricApi.filename)));
+              send('singularity:log', {
+                level: 'MODS',
+                source: 'Void Client',
+                message: `Automatycznie pobrano wymaganą bibliotekę ${path.basename(fabricApi.filename)}.`,
+              });
+            }
+          }
           send('singularity:log', {
             level: 'MODS',
             source: 'Void Client',
-            message: 'Załadowano skompilowany mod Void Client 1.2.0 (Lunar menu + bezramkowe ESC 3D + 12 modułów HUD, EQ domyślne).',
+            message: 'Załadowano wbudowany Void Client 1.2.0 (Lunar menu + bezramkowe ESC 3D + 12 modułów HUD, EQ domyślne).',
           });
         } else if (status === 'synced_source') {
           send('singularity:log', {
             level: 'INFO',
             source: 'Void Client',
-            message: `Zapisano projekt moda Fabric w ${path.join(root, 'singularity-void-mod')} (zbuduj go przez BUILD.bat, nie używam txt).`,
+            message: `Zapisano źródła Void Client w ${path.join(root, 'singularity-void-mod')} (zbuduj raz przez BUILD.bat — launcher potem sam go ładuje).`,
           });
         }
       } catch (err) {
         send('singularity:log', {
           level: 'WARN',
           source: 'Void Client',
-          message: `Nie udało się zsynchronizować moda Void Client: ${err && err.message ? err.message : 'błąd zapisu'}.`,
+          message: `Nie udało się zsynchronizować Void Client: ${err && err.message ? err.message : 'błąd zapisu'}.`,
         });
       }
     }

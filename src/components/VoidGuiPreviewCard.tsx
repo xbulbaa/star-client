@@ -673,19 +673,19 @@ export function VoidGuiPreviewCard({
         </div>
       </div>
 
-      {/* Clear 3-step install guide */}
+      {/* Clear 3-step full desktop launcher guide */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] text-slate-300">
         <div className="obsidian-sub rounded-xl px-3.5 py-2.5">
           <span className="font-mono text-sky-300 mr-1.5">1.</span>
-          Kliknij <strong className="text-white">Pobierz mod Fabric (.zip)</strong> powyżej i rozpakuj folder.
+          Wyeksportuj projekt na <strong className="text-white">GitHub</strong>, pobierz jako ZIP i rozpakuj na Windows.
         </div>
         <div className="obsidian-sub rounded-xl px-3.5 py-2.5">
           <span className="font-mono text-sky-300 mr-1.5">2.</span>
-          Odpal <span className="font-mono text-sky-200">BUILD.bat</span> (wymaga Java 21 + Gradle lub IntelliJ IDEA).
+          Odpal <span className="font-mono text-sky-200">build-exe.bat</span> — zbuduje pełny launcher <span className="font-mono text-sky-200">.exe</span> ze skrótem na pulpit (wbudowuje <strong className="text-white">VOID CLIENT</strong> automatycznie).
         </div>
         <div className="obsidian-sub rounded-xl px-3.5 py-2.5">
           <span className="font-mono text-sky-300 mr-1.5">3.</span>
-          Wrzuć <span className="font-mono text-sky-200">void-client-1.2.0.jar</span> do <span className="font-mono">mods/</span> (Fabric 1.21.4 + Fabric API). W grze wciśnij <strong className="text-white">Prawy Shift</strong>.
+          Zaloguj się w launcherze i kliknij <strong className="text-white">Graj</strong> — w grze wciśnij <strong className="text-white">Prawy Shift</strong>, żeby otworzyć 12 modułów HUD.
         </div>
       </div>
 
