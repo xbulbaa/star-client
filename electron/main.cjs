@@ -673,7 +673,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
           send('singularity:log', {
             level: 'MODS',
             source: 'Void Client',
-            message: 'Załadowano wbudowany Void Client 1.2.0 (Lunar menu + bezramkowe ESC 3D + 12 modułów HUD, EQ domyślne).',
+            message: 'Załadowano wbudowany Void Client (kosmiczne menu + bezramkowe ESC 3D + 12 modułów HUD, EQ domyślne).',
           });
         } else if (status === 'synced_source') {
           send('singularity:log', {
@@ -688,6 +688,100 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
           source: 'Void Client',
           message: `Nie udało się zsynchronizować Void Client: ${err && err.message ? err.message : 'błąd zapisu'}.`,
         });
+      }
+
+      // Step 4c: Built-in Void FPS Optimization Engine (real Fabric performance mods + options preset)
+      if (safeLoader === 'fabric') {
+        const AUTO_FPS_MODS = [
+          { slug: 'sodium', label: 'Sodium', match: /sodium/i },
+          { slug: 'lithium', label: 'Lithium', match: /lithium/i },
+          { slug: 'ferrite-core', label: 'FerriteCore', match: /ferrite/i },
+          { slug: 'entityculling', label: 'Entity Culling', match: /entityculling|entity-culling/i },
+          { slug: 'immediatelyfast', label: 'ImmediatelyFast', match: /immediatelyfast/i },
+          { slug: 'krypton', label: 'Krypton', match: /krypton/i },
+        ];
+        const existingJars = fs.existsSync(modsDir)
+          ? fs.readdirSync(modsDir).filter((f) => f.endsWith('.jar'))
+          : [];
+        let installedFpsCount = 0;
+
+        for (let i = 0; i < AUTO_FPS_MODS.length; i++) {
+          const entry = AUTO_FPS_MODS[i];
+          if (existingJars.some((f) => entry.match.test(f))) {
+            installedFpsCount++;
+            continue;
+          }
+          try {
+            send('singularity:progress', {
+              stage: `Optymalizacja FPS (${i + 1}/${AUTO_FPS_MODS.length}): ${entry.label}`,
+              percent: Math.min(44, 38 + i),
+              running: false,
+            });
+            const matched = await resolveModrinthFileForVersion(entry.slug, safeVersion, 'fabric');
+            if (matched && matched.url && matched.filename && matched.filename.endsWith('.jar')) {
+              const targetName = path.basename(matched.filename);
+              const dest = path.join(modsDir, targetName);
+              if (!fs.existsSync(dest)) {
+                await downloadModJar(matched.url, dest);
+                existingJars.push(targetName);
+              }
+              installedFpsCount++;
+            }
+          } catch {
+            // Skip gracefully if a specific version build isn't available yet
+          }
+        }
+
+        if (installedFpsCount > 0) {
+          send('singularity:log', {
+            level: 'MODS',
+            source: 'FPS Boost',
+            message: `Aktywny silnik optymalizacji Void Client (${installedFpsCount}/${AUTO_FPS_MODS.length} modów FPS: Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast, Krypton).`,
+          });
+        }
+      }
+
+      // First-run safe options.txt FPS tuning inside this profile (never overwrites user's later changes)
+      try {
+        const fpsMarker = path.join(instanceDir, '.void-fps-applied');
+        if (!fs.existsSync(fpsMarker)) {
+          const optsPath = path.join(instanceDir, 'options.txt');
+          const defaults = {
+            enableVsync: 'false',
+            maxFps: '260',
+            entityShadows: 'false',
+            simulationDistance: '6',
+            biomeBlendRadius: '1',
+            particles: '1',
+          };
+          const lines = fs.existsSync(optsPath)
+            ? fs.readFileSync(optsPath, 'utf8').split(/\r?\n/)
+            : [];
+          const seen = new Set();
+          const updated = lines.map((line) => {
+            const idx = line.indexOf(':');
+            if (idx > 0) {
+              const key = line.slice(0, idx);
+              if (Object.prototype.hasOwnProperty.call(defaults, key)) {
+                seen.add(key);
+                return `${key}:${defaults[key]}`;
+              }
+            }
+            return line;
+          });
+          for (const [k, v] of Object.entries(defaults)) {
+            if (!seen.has(k)) updated.push(`${k}:${v}`);
+          }
+          fs.writeFileSync(optsPath, updated.filter((l, i, arr) => l !== '' || i < arr.length - 1).join('\n') + '\n', 'utf8');
+          fs.writeFileSync(fpsMarker, '1\n', 'utf8');
+          send('singularity:log', {
+            level: 'INFO',
+            source: 'FPS Boost',
+            message: 'Zastosowano początkowy profil wysokiej płynności w options.txt (bez limitu VSync, bez cieni encji).',
+          });
+        }
+      } catch {
+        // ignore options write issues
       }
     }
 
@@ -707,9 +801,36 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       },
     };
 
-    if (typeof jvmArgs === 'string' && jvmArgs.trim()) {
-      const tokens = jvmArgs.trim().split(/\s+/).filter((t) => t.startsWith('-'));
-      if (tokens.length > 0) opts.customArgs = tokens;
+    const userTokens =
+      typeof jvmArgs === 'string' && jvmArgs.trim()
+        ? jvmArgs.trim().split(/\s+/).filter((t) => t.startsWith('-'))
+        : [];
+    const hasCustomGc = userTokens.some((t) => t.includes('UseG1GC') || t.includes('UseZGC') || t.includes('UseShenandoahGC'));
+    const voidGcFlags = enableVoidGui && !hasCustomGc
+      ? [
+          '-XX:+UseG1GC',
+          '-XX:+ParallelRefProcEnabled',
+          '-XX:MaxGCPauseMillis=200',
+          '-XX:+UnlockExperimentalVMOptions',
+          '-XX:+DisableExplicitGC',
+          '-XX:+AlwaysPreTouch',
+          '-XX:G1NewSizePercent=30',
+          '-XX:G1MaxNewSizePercent=40',
+          '-XX:G1HeapRegionSize=8M',
+          '-XX:G1ReservePercent=20',
+          '-XX:G1HeapWastePercent=5',
+          '-XX:G1MixedGCCountTarget=4',
+          '-XX:InitiatingHeapOccupancyPercent=15',
+          '-XX:G1MixedGCLiveThresholdPercent=90',
+          '-XX:G1RSetUpdatingPauseTimePercent=5',
+          '-XX:SurvivorRatio=32',
+          '-XX:+PerfDisableSharedMem',
+          '-XX:MaxTenuringThreshold=1',
+        ]
+      : [];
+    const combinedArgs = [...voidGcFlags, ...userTokens];
+    if (combinedArgs.length > 0) {
+      opts.customArgs = combinedArgs;
     }
 
     if (resolution === 'fullscreen') {

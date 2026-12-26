@@ -255,13 +255,13 @@ tasks.withType(JavaCompile).configureEach {
   "package": "gg.voidclient.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "MinecraftClientMixin"
+    "MinecraftClientMixin",
+    "InGameHudMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   }
-}
-`;
+}`;
 
   const mainJava = `package gg.voidclient;
 
@@ -343,6 +343,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class VoidClientConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -364,19 +366,86 @@ public final class VoidClientConfig {
     public boolean showCrosshair = ${modules.showCrosshair};
     public boolean replaceTitleScreen = ${modules.customTitleScreen};
     public boolean replaceEscMenu = true;
+    public boolean fpsBoostEnabled = true;
+
+    // 0 = Krzyż+, 1 = Kropka, 2 = Kółko
+    public int crosshairStyle = 0;
+    public boolean snapEnabled = true;
+
+    // Normalized [fx, fy] positions in range [0..1] relative to (screenSize - widgetScaledSize)
+    public Map<String, float[]> hudPositions = new HashMap<>();
+    // Per-widget visual scale in range [0.6..2.0]
+    public Map<String, Float> hudScales = new HashMap<>();
 
     public static VoidClientConfig load() {
         try {
             if (Files.exists(PATH)) {
                 String raw = Files.readString(PATH, StandardCharsets.UTF_8);
                 VoidClientConfig cfg = GSON.fromJson(raw, VoidClientConfig.class);
-                if (cfg != null) return cfg;
+                if (cfg != null) {
+                    if (cfg.hudPositions == null) cfg.hudPositions = new HashMap<>();
+                    if (cfg.hudScales == null) cfg.hudScales = new HashMap<>();
+                    if (cfg.crosshairStyle < 0 || cfg.crosshairStyle > 2) cfg.crosshairStyle = 0;
+                    return cfg;
+                }
             }
         } catch (Exception ignored) {
         }
         VoidClientConfig fresh = new VoidClientConfig();
         fresh.save();
         return fresh;
+    }
+
+    public float getHudScale(String id) {
+        if (hudScales == null) return 1.0f;
+        Float s = hudScales.get(id);
+        if (s == null || !Float.isFinite(s)) return 1.0f;
+        return Math.max(0.6f, Math.min(2.0f, Math.round(s * 10f) / 10f));
+    }
+
+    public void setHudScale(String id, float scale) {
+        if (hudScales == null) hudScales = new HashMap<>();
+        float clamped = Math.max(0.6f, Math.min(2.0f, Math.round(scale * 10f) / 10f));
+        hudScales.put(id, clamped);
+    }
+
+    public int[] getHudPos(String id, int screenW, int screenH, int boxW, int boxH, int defaultX, int defaultY) {
+        int maxX = Math.max(2, screenW - boxW - 2);
+        int maxY = Math.max(2, screenH - boxH - 2);
+        if (hudPositions != null) {
+            float[] norm = hudPositions.get(id);
+            if (norm != null && norm.length == 2 && Float.isFinite(norm[0]) && Float.isFinite(norm[1])) {
+                int x = Math.round(norm[0] * Math.max(1, screenW - boxW));
+                int y = Math.round(norm[1] * Math.max(1, screenH - boxH));
+                return new int[] {
+                    Math.max(2, Math.min(maxX, x)),
+                    Math.max(2, Math.min(maxY, y))
+                };
+            }
+        }
+        return new int[] {
+            Math.max(2, Math.min(maxX, defaultX)),
+            Math.max(2, Math.min(maxY, defaultY))
+        };
+    }
+
+    public void setHudPos(String id, int x, int y, int screenW, int screenH, int boxW, int boxH) {
+        if (hudPositions == null) hudPositions = new HashMap<>();
+        int spanX = Math.max(1, screenW - boxW);
+        int spanY = Math.max(1, screenH - boxH);
+        int cx = Math.max(2, Math.min(Math.max(2, screenW - boxW - 2), x));
+        int cy = Math.max(2, Math.min(Math.max(2, screenH - boxH - 2), y));
+        float fx = Math.max(0f, Math.min(1f, cx / (float) spanX));
+        float fy = Math.max(0f, Math.min(1f, cy / (float) spanY));
+        hudPositions.put(id, new float[] { fx, fy });
+    }
+
+    public void resetHudLayout() {
+        if (hudPositions == null) hudPositions = new HashMap<>();
+        if (hudScales == null) hudScales = new HashMap<>();
+        hudPositions.clear();
+        hudScales.clear();
+        save();
     }
 
     public void save() {
@@ -386,8 +455,7 @@ public final class VoidClientConfig {
         } catch (IOException ignored) {
         }
     }
-}
-`;
+}`;
 
   const mixinJava = `package gg.voidclient.mixin;
 
@@ -439,16 +507,18 @@ import net.minecraft.client.gui.DrawContext;
 import java.util.Random;
 
 /**
- * Pure Java animated outer-space backdrop with parallax stars and cold-quasar black hole ring.
+ * Animated outer-space backdrop with diagonal teal nebula, sparkling 4-point stars,
+ * and a luminous circular cold-quasar black hole ring matching the Void Client preview.
  */
 public final class VoidCosmicRenderer {
-    private static final int STAR_COUNT = 210;
+    private static final int STAR_COUNT = 240;
     private static final float[] STAR_X = new float[STAR_COUNT];
     private static final float[] STAR_Y = new float[STAR_COUNT];
     private static final float[] STAR_DEPTH = new float[STAR_COUNT];
     private static final float[] STAR_PHASE = new float[STAR_COUNT];
     private static final int[] STAR_SIZE = new int[STAR_COUNT];
     private static final boolean[] STAR_CYAN = new boolean[STAR_COUNT];
+    private static final boolean[] STAR_SPARKLE = new boolean[STAR_COUNT];
 
     static {
         Random rng = new Random(20261225L);
@@ -457,8 +527,10 @@ public final class VoidCosmicRenderer {
             STAR_Y[i] = rng.nextFloat();
             STAR_DEPTH[i] = 0.25f + rng.nextFloat() * 0.75f;
             STAR_PHASE[i] = rng.nextFloat() * (float) (Math.PI * 2);
-            STAR_SIZE[i] = rng.nextFloat() > 0.85f ? 2 : 1;
-            STAR_CYAN[i] = rng.nextFloat() > 0.58f;
+            float roll = rng.nextFloat();
+            STAR_SIZE[i] = roll > 0.86f ? 2 : 1;
+            STAR_CYAN[i] = rng.nextFloat() > 0.52f;
+            STAR_SPARKLE[i] = roll > 0.94f;
         }
     }
 
@@ -466,42 +538,77 @@ public final class VoidCosmicRenderer {
 
     public static void renderSpace(DrawContext ctx, int width, int height, int mouseX, int mouseY) {
         double t = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
-        float px = ((mouseX / (float) Math.max(1, width)) - 0.5f) * 16f;
-        float py = ((mouseY / (float) Math.max(1, height)) - 0.5f) * 12f;
+        float px = ((mouseX / (float) Math.max(1, width)) - 0.5f) * 14f;
+        float py = ((mouseY / (float) Math.max(1, height)) - 0.5f) * 10f;
 
-        ctx.fillGradient(0, 0, width, height, 0xFF02040A, 0xFF060E1F);
+        // Deep void vertical backdrop
+        ctx.fillGradient(0, 0, width, height, 0xFF010308, 0xFF040D1B);
 
-        int bandY = (int) (height * 0.36f + Math.sin(t * 0.16) * 8);
-        ctx.fillGradient(0, bandY - 95, width, bandY + 130, 0x0003152A, 0x2A0D3B66);
-        ctx.fillGradient(0, bandY + 15, width, bandY + 185, 0x240A2540, 0x0002040A);
+        // Soft layered teal/cyan nebula clouds matching the preview
+        drawGlowDisc(ctx, (int) (width * 0.20f - px * 0.12f), (int) (height * 0.62f), Math.max(90, width / 4), 0x1614B8A6);
+        drawGlowDisc(ctx, (int) (width * 0.78f - px * 0.16f), (int) (height * 0.42f), Math.max(100, width / 3), 0x1A0284C7);
+        drawGlowDisc(ctx, (int) (width * 0.50f), (int) (height * 0.28f), Math.max(70, width / 5), 0x2238BDF8);
 
-        int cx = (int) (width / 2f - px * 0.25f);
-        int cy = (int) (height * 0.26f - py * 0.25f);
-        drawRing(ctx, cx, cy, 48, 0x1A38BDF8, 12);
-        drawRing(ctx, cx, cy, 35, 0x4238BDF8, 6);
-        drawRing(ctx, cx, cy, 27, 0xD47DD3FC, 2);
-        ctx.fillGradient(cx - 92, cy - 2, cx, cy + 3, 0x0038BDF8, 0x997DD3FC);
-        ctx.fillGradient(cx, cy - 2, cx + 92, cy + 3, 0x997DD3FC, 0x0038BDF8);
-        fillCircle(ctx, cx, cy, 24, 0xFF010206);
-
+        // Twinkling parallax stars & 4-point cross sparkles
         for (int i = 0; i < STAR_COUNT; i++) {
             float sx = (STAR_X[i] * width - px * STAR_DEPTH[i] + width) % width;
             float sy = (STAR_Y[i] * height - py * STAR_DEPTH[i] + height) % height;
-            double twinkle = 0.42 + 0.58 * Math.sin(t * (1.2 + STAR_DEPTH[i] * 1.9) + STAR_PHASE[i]);
-            int alpha = Math.max(24, Math.min(255, (int) (twinkle * 220 * STAR_DEPTH[i])));
+            double twinkle = 0.35 + 0.65 * Math.sin(t * (1.0 + STAR_DEPTH[i] * 1.8) + STAR_PHASE[i]);
+            int alpha = Math.max(22, Math.min(255, (int) (twinkle * 235 * STAR_DEPTH[i])));
             int rgb = STAR_CYAN[i] ? 0xBAE6FD : 0xFFFFFF;
+            int col = (alpha << 24) | rgb;
+            int ix = (int) sx;
+            int iy = (int) sy;
             int sz = STAR_SIZE[i];
-            ctx.fill((int) sx, (int) sy, (int) sx + sz, (int) sy + sz, (alpha << 24) | rgb);
+            ctx.fill(ix, iy, ix + sz, iy + sz, col);
+            if (STAR_SPARKLE[i]) {
+                int spCol = ((alpha / 2) << 24) | 0x7DD3FC;
+                ctx.fill(ix - 2, iy, ix + sz + 2, iy + 1, spCol);
+                ctx.fill(ix, iy - 2, ix + 1, iy + sz + 2, spCol);
+            }
+        }
+
+        // Luminous circular cold-quasar black hole ring above VOID title
+        int cx = (int) (width / 2f - px * 0.22f);
+        int cy = (int) (height * 0.25f - py * 0.22f);
+        int baseR = Math.max(20, Math.min(34, Math.min(width, height) / 11));
+
+        drawGlowDisc(ctx, cx, cy, baseR + 28, 0x1638BDF8);
+        drawGlowDisc(ctx, cx, cy, baseR + 14, 0x2E38BDF8);
+        drawGlowDisc(ctx, cx, cy, baseR + 6, 0x557DD3FC);
+
+        // Swirling dual glowing accretion ring arcs
+        double rot = t * 0.9;
+        drawArcRing(ctx, cx, cy, baseR + 3, 2, 0xC838BDF8, rot);
+        drawArcRing(ctx, cx, cy, baseR + 1, 2, 0xE8BAE6FD, -rot * 0.65);
+        drawArcRing(ctx, cx, cy, baseR, 2, 0xFFFFFFFF, rot * 0.35);
+
+        // Pitch-black event horizon core
+        fillCircle(ctx, cx, cy, baseR - 2, 0xFF010206);
+    }
+
+    private static void drawGlowDisc(DrawContext ctx, int cx, int cy, int r, int color) {
+        int aMax = (color >>> 24) & 0xFF;
+        int rgb = color & 0xFFFFFF;
+        int bands = 5;
+        for (int b = bands; b >= 1; b--) {
+            int br = (r * b) / bands;
+            int ba = Math.max(2, aMax / (b * 2));
+            fillCircle(ctx, cx, cy, br, (ba << 24) | rgb);
         }
     }
 
-    private static void drawRing(DrawContext ctx, int cx, int cy, int r, int color, int thickness) {
-        int steps = Math.max(36, r * 3);
+    private static void drawArcRing(DrawContext ctx, int cx, int cy, int r, int thickness, int color, double offset) {
+        int steps = Math.max(72, r * 4);
+        int aBase = (color >>> 24) & 0xFF;
+        int rgb = color & 0xFFFFFF;
         for (int i = 0; i < steps; i++) {
-            double a = (i / (double) steps) * Math.PI * 2.0;
-            int x = cx + (int) Math.round(Math.cos(a) * r);
-            int y = cy + (int) Math.round(Math.sin(a) * r * 0.42);
-            ctx.fill(x - thickness / 2, y - 1, x + thickness / 2 + 1, y + 2, color);
+            double ang = (i / (double) steps) * Math.PI * 2.0 + offset;
+            double shimmer = 0.62 + 0.38 * Math.sin(ang * 2.0 + offset * 1.4);
+            int a = Math.max(25, Math.min(255, (int) (aBase * shimmer)));
+            int x = cx + (int) Math.round(Math.cos(ang) * r);
+            int y = cy + (int) Math.round(Math.sin(ang) * r);
+            ctx.fill(x - thickness / 2, y - thickness / 2, x + thickness / 2 + 1, y + thickness / 2 + 1, (a << 24) | rgb);
         }
     }
 
@@ -511,8 +618,7 @@ public final class VoidCosmicRenderer {
             ctx.fill(cx - span, cy + dy, cx + span, cy + dy + 1, color);
         }
     }
-}
-`;
+}`;
 
   const widgetsJava = `package gg.voidclient.screen;
 
@@ -524,62 +630,360 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.text.Text;
 
 /**
- * 3D extruded beveled obsidian glass widgets with gentle levitation bobbing.
+ * Rounded beveled obsidian glass 3D widgets matching the Void Client launcher previews:
+ * outer cyan glow halo, diagonal specular glass sheen, crisp cyan rims, vector icons,
+ * and smooth rounded pill toggle switches.
  */
 public final class VoidWidgets {
-    public static final int VOID_CARD = 0xD40A1324;
-    public static final int VOID_CARD_HOVER = 0xF2122646;
-    public static final int VOID_BORDER = 0x8038BDF8;
-    public static final int VOID_BORDER_BRIGHT = 0xF0BAE6FD;
-    public static final int VOID_EXTRUDE_DARK = 0xF0030812;
-    public static final int VOID_EXTRUDE_CYAN = 0xEE0C4A6E;
-    public static final int VOID_CYAN = 0xFF7DD3FC;
-    public static final int VOID_CYAN_HOVER = 0xFFBAE6FD;
-    public static final int VOID_DARK_TEXT = 0xFF030712;
-    public static final int VOID_DANGER_BG = 0xC4351319;
-    public static final int VOID_DANGER_BG_HOVER = 0xE6511D26;
-    public static final int VOID_DANGER_EXTRUDE = 0xEE220A0F;
-    public static final int VOID_DANGER_BORDER = 0x88FB7185;
-    public static final int VOID_DANGER_TEXT = 0xFFFDA4AF;
+    // Obsidian glass colors
+    public static final int VOID_TOP = 0xDE0E2038;
+    public static final int VOID_BOT = 0xE8040914;
+    public static final int VOID_TOP_HOVER = 0xEC163052;
+    public static final int VOID_BOT_HOVER = 0xF0081326;
+    public static final int VOID_RIM = 0x9938BDF8;
+    public static final int VOID_RIM_BRIGHT = 0xFFBAE6FD;
+    public static final int VOID_HALO = 0x2638BDF8;
+    public static final int VOID_HALO_HOVER = 0x4238BDF8;
+    public static final int VOID_EXTRUDE = 0xF202060E;
+
+    // Primary ice-cyan button colors
+    public static final int CYAN_TOP = 0xFFC5EEFF;
+    public static final int CYAN_BOT = 0xFF38BDF8;
+    public static final int CYAN_TOP_HOVER = 0xFFE6F8FF;
+    public static final int CYAN_BOT_HOVER = 0xFF5FCBF9;
+    public static final int CYAN_EXTRUDE = 0xF2045C8F;
+    public static final int CYAN_DARK_TEXT = 0xFF03101F;
+
+    // Crimson danger button colors
+    public static final int DANGER_TOP = 0xDE43131E;
+    public static final int DANGER_BOT = 0xEB1D070D;
+    public static final int DANGER_TOP_HOVER = 0xEB5B1B29;
+    public static final int DANGER_BOT_HOVER = 0xF2290A13;
+    public static final int DANGER_RIM = 0xAAFB7185;
+    public static final int DANGER_EXTRUDE = 0xF2150408;
+
+    // Vector icon IDs
+    public static final int ICON_NONE = -1;
+    public static final int ICON_FPS = 0;
+    public static final int ICON_XYZ = 1;
+    public static final int ICON_KEYS = 2;
+    public static final int ICON_PING = 3;
+    public static final int ICON_CLOCK = 4;
+    public static final int ICON_ARMOR = 5;
+    public static final int ICON_CPS = 6;
+    public static final int ICON_SPRINT = 7;
+    public static final int ICON_ZOOM = 8;
+    public static final int ICON_POTIONS = 9;
+    public static final int ICON_BIOME = 10;
+    public static final int ICON_CROSSHAIR = 11;
+    public static final int ICON_PLAY = 20;
+    public static final int ICON_GLOBE = 21;
+    public static final int ICON_GEAR = 22;
+    public static final int ICON_GRID = 23;
+    public static final int ICON_POWER = 24;
 
     private VoidWidgets() {}
 
     public static int floatOffset(float phase, float amplitude) {
         double t = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
-        return (int) Math.round(Math.sin(t * 2.1 + phase) * amplitude);
+        return (int) Math.round(Math.sin(t * 2.0 + phase) * amplitude);
+    }
+
+    public static void drawScaledText(DrawContext ctx, TextRenderer tr, String text, int x, int y, float scale, int color, boolean shadow) {
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate((float) x, (float) y, 0.0f);
+        ctx.getMatrices().scale(scale, scale, 1.0f);
+        if (shadow) {
+            ctx.drawTextWithShadow(tr, text, 0, 0, color);
+        } else {
+            ctx.drawText(tr, text, 0, 0, color, false);
+        }
+        ctx.getMatrices().pop();
+    }
+
+    public static void drawScaledCenteredText(DrawContext ctx, TextRenderer tr, String text, int centerX, int y, float scale, int color, boolean shadow) {
+        int drawW = Math.round(tr.getWidth(text) * scale);
+        drawScaledText(ctx, tr, text, centerX - drawW / 2, y, scale, color, shadow);
+    }
+
+    /**
+     * Draw a rounded glass panel with outer glow halo, vertical gradient, diagonal glass sheen,
+     * 3D bottom bevel lip, and bright crisp perimeter rim.
+     */
+    public static void drawGlassPanel(
+        DrawContext ctx,
+        int x,
+        int y,
+        int w,
+        int h,
+        int topColor,
+        int botColor,
+        int extrudeColor,
+        int rimColor,
+        int haloColor,
+        int depth,
+        boolean sheen
+    ) {
+        // Soft drop shadow underneath
+        ctx.fill(x + 3, y + h + depth + 1, x + w - 3, y + h + depth + 4, 0x4A000000);
+        // Subtle glowing perimeter halo
+        ctx.fill(x + 1, y - 1, x + w - 1, y, haloColor);
+        ctx.fill(x + 1, y + h + depth, x + w - 1, y + h + depth + 1, haloColor);
+        ctx.fill(x - 1, y + 2, x, y + h + depth - 1, haloColor);
+        ctx.fill(x + w, y + 2, x + w + 1, y + h + depth - 1, haloColor);
+
+        // 3D beveled bottom lip
+        if (depth > 0) {
+            ctx.fill(x + 2, y + h - 1, x + w - 2, y + h + depth, extrudeColor);
+            ctx.fill(x + 1, y + h - 2, x + 2, y + h + depth - 1, extrudeColor);
+            ctx.fill(x + w - 2, y + h - 2, x + w - 1, y + h + depth - 1, extrudeColor);
+            // Bottom lip specular line
+            ctx.fill(x + 3, y + h + depth - 1, x + w - 3, y + h + depth, 0x40000000);
+        }
+
+        // Rounded main body gradient (chamfered 3px corners)
+        ctx.fillGradient(x + 2, y + 1, x + w - 2, y + h - 1, topColor, botColor);
+        ctx.fill(x + 1, y + 2, x + 2, y + h - 2, blendMid(topColor, botColor));
+        ctx.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, blendMid(topColor, botColor));
+
+        // Subtle diagonal specular glass sheen (top-left reflection triangle)
+        if (sheen && h >= 16 && w >= 28) {
+            int bandH = Math.max(4, h - 6);
+            int maxSpan = Math.min(w / 2 + 12, Math.max(14, w - 14));
+            for (int row = 0; row < bandH; row++) {
+                int span = maxSpan - (row * maxSpan) / Math.max(1, bandH + 6);
+                if (span <= 2) break;
+                int a = Math.max(6, 26 - row * 22 / bandH);
+                ctx.fill(x + 3, y + 2 + row, x + 3 + span, y + 3 + row, (a << 24) | 0xE0F2FE);
+            }
+        }
+
+        // Top glossy highlight edge inside rim
+        ctx.fill(x + 3, y + 1, x + w - 3, y + 2, 0x45E0F2FE);
+
+        // Crisp rounded perimeter rim
+        ctx.fill(x + 3, y, x + w - 3, y + 1, rimColor);
+        ctx.fill(x + 3, y + h - 1, x + w - 3, y + h, rimColor);
+        ctx.fill(x, y + 3, x + 1, y + h - 3, rimColor);
+        ctx.fill(x + w - 1, y + 3, x + w, y + h - 3, rimColor);
+        // Rounded corner pixels
+        ctx.fill(x + 1, y + 1, x + 3, y + 2, rimColor);
+        ctx.fill(x + 1, y + 2, x + 2, y + 3, rimColor);
+        ctx.fill(x + w - 3, y + 1, x + w - 1, y + 2, rimColor);
+        ctx.fill(x + w - 2, y + 2, x + w - 1, y + 3, rimColor);
+        ctx.fill(x + 1, y + h - 2, x + 3, y + h - 1, rimColor);
+        ctx.fill(x + 1, y + h - 3, x + 2, y + h - 2, rimColor);
+        ctx.fill(x + w - 3, y + h - 2, x + w - 1, y + h - 1, rimColor);
+        ctx.fill(x + w - 2, y + h - 3, x + w - 1, y + h - 2, rimColor);
     }
 
     public static void draw3DPanel(DrawContext ctx, int x, int y, int w, int h, int fill, int extrude, int border, int depth) {
-        // Soft floating shadow underneath
-        ctx.fill(x + 2, y + h + depth + 1, x + w - 2, y + h + depth + 4, 0x44000000);
-        // 3D bottom extrusion thickness
-        ctx.fill(x + 1, y + h - 1, x + w - 1, y + h + depth, extrude);
-        ctx.fill(x + 1, y + h + depth - 1, x + w - 1, y + h + depth, 0x66000000);
-        // Main top face
-        ctx.fill(x + 2, y, x + w - 2, y + h, fill);
-        ctx.fill(x, y + 2, x + 2, y + h - 2, fill);
-        ctx.fill(x + w - 2, y + 2, x + w, y + h - 2, fill);
-        // Top specular glass highlight
-        ctx.fill(x + 3, y + 1, x + w - 3, y + Math.max(2, h / 3), 0x16E0F2FE);
-        // Hairline cyan perimeter border
-        ctx.fill(x + 2, y, x + w - 2, y + 1, border);
-        ctx.fill(x + 2, y + h - 1, x + w - 2, y + h, border);
-        ctx.fill(x, y + 2, x + 1, y + h - 2, border);
-        ctx.fill(x + w - 1, y + 2, x + w, y + h - 2, border);
+        drawGlassPanel(ctx, x, y, w, h, fill, darken(fill, 0.72f), extrude, border, 0x2238BDF8, depth, true);
+    }
+
+    private static int blendMid(int c1, int c2) {
+        int a = (((c1 >>> 24) & 0xFF) + ((c2 >>> 24) & 0xFF)) / 2;
+        int r = (((c1 >>> 16) & 0xFF) + ((c2 >>> 16) & 0xFF)) / 2;
+        int g = (((c1 >>> 8) & 0xFF) + ((c2 >>> 8) & 0xFF)) / 2;
+        int b = ((c1 & 0xFF) + (c2 & 0xFF)) / 2;
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    private static int darken(int color, float factor) {
+        int a = (color >>> 24) & 0xFF;
+        int r = Math.max(0, Math.min(255, Math.round(((color >>> 16) & 0xFF) * factor)));
+        int g = Math.max(0, Math.min(255, Math.round(((color >>> 8) & 0xFF) * factor)));
+        int b = Math.max(0, Math.min(255, Math.round((color & 0xFF) * factor)));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    public static void drawMiniFace(DrawContext ctx, int x, int y, int size) {
+        int px = Math.max(1, size / 8);
+        int s = px * 8;
+        ctx.fill(x - 1, y - 1, x + s + 1, y + s + 1, 0x8038BDF8);
+        // Hair & skin (stylized Minecraft player head)
+        ctx.fill(x, y, x + s, y + s, 0xFFD9A077);
+        ctx.fill(x, y, x + s, y + px * 2, 0xFF4A2E1B);
+        ctx.fill(x, y + px * 2, x + px, y + px * 3, 0xFF4A2E1B);
+        ctx.fill(x + s - px, y + px * 2, x + s, y + px * 3, 0xFF4A2E1B);
+        // Eyes
+        ctx.fill(x + px, y + px * 4, x + px * 2, y + px * 5, 0xFFFFFFFF);
+        ctx.fill(x + px * 2, y + px * 4, x + px * 3, y + px * 5, 0xFF2B3A67);
+        ctx.fill(x + px * 5, y + px * 4, x + px * 6, y + px * 5, 0xFF2B3A67);
+        ctx.fill(x + px * 6, y + px * 4, x + px * 7, y + px * 5, 0xFFFFFFFF);
+        // Nose & mouth
+        ctx.fill(x + px * 3, y + px * 5, x + px * 5, y + px * 6, 0xFFB87F56);
+        ctx.fill(x + px * 2, y + px * 6, x + px * 6, y + px * 7, 0xFF6E3B24);
+    }
+
+    public static void drawPlayerBadge(DrawContext ctx, TextRenderer tr, int x, int y, String username) {
+        String safe = (username == null || username.isEmpty()) ? "Gracz" : username;
+        if (safe.length() > 14) safe = safe.substring(0, 14);
+        int w = 22 + tr.getWidth(safe) + 8;
+        int h = 18;
+        drawGlassPanel(ctx, x, y, w, h, VOID_TOP, VOID_BOT, VOID_EXTRUDE, 0x8038BDF8, 0x1E38BDF8, 2, true);
+        drawMiniFace(ctx, x + 6, y + 5, 8);
+        ctx.drawTextWithShadow(tr, safe, x + 19, y + 5, 0xFFF1F5F9);
+    }
+
+    public static void drawKeycapBadge(DrawContext ctx, TextRenderer tr, int x, int y, String label) {
+        int w = tr.getWidth(label) + 12;
+        int h = 15;
+        drawGlassPanel(ctx, x, y, w, h, 0xC80D1B2E, 0xDC050A14, VOID_EXTRUDE, 0x6694A3B8, 0x14000000, 1, false);
+        ctx.drawTextWithShadow(tr, label, x + 6, y + 4, 0xFFCBD5E1);
     }
 
     public static void drawChip3D(DrawContext ctx, TextRenderer tr, int x, int y, String label, String value) {
-        int labelW = label.isEmpty() ? 0 : tr.getWidth(label) + 5;
+        int labelW = label.isEmpty() ? 0 : tr.getWidth(label) + 4;
         int valW = tr.getWidth(value);
         int w = 12 + labelW + valW;
-        int h = 16;
-        draw3DPanel(ctx, x, y, w, h, 0xCC050B18, VOID_EXTRUDE_DARK, 0x6638BDF8, 2);
+        int h = 15;
+        drawGlassPanel(ctx, x, y, w, h, 0xC80A1628, 0xDC040914, VOID_EXTRUDE, 0x7038BDF8, 0x1838BDF8, 1, false);
         int tx = x + 6;
         if (!label.isEmpty()) {
             ctx.drawTextWithShadow(tr, label, tx, y + 4, 0xFF7DD3FC);
             tx += labelW;
         }
-        ctx.drawTextWithShadow(tr, value, tx, y + 4, 0xFFF1F5F9);
+        ctx.drawTextWithShadow(tr, value, tx, y + 4, 0xFFF8FAFC);
+    }
+
+    /**
+     * Draw crisp vector icons inside Void Client cards & buttons (100% pure Java, no missing Unicode glyphs).
+     */
+    public static void drawIcon(DrawContext ctx, int iconId, int cx, int cy, int color) {
+        switch (iconId) {
+            case ICON_PLAY -> {
+                ctx.fill(cx - 2, cy - 4, cx - 1, cy + 4, color);
+                ctx.fill(cx - 1, cy - 3, cx, cy + 3, color);
+                ctx.fill(cx, cy - 2, cx + 1, cy + 2, color);
+                ctx.fill(cx + 1, cy - 1, cx + 2, cy + 1, color);
+                ctx.fill(cx + 2, cy, cx + 3, cy + 1, color);
+            }
+            case ICON_GLOBE -> {
+                ctx.fill(cx - 3, cy - 4, cx + 3, cy - 3, color);
+                ctx.fill(cx - 3, cy + 3, cx + 3, cy + 4, color);
+                ctx.fill(cx - 4, cy - 3, cx - 3, cy + 3, color);
+                ctx.fill(cx + 3, cy - 3, cx + 4, cy + 3, color);
+                ctx.fill(cx - 3, cy, cx + 3, cy + 1, color);
+                ctx.fill(cx - 1, cy - 3, cx, cy + 3, color);
+                ctx.fill(cx + 1, cy - 3, cx + 2, cy + 3, color);
+            }
+            case ICON_GEAR -> {
+                ctx.fill(cx - 1, cy - 4, cx + 2, cy - 3, color);
+                ctx.fill(cx - 1, cy + 4, cx + 2, cy + 5, color);
+                ctx.fill(cx - 4, cy - 1, cx - 3, cy + 2, color);
+                ctx.fill(cx + 4, cy - 1, cx + 5, cy + 2, color);
+                ctx.fill(cx - 3, cy - 3, cx + 4, cy + 4, color);
+                ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFF0A1426);
+            }
+            case ICON_GRID -> {
+                for (int r = -1; r <= 1; r++) {
+                    for (int c = -1; c <= 1; c++) {
+                        int gx = cx + c * 3;
+                        int gy = cy + r * 3;
+                        ctx.fill(gx - 1, gy - 1, gx + 1, gy + 1, color);
+                    }
+                }
+            }
+            case ICON_POWER -> {
+                ctx.fill(cx, cy - 4, cx + 1, cy + 1, color);
+                ctx.fill(cx - 3, cy - 2, cx - 2, cy + 2, color);
+                ctx.fill(cx + 3, cy - 2, cx + 4, cy + 2, color);
+                ctx.fill(cx - 2, cy + 2, cx - 1, cy + 3, color);
+                ctx.fill(cx + 2, cy + 2, cx + 3, cy + 3, color);
+                ctx.fill(cx - 1, cy + 3, cx + 2, cy + 4, color);
+            }
+            case ICON_FPS -> {
+                ctx.fill(cx - 4, cy - 3, cx + 4, cy - 1, color);
+                ctx.fill(cx - 4, cy - 1, cx - 3, cy + 4, color);
+                ctx.fill(cx + 3, cy - 1, cx + 4, cy + 4, color);
+                ctx.fill(cx - 4, cy + 3, cx + 4, cy + 4, color);
+                ctx.fill(cx - 2, cy + 1, cx - 1, cy + 3, color);
+                ctx.fill(cx, cy, cx + 1, cy + 3, color);
+                ctx.fill(cx + 2, cy - 1, cx + 3, cy + 3, color);
+            }
+            case ICON_XYZ -> {
+                ctx.fill(cx - 4, cy, cx + 5, cy + 1, color);
+                ctx.fill(cx, cy - 4, cx + 1, cy + 5, color);
+                ctx.fill(cx - 1, cy - 3, cx + 2, cy - 2, color);
+                ctx.fill(cx - 1, cy + 3, cx + 2, cy + 4, color);
+                ctx.fill(cx - 3, cy - 1, cx - 2, cy + 2, color);
+                ctx.fill(cx + 3, cy - 1, cx + 4, cy + 2, color);
+            }
+            case ICON_KEYS -> {
+                ctx.fill(cx - 4, cy - 2, cx + 5, cy - 1, color);
+                ctx.fill(cx - 4, cy + 2, cx + 5, cy + 3, color);
+                ctx.fill(cx - 4, cy - 2, cx - 3, cy + 3, color);
+                ctx.fill(cx + 4, cy - 2, cx + 5, cy + 3, color);
+                ctx.fill(cx - 2, cy, cx - 1, cy + 1, color);
+                ctx.fill(cx, cy, cx + 1, cy + 1, color);
+                ctx.fill(cx + 2, cy, cx + 3, cy + 1, color);
+            }
+            case ICON_PING -> {
+                ctx.fill(cx - 4, cy + 2, cx - 2, cy + 4, color);
+                ctx.fill(cx - 1, cy, cx + 1, cy + 4, color);
+                ctx.fill(cx + 2, cy - 2, cx + 4, cy + 4, color);
+            }
+            case ICON_CLOCK -> {
+                ctx.fill(cx - 2, cy - 4, cx + 3, cy - 3, color);
+                ctx.fill(cx - 2, cy + 3, cx + 3, cy + 4, color);
+                ctx.fill(cx - 4, cy - 2, cx - 3, cy + 3, color);
+                ctx.fill(cx + 3, cy - 2, cx + 4, cy + 3, color);
+                ctx.fill(cx, cy - 2, cx + 1, cy + 1, color);
+                ctx.fill(cx, cy, cx + 3, cy + 1, color);
+            }
+            case ICON_ARMOR -> {
+                ctx.fill(cx - 4, cy - 3, cx - 1, cy - 1, color);
+                ctx.fill(cx + 1, cy - 3, cx + 4, cy - 1, color);
+                ctx.fill(cx - 2, cy - 2, cx + 2, cy + 4, color);
+                ctx.fill(cx - 3, cy - 1, cx + 3, cy + 2, color);
+            }
+            case ICON_CPS -> {
+                ctx.fill(cx - 4, cy - 3, cx - 2, cy - 2, color);
+                ctx.fill(cx - 4, cy - 3, cx - 3, cy + 4, color);
+                ctx.fill(cx - 4, cy + 3, cx - 2, cy + 4, color);
+                ctx.fill(cx + 2, cy - 3, cx + 4, cy - 2, color);
+                ctx.fill(cx + 3, cy - 3, cx + 4, cy + 4, color);
+                ctx.fill(cx + 2, cy + 3, cx + 4, cy + 4, color);
+            }
+            case ICON_SPRINT -> {
+                ctx.fill(cx, cy - 4, cx + 2, cy - 1, color);
+                ctx.fill(cx - 2, cy - 1, cx + 3, cy + 1, color);
+                ctx.fill(cx - 1, cy + 1, cx + 1, cy + 4, color);
+            }
+            case ICON_ZOOM -> {
+                ctx.fill(cx - 3, cy - 3, cx + 1, cy + 1, color);
+                ctx.fill(cx - 2, cy - 2, cx, cy, 0xFF0A1426);
+                ctx.fill(cx + 1, cy + 1, cx + 3, cy + 3, color);
+                ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
+            }
+            case ICON_POTIONS -> {
+                ctx.fill(cx, cy - 4, cx + 1, cy + 5, color);
+                ctx.fill(cx - 4, cy, cx + 5, cy + 1, color);
+                ctx.fill(cx - 2, cy - 2, cx - 1, cy - 1, color);
+                ctx.fill(cx + 2, cy - 2, cx + 3, cy - 1, color);
+                ctx.fill(cx - 2, cy + 2, cx - 1, cy + 3, color);
+                ctx.fill(cx + 2, cy + 2, cx + 3, cy + 3, color);
+            }
+            case ICON_BIOME -> {
+                ctx.fill(cx - 4, cy + 3, cx + 5, cy + 4, color);
+                ctx.fill(cx - 3, cy + 1, cx + 1, cy + 3, color);
+                ctx.fill(cx - 2, cy - 1, cx, cy + 1, color);
+                ctx.fill(cx + 1, cy, cx + 4, cy + 3, color);
+                ctx.fill(cx + 2, cy - 2, cx + 3, cy, color);
+                ctx.fill(cx - 3, cy - 3, cx - 2, cy - 2, color);
+            }
+            case ICON_CROSSHAIR -> {
+                ctx.fill(cx - 4, cy, cx + 5, cy + 1, color);
+                ctx.fill(cx, cy - 4, cx + 1, cy + 5, color);
+                ctx.fill(cx - 2, cy - 2, cx - 1, cy - 1, color);
+                ctx.fill(cx + 2, cy - 2, cx + 3, cy - 1, color);
+                ctx.fill(cx - 2, cy + 2, cx - 1, cy + 3, color);
+                ctx.fill(cx + 2, cy + 2, cx + 3, cy + 3, color);
+            }
+            default -> {
+            }
+        }
     }
 
     public enum Style {
@@ -593,52 +997,88 @@ public final class VoidWidgets {
         private final Style style;
         private final Runnable onPress;
         private final float phase;
+        private final int iconId;
 
         public Void3DButton(int x, int y, int width, int height, Text message, Style style, float phase, Runnable onPress) {
+            this(x, y, width, height, message, style, phase, ICON_NONE, onPress);
+        }
+
+        public Void3DButton(int x, int y, int width, int height, Text message, Style style, float phase, int iconId, Runnable onPress) {
             super(x, y, width, height, message);
             this.style = style;
             this.phase = phase;
+            this.iconId = iconId;
             this.onPress = onPress;
         }
 
         @Override
         protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
-            int dy = floatOffset(phase, this.isHovered() ? 0.5f : 1.6f) - (this.isHovered() ? 2 : 0);
-            int depth = this.isHovered() ? 4 : 3;
+            boolean hovered = this.isHovered();
+            int dy = floatOffset(phase, hovered ? 0.4f : 1.3f) - (hovered ? 2 : 0);
+            int depth = hovered ? 4 : 3;
             int ry = getY() + dy;
 
-            int bg;
+            int top;
+            int bot;
             int extrude;
-            int border;
+            int rim;
+            int halo;
             int textColor;
+            boolean useShadow;
 
             if (style == Style.PRIMARY) {
-                bg = this.isHovered() ? VOID_CYAN_HOVER : VOID_CYAN;
-                extrude = VOID_EXTRUDE_CYAN;
-                border = this.isHovered() ? 0xFFFFFFFF : 0xCCBAE6FD;
-                textColor = VOID_DARK_TEXT;
+                top = hovered ? CYAN_TOP_HOVER : CYAN_TOP;
+                bot = hovered ? CYAN_BOT_HOVER : CYAN_BOT;
+                extrude = CYAN_EXTRUDE;
+                rim = hovered ? 0xFFFFFFFF : 0xE6E0F2FE;
+                halo = hovered ? 0x5538BDF8 : 0x3638BDF8;
+                textColor = CYAN_DARK_TEXT;
+                useShadow = false;
             } else if (style == Style.DANGER) {
-                bg = this.isHovered() ? VOID_DANGER_BG_HOVER : VOID_DANGER_BG;
-                extrude = VOID_DANGER_EXTRUDE;
-                border = this.isHovered() ? 0xCCFB7185 : VOID_DANGER_BORDER;
-                textColor = VOID_DANGER_TEXT;
+                top = hovered ? DANGER_TOP_HOVER : DANGER_TOP;
+                bot = hovered ? DANGER_BOT_HOVER : DANGER_BOT;
+                extrude = DANGER_EXTRUDE;
+                rim = hovered ? 0xFFFB7185 : DANGER_RIM;
+                halo = hovered ? 0x3AFB7185 : 0x20FB7185;
+                textColor = 0xFFFFE4E6;
+                useShadow = true;
             } else {
-                bg = this.isHovered() ? VOID_CARD_HOVER : VOID_CARD;
-                extrude = VOID_EXTRUDE_DARK;
-                border = this.isHovered() ? VOID_BORDER_BRIGHT : VOID_BORDER;
-                textColor = this.isHovered() ? 0xFFFFFFFF : 0xFFE2E8F0;
+                top = hovered ? VOID_TOP_HOVER : VOID_TOP;
+                bot = hovered ? VOID_BOT_HOVER : VOID_BOT;
+                extrude = VOID_EXTRUDE;
+                rim = hovered ? VOID_RIM_BRIGHT : VOID_RIM;
+                halo = hovered ? VOID_HALO_HOVER : VOID_HALO;
+                textColor = hovered ? 0xFFFFFFFF : 0xFFE2E8F0;
+                useShadow = true;
             }
 
-            draw3DPanel(ctx, getX(), ry, getWidth(), getHeight(), bg, extrude, border, depth);
+            drawGlassPanel(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, depth, true);
 
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
             String label = getMessage().getString();
-            int tx = getX() + (getWidth() - tr.getWidth(label)) / 2;
+            int iconColor = (style == Style.PRIMARY) ? CYAN_DARK_TEXT : (style == Style.DANGER ? 0xFFFDA4AF : (hovered ? 0xFFBAE6FD : 0xFF7DD3FC));
+
+            if (style == Style.ICON || label.isEmpty()) {
+                if (iconId != ICON_NONE) {
+                    drawIcon(ctx, iconId, getX() + getWidth() / 2, ry + getHeight() / 2, iconColor);
+                }
+                return;
+            }
+
+            int gap = (iconId != ICON_NONE) ? 14 : 0;
+            int totalW = tr.getWidth(label) + gap;
+            int startX = getX() + (getWidth() - totalW) / 2;
             int ty = ry + (getHeight() - tr.fontHeight) / 2 + 1;
-            if (style == Style.PRIMARY) {
-                ctx.drawText(tr, label, tx, ty, textColor, false);
+
+            if (iconId != ICON_NONE) {
+                drawIcon(ctx, iconId, startX + 4, ry + getHeight() / 2, iconColor);
+                startX += gap;
+            }
+
+            if (useShadow) {
+                ctx.drawTextWithShadow(tr, label, startX, ty, textColor);
             } else {
-                ctx.drawTextWithShadow(tr, label, tx, ty, textColor);
+                ctx.drawText(tr, label, startX, ty, textColor, false);
             }
         }
 
@@ -657,6 +1097,7 @@ public final class VoidWidgets {
 
     public static final class Void3DToggleCard extends ClickableWidget {
         private final String title;
+        private final int iconId;
         private final float phase;
         private final java.util.function.BooleanSupplier getter;
         private final java.util.function.Consumer<Boolean> setter;
@@ -667,12 +1108,14 @@ public final class VoidWidgets {
             int width,
             int height,
             String title,
+            int iconId,
             float phase,
             java.util.function.BooleanSupplier getter,
             java.util.function.Consumer<Boolean> setter
         ) {
             super(x, y, width, height, Text.literal(title));
             this.title = title;
+            this.iconId = iconId;
             this.phase = phase;
             this.getter = getter;
             this.setter = setter;
@@ -681,22 +1124,43 @@ public final class VoidWidgets {
         @Override
         protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean on = getter.getAsBoolean();
-            int dy = floatOffset(phase, this.isHovered() ? 0.4f : 1.5f) - (this.isHovered() ? 2 : 0);
+            boolean hovered = this.isHovered();
+            int dy = floatOffset(phase, hovered ? 0.4f : 1.2f) - (hovered ? 2 : 0);
             int ry = getY() + dy;
-            int bg = this.isHovered() ? VOID_CARD_HOVER : VOID_CARD;
-            int border = on ? 0xCC38BDF8 : (this.isHovered() ? 0x8094A3B8 : 0x3AFFFFFF);
-            draw3DPanel(ctx, getX(), ry, getWidth(), getHeight(), bg, on ? 0xEE082F49 : VOID_EXTRUDE_DARK, border, 3);
 
+            int top = hovered ? VOID_TOP_HOVER : (on ? 0xDE0E223D : 0xC808111F);
+            int bot = hovered ? VOID_BOT_HOVER : (on ? 0xEB040A16 : 0xD803060E);
+            int rim = on ? (hovered ? 0xFFE0F2FE : 0xCC38BDF8) : (hovered ? 0x9994A3B8 : 0x44FFFFFF);
+            int halo = on ? (hovered ? 0x4838BDF8 : 0x2A38BDF8) : 0x10000000;
+            int extrude = on ? 0xEE062B47 : VOID_EXTRUDE;
+
+            drawGlassPanel(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, 3, true);
+
+            // Left crisp vector icon
+            int iconColor = on ? 0xFF7DD3FC : 0xFF64748B;
+            drawIcon(ctx, iconId, getX() + 14, ry + getHeight() / 2, iconColor);
+
+            // Title text
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-            ctx.drawTextWithShadow(tr, title, getX() + 9, ry + (getHeight() - tr.fontHeight) / 2 + 1, on ? 0xFFFFFFFF : 0xFFCBD5E1);
+            ctx.drawTextWithShadow(tr, title, getX() + 26, ry + (getHeight() - tr.fontHeight) / 2 + 1, on ? 0xFFFFFFFF : 0xFF94A3B8);
 
-            int sw = 22;
-            int sh = 10;
-            int sx = getX() + getWidth() - sw - 8;
+            // Rounded glowing pill toggle switch on the right
+            int sw = 24;
+            int sh = 12;
+            int sx = getX() + getWidth() - sw - 9;
             int sy = ry + (getHeight() - sh) / 2;
-            draw3DPanel(ctx, sx, sy, sw, sh, on ? 0xFF38BDF8 : 0xFF1E293B, VOID_EXTRUDE_DARK, on ? 0xFFBAE6FD : 0x4494A3B8, 1);
-            int knobX = on ? sx + sw - 9 : sx + 2;
-            ctx.fill(knobX, sy + 2, knobX + 7, sy + sh - 2, on ? 0xFFFFFFFF : 0xFF94A3B8);
+            drawRoundedPill(ctx, sx, sy, sw, sh, on ? 0xFF38BDF8 : 0xFF1E293B, on ? 0xFFBAE6FD : 0x5564748B);
+            int knobX = on ? sx + sw - 10 : sx + 2;
+            ctx.fill(knobX, sy + 2, knobX + 8, sy + sh - 2, on ? 0xFFFFFFFF : 0xFF94A3B8);
+            ctx.fill(knobX + 1, sy + 1, knobX + 7, sy + 2, on ? 0xFFE0F2FE : 0xFFCBD5E1);
+            ctx.fill(knobX + 1, sy + sh - 2, knobX + 7, sy + sh - 1, on ? 0xFFBAE6FD : 0xFF64748B);
+        }
+
+        private static void drawRoundedPill(DrawContext ctx, int x, int y, int w, int h, int fill, int rim) {
+            ctx.fill(x + 3, y, x + w - 3, y + h, rim);
+            ctx.fill(x + 1, y + 2, x + w - 1, y + h - 2, rim);
+            ctx.fill(x + 3, y + 1, x + w - 3, y + h - 1, fill);
+            ctx.fill(x + 2, y + 2, x + w - 2, y + h - 2, fill);
         }
 
         @Override
@@ -709,8 +1173,7 @@ public final class VoidWidgets {
             appendDefaultNarrations(builder);
         }
     }
-}
-`;
+}`;
 
   const titleScreenJava = `package gg.voidclient.screen;
 
@@ -726,54 +1189,61 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
 
 /**
- * Compact Lunar-style VOID CLIENT main menu with floating 3D glass buttons over cosmic space.
+ * Compact Lunar-style VOID CLIENT title screen matching the Settings preview:
+ * circular glowing black hole ring, large bold VOID wordmark, side-by-side 3D Graj / Serwery
+ * buttons, and 4 compact rounded vector-icon buttons below.
  */
 public final class VoidTitleScreen extends TitleScreen {
     @Override
     protected void init() {
         this.clearChildren();
-        int btnW = 166;
-        int btnH = 22;
-        int cx = (this.width - btnW) / 2;
-        int y = (int) (this.height * 0.52f);
+        int btnW = 132;
+        int btnH = 26;
+        int gap = 14;
+        int rowW = btnW * 2 + gap;
+        int rx = (this.width - rowW) / 2;
+        int y = (int) (this.height * 0.62f);
 
         addDrawableChild(new Void3DButton(
-            cx, y, btnW, btnH,
-            Text.literal("▶  Graj"),
-            Style.PRIMARY, 0.0f,
+            rx, y, btnW, btnH,
+            Text.literal("Graj"),
+            Style.PRIMARY, 0.0f, VoidWidgets.ICON_PLAY,
             () -> { if (this.client != null) this.client.setScreen(new SelectWorldScreen(this)); }
         ));
-        y += 31;
-
         addDrawableChild(new Void3DButton(
-            cx, y, btnW, btnH,
+            rx + btnW + gap, y, btnW, btnH,
             Text.literal("Serwery"),
-            Style.GLASS, 0.8f,
+            Style.GLASS, 0.8f, VoidWidgets.ICON_GLOBE,
             () -> { if (this.client != null) this.client.setScreen(new MultiplayerScreen(this)); }
         ));
-        y += 33;
 
         int iconSize = 24;
-        int gap = 7;
-        int dockW = iconSize * 4 + gap * 3;
+        int iconGap = 8;
+        int dockW = iconSize * 4 + iconGap * 3;
         int dx = (this.width - dockW) / 2;
+        int dy = y + btnH + 14;
 
         addDrawableChild(new Void3DButton(
-            dx, y, iconSize, iconSize, Text.literal("⚙"), Style.ICON, 1.4f,
+            dx, dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.4f, VoidWidgets.ICON_GEAR,
             () -> { if (this.client != null) this.client.setScreen(new OptionsScreen(this, this.client.options)); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + gap), y, iconSize, iconSize, Text.literal("▦"), Style.ICON, 1.9f,
+            dx + (iconSize + iconGap), dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.9f, VoidWidgets.ICON_GRID,
             () -> { if (this.client != null) this.client.setScreen(new VoidHudModulesScreen(this)); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + gap) * 2, y, iconSize, iconSize, Text.literal("PL"), Style.ICON, 2.4f,
+            dx + (iconSize + iconGap) * 2, dy, iconSize, iconSize, Text.empty(), Style.ICON, 2.4f, VoidWidgets.ICON_GLOBE,
             () -> { if (this.client != null) this.client.setScreen(new LanguageOptionsScreen(this, this.client.options, this.client.getLanguageManager())); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + gap) * 3, y, iconSize, iconSize, Text.literal("⏻"), Style.DANGER, 2.9f,
+            dx + (iconSize + iconGap) * 3, dy, iconSize, iconSize, Text.empty(), Style.DANGER, 2.9f, VoidWidgets.ICON_POWER,
             () -> { if (this.client != null) this.client.scheduleStop(); }
         ));
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        // Space backdrop rendered directly in render()
     }
 
     @Override
@@ -781,16 +1251,19 @@ public final class VoidTitleScreen extends TitleScreen {
         VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
 
         if (this.client != null) {
-            VoidWidgets.drawChip3D(ctx, this.textRenderer, 12, 12, "●", this.client.getSession().getUsername());
+            VoidWidgets.drawPlayerBadge(ctx, this.textRenderer, 12, 12, this.client.getSession().getUsername());
         }
 
-        int wordmarkY = (int) (this.height * 0.41f) + VoidWidgets.floatOffset(0.3f, 1.2f);
-        String brand = "VOID";
-        String sub = "CLIENT · 1.21.4";
-        ctx.drawTextWithShadow(this.textRenderer, brand, (this.width - this.textRenderer.getWidth(brand)) / 2, wordmarkY, 0xFFFFFFFF);
-        ctx.drawTextWithShadow(this.textRenderer, sub, (this.width - this.textRenderer.getWidth(sub)) / 2, wordmarkY + 12, 0xFF7DD3FC);
+        int wordmarkY = (int) (this.height * 0.42f) + VoidWidgets.floatOffset(0.3f, 1.2f);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID", this.width / 2, wordmarkY, 2.7f, 0xFFFFFFFF, true);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT  ·  1.21.4", this.width / 2, wordmarkY + 26, 0.95f, 0xFF7DD3FC, true);
 
         ctx.drawTextWithShadow(this.textRenderer, "Void Client " + VoidClientMod.VERSION, 10, this.height - 14, 0x8894A3B8);
+        if (VoidClientMod.CONFIG.fpsBoostEnabled) {
+            String boost = "FPS Boost ON";
+            ctx.drawTextWithShadow(this.textRenderer, boost, this.width - this.textRenderer.getWidth(boost) - 10, this.height - 14, 0xAA7DD3FC);
+        }
+
         super.render(ctx, mouseX, mouseY, delta);
     }
 
@@ -798,11 +1271,12 @@ public final class VoidTitleScreen extends TitleScreen {
     public boolean shouldPause() {
         return false;
     }
-}
-`;
+}`;
 
   const pauseScreenJava = `package gg.voidclient.screen;
 
+import gg.voidclient.VoidClientMod;
+import gg.voidclient.config.VoidClientConfig;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import net.minecraft.client.gui.DrawContext;
@@ -813,12 +1287,20 @@ import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.pack.PackScreen;
+import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
+import net.minecraft.util.math.BlockPos;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 /**
- * Frameless 3D floating Void Client ESC pause menu — zero outer box or border frame.
+ * Frameless 3D floating Void Client ESC pause menu matching the Settings preview:
+ * blurred world behind, zero outer box, bold scaled VOID CLIENT + avatar badge,
+ * cyan Wróć do gry, 2x3 obsidian glass buttons, crimson Wyjdź do menu, and corner HUD chips.
  */
 public final class VoidPauseScreen extends GameMenuScreen {
+    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
     private int centerX;
     private int topY;
 
@@ -830,17 +1312,17 @@ public final class VoidPauseScreen extends GameMenuScreen {
     protected void init() {
         this.clearChildren();
         centerX = this.width / 2;
-        topY = (this.height - 196) / 2;
+        topY = Math.max(22, (this.height - 216) / 2);
 
         int fullW = 264;
-        int halfW = (fullW - 12) / 2;
+        int halfW = (fullW - 10) / 2;
         int x0 = centerX - fullW / 2;
-        int y = topY + 42;
+        int y = topY + 46;
 
         addDrawableChild(new Void3DButton(
             x0, y, fullW, 26,
-            Text.literal("▶  Wróć do gry"),
-            Style.PRIMARY, 0.0f,
+            Text.literal("Wróć do gry"),
+            Style.PRIMARY, 0.0f, VoidWidgets.ICON_PLAY,
             () -> {
                 if (this.client != null) {
                     this.client.setScreen(null);
@@ -855,7 +1337,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
             () -> { if (this.client != null) this.client.setScreen(new OptionsScreen(this, this.client.options)); }
         ));
         addDrawableChild(new Void3DButton(
-            x0 + halfW + 12, y, halfW, 24, Text.literal("Moduły HUD"), Style.GLASS, 1.0f,
+            x0 + halfW + 10, y, halfW, 24, Text.literal("Moduły HUD"), Style.GLASS, 1.0f,
             () -> { if (this.client != null) this.client.setScreen(new VoidHudModulesScreen(this)); }
         ));
         y += 33;
@@ -869,7 +1351,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
             }
         ));
         addDrawableChild(new Void3DButton(
-            x0 + halfW + 12, y, halfW, 24, Text.literal("Statystyki"), Style.GLASS, 2.0f,
+            x0 + halfW + 10, y, halfW, 24, Text.literal("Statystyki"), Style.GLASS, 2.0f,
             () -> {
                 if (this.client != null && this.client.player != null) {
                     this.client.setScreen(new StatsScreen(this, this.client.player.getStatHandler()));
@@ -895,17 +1377,17 @@ public final class VoidPauseScreen extends GameMenuScreen {
             }
         ));
         addDrawableChild(new Void3DButton(
-            x0 + halfW + 12, y, halfW, 24, Text.literal("Open to LAN"), Style.GLASS, 3.0f,
+            x0 + halfW + 10, y, halfW, 24, Text.literal("Open to LAN"), Style.GLASS, 3.0f,
             () -> {
                 if (this.client != null && this.client.isIntegratedServerRunning()) {
                     this.client.setScreen(new OpenToLanScreen(this));
                 }
             }
         ));
-        y += 38;
+        y += 40;
 
         addDrawableChild(new Void3DButton(
-            centerX - 88, y, 176, 22,
+            centerX - 84, y, 168, 23,
             Text.literal("Wyjdź do menu"),
             Style.DANGER, 3.5f,
             this::disconnectToMenu
@@ -922,35 +1404,70 @@ public final class VoidPauseScreen extends GameMenuScreen {
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        // Pure open translucent backdrop — NO outer rectangular card or border frame
-        ctx.fillGradient(0, 0, this.width, this.height, 0x9E02050C, 0xCC030712);
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.renderBackground(ctx, mouseX, mouseY, delta);
+        // Subtle dark cold-quasar tint over blurred world — ZERO outer box/border frame
+        ctx.fillGradient(0, 0, this.width, this.height, 0x6E020612, 0xA802050D);
+    }
 
-        int hy = topY + VoidWidgets.floatOffset(0.2f, 1.3f);
-        String title = "VOID";
-        String sub = "CLIENT";
-        ctx.drawTextWithShadow(this.textRenderer, title, centerX - this.textRenderer.getWidth(title) / 2, hy, 0xFFFFFFFF);
-        ctx.drawTextWithShadow(this.textRenderer, sub, centerX - this.textRenderer.getWidth(sub) / 2, hy + 12, 0xFF7DD3FC);
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+
+        int hy = topY + VoidWidgets.floatOffset(0.2f, 1.1f);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID", centerX - 18, hy, 2.3f, 0xFFFFFFFF, true);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT", centerX - 18, hy + 22, 0.9f, 0xFF7DD3FC, true);
 
         if (this.client != null) {
-            String nick = this.client.getSession().getUsername();
-            VoidWidgets.drawChip3D(ctx, this.textRenderer, centerX + 34, hy + 2, "●", nick);
+            VoidWidgets.drawPlayerBadge(ctx, this.textRenderer, centerX + 34, hy + 4, this.client.getSession().getUsername());
+            renderCornerChips(ctx);
         }
+    }
 
-        super.render(ctx, mouseX, mouseY, delta);
+    private void renderCornerChips(DrawContext ctx) {
+        if (this.client == null) return;
+        VoidClientConfig cfg = VoidClientMod.CONFIG;
+        int cy = 8;
+        if (cfg.showFps) {
+            VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, cy, "FPS", String.valueOf(this.client.getCurrentFps()));
+            cy += 20;
+        }
+        if (cfg.showCoords && this.client.player != null) {
+            BlockPos p = this.client.player.getBlockPos();
+            VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, cy, "XYZ", p.getX() + " " + p.getY() + " " + p.getZ());
+            cy += 20;
+        }
+        if (cfg.showClock) {
+            String t = LocalTime.now().format(CLOCK_FMT);
+            VoidWidgets.drawChip3D(ctx, this.textRenderer, this.width - (12 + this.textRenderer.getWidth(t)) - 8, 8, "", t);
+        }
+        if (cfg.showArmor && this.client.player != null) {
+            for (ItemStack stack : this.client.player.getArmorItems()) {
+                if (!stack.isEmpty() && stack.isDamageable()) {
+                    int pct = Math.round(100f * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage());
+                    VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, this.height - 23, "ARM", pct + "%");
+                    break;
+                }
+            }
+        }
+        if (cfg.fpsBoostEnabled) {
+            String label = "ON";
+            int bx = this.width - (12 + this.textRenderer.getWidth("FPS BOOST") + 4 + this.textRenderer.getWidth(label)) - 8;
+            VoidWidgets.drawChip3D(ctx, this.textRenderer, bx, this.height - 23, "FPS BOOST", label);
+        }
     }
 
     @Override
     public boolean shouldPause() {
         return true;
     }
-}
-`;
+}`;
 
   const hudScreenJava = `package gg.voidclient.screen;
 
 import gg.voidclient.VoidClientMod;
 import gg.voidclient.config.VoidClientConfig;
+import gg.voidclient.hud.VoidHudRenderer;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import gg.voidclient.screen.VoidWidgets.Void3DToggleCard;
@@ -959,10 +1476,16 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
 
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+
 /**
- * Frameless 4x3 grid of 12 floating 3D Void HUD module cards.
+ * Frameless 4x3 grid of 12 floating 3D Void HUD module cards matching the Settings preview,
+ * plus one-click drag-and-drop position editor and crosshair style switcher.
  */
 public final class VoidHudModulesScreen extends Screen {
+    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final String[] CROSSHAIR_NAMES = { "Krzyż+", "Kropka", "Kółko" };
     private final @Nullable Screen parent;
     private int topY;
 
@@ -973,21 +1496,27 @@ public final class VoidHudModulesScreen extends Screen {
 
     @Override
     protected void init() {
+        this.clearChildren();
         VoidClientConfig cfg = VoidClientMod.CONFIG;
         int cols = 4;
-        int cardW = 94;
-        int cardH = 30;
+        int cardW = 122;
+        int cardH = 32;
         int gapX = 10;
         int gapY = 12;
         int gridW = cols * cardW + (cols - 1) * gapX;
         int x0 = (this.width - gridW) / 2;
-        topY = (this.height - 178) / 2;
-        int y0 = topY + 34;
+        topY = Math.max(20, (this.height - 196) / 2);
+        int y0 = topY + 38;
 
         String[] labels = {
-            "FPS", "XYZ", "WASD", "Ping",
+            "FPS", "XYZ", "Keystrokes", "Ping",
             "Zegar", "Pancerz", "CPS", "Sprint",
             "Zoom", "Efekty", "Biom", "Celownik+"
+        };
+        int[] icons = {
+            VoidWidgets.ICON_FPS, VoidWidgets.ICON_XYZ, VoidWidgets.ICON_KEYS, VoidWidgets.ICON_PING,
+            VoidWidgets.ICON_CLOCK, VoidWidgets.ICON_ARMOR, VoidWidgets.ICON_CPS, VoidWidgets.ICON_SPRINT,
+            VoidWidgets.ICON_ZOOM, VoidWidgets.ICON_POTIONS, VoidWidgets.ICON_BIOME, VoidWidgets.ICON_CROSSHAIR
         };
         java.util.function.BooleanSupplier[] getters = {
             () -> cfg.showFps, () -> cfg.showCoords, () -> cfg.showKeystrokes, () -> cfg.showPing,
@@ -1019,17 +1548,36 @@ public final class VoidHudModulesScreen extends Screen {
                 cardW,
                 cardH,
                 labels[i],
-                i * 0.45f,
+                icons[i],
+                i * 0.42f,
                 getters[i],
                 setters[i]
             ));
         }
 
+        int btnW = 128;
+        int btnGap = 10;
+        int bx = (this.width - (btnW * 3 + btnGap * 2)) / 2;
+        int by = y0 + 3 * (cardH + gapY) + 12;
+
         addDrawableChild(new Void3DButton(
-            (this.width - 120) / 2,
-            y0 + 3 * (cardH + gapY) + 8,
-            120,
-            22,
+            bx, by, btnW, 24,
+            Text.literal("Edytuj pozycje"),
+            Style.GLASS, 0.5f, VoidWidgets.ICON_XYZ,
+            () -> { if (this.client != null) this.client.setScreen(new VoidHudEditorScreen(this)); }
+        ));
+        addDrawableChild(new Void3DButton(
+            bx + btnW + btnGap, by, btnW, 24,
+            Text.literal("Celownik: " + CROSSHAIR_NAMES[cfg.crosshairStyle % 3]),
+            Style.GLASS, 0.8f, VoidWidgets.ICON_CROSSHAIR,
+            () -> {
+                cfg.crosshairStyle = (cfg.crosshairStyle + 1) % 3;
+                cfg.save();
+                init();
+            }
+        ));
+        addDrawableChild(new Void3DButton(
+            bx + (btnW + btnGap) * 2, by, btnW, 24,
             Text.literal("Gotowe"),
             Style.PRIMARY, 0.2f,
             this::close
@@ -1051,15 +1599,35 @@ public final class VoidHudModulesScreen extends Screen {
     }
 
     @Override
-    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        ctx.fillGradient(0, 0, this.width, this.height, 0xA602050C, 0xCE030712);
-        int hy = topY + VoidWidgets.floatOffset(0.1f, 1.0f);
-        String title = "VOID · Moduły HUD";
-        ctx.drawTextWithShadow(this.textRenderer, title, (this.width - this.textRenderer.getWidth(title)) / 2, hy, 0xFFFFFFFF);
-        super.render(ctx, mouseX, mouseY, delta);
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.renderBackground(ctx, mouseX, mouseY, delta);
+        ctx.fillGradient(0, 0, this.width, this.height, 0x7E020612, 0xB802050D);
     }
-}
-`;
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+
+        int hy = topY + VoidWidgets.floatOffset(0.1f, 0.9f);
+        String heading = "VOID · Moduły HUD";
+        String keyLabel = "Prawy Shift";
+        int headingW = Math.round(this.textRenderer.getWidth(heading) * 1.45f);
+        int badgeW = this.textRenderer.getWidth(keyLabel) + 12;
+        int totalW = headingW + 10 + badgeW;
+        int startX = (this.width - totalW) / 2;
+        VoidWidgets.drawScaledText(ctx, this.textRenderer, heading, startX, hy + 2, 1.45f, 0xFFFFFFFF, true);
+        VoidWidgets.drawKeycapBadge(ctx, this.textRenderer, startX + headingW + 10, hy + 1, keyLabel);
+
+        if (this.client != null) {
+            String t = LocalTime.now().format(CLOCK_FMT);
+            VoidWidgets.drawChip3D(ctx, this.textRenderer, this.width - (12 + this.textRenderer.getWidth(t)) - 8, 8, "", t);
+            VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, 8, "FPS", String.valueOf(this.client.getCurrentFps()));
+            if (VoidClientMod.CONFIG.showCrosshair) {
+                VoidHudRenderer.drawCustomCrosshair(ctx, this.width - 22, this.height - 22, VoidClientMod.CONFIG.crosshairStyle);
+            }
+        }
+    }
+}`;
 
   const hudRendererJava = `package gg.voidclient.hud;
 
@@ -1101,94 +1669,155 @@ public final class VoidHudRenderer {
         while (!RIGHT_CLICKS.isEmpty() && now - RIGHT_CLICKS.peekFirst() > 1000L) RIGHT_CLICKS.removeFirst();
     }
 
+    public static int chipWidth(TextRenderer tr, String label, String value) {
+        int labelW = label.isEmpty() ? 0 : tr.getWidth(label) + 4;
+        return 12 + labelW + tr.getWidth(value);
+    }
+
+    private static void drawScaledChip(DrawContext ctx, TextRenderer tr, VoidClientConfig cfg, String id, int screenW, int screenH, String label, String value, int defaultX, int defaultY) {
+        float scale = cfg.getHudScale(id);
+        int rawW = chipWidth(tr, label, value);
+        int rawH = 15;
+        int scaledW = Math.round(rawW * scale);
+        int scaledH = Math.round(rawH * scale);
+        int[] pos = cfg.getHudPos(id, screenW, screenH, scaledW, scaledH, defaultX, defaultY);
+        ctx.getMatrices().push();
+        ctx.getMatrices().translate((float) pos[0], (float) pos[1], 0.0f);
+        ctx.getMatrices().scale(scale, scale, 1.0f);
+        VoidWidgets.drawChip3D(ctx, tr, 0, 0, label, value);
+        ctx.getMatrices().pop();
+    }
+
     public static void render(DrawContext ctx, RenderTickCounter tickCounter) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.options.hudHidden) return;
+        if (mc.player == null || mc.options.hudHidden || mc.currentScreen != null) return;
         VoidClientConfig cfg = VoidClientMod.CONFIG;
         TextRenderer tr = mc.textRenderer;
         int w = mc.getWindow().getScaledWidth();
         int h = mc.getWindow().getScaledHeight();
 
-        int y = 8;
         if (cfg.showFps) {
-            VoidWidgets.drawChip3D(ctx, tr, 8, y, "FPS", String.valueOf(mc.getCurrentFps()));
-            y += 22;
+            drawScaledChip(ctx, tr, cfg, "fps", w, h, "FPS", String.valueOf(mc.getCurrentFps()), 8, 8);
         }
         if (cfg.showCoords) {
             BlockPos p = mc.player.getBlockPos();
-            VoidWidgets.drawChip3D(ctx, tr, 8, y, "XYZ", p.getX() + " " + p.getY() + " " + p.getZ());
-            y += 22;
+            drawScaledChip(ctx, tr, cfg, "coords", w, h, "XYZ", p.getX() + " " + p.getY() + " " + p.getZ(), 8, 27);
         }
         if (cfg.showCps) {
-            VoidWidgets.drawChip3D(ctx, tr, 8, y, "CPS", LEFT_CLICKS.size() + " | " + RIGHT_CLICKS.size());
-            y += 22;
+            drawScaledChip(ctx, tr, cfg, "cps", w, h, "CPS", LEFT_CLICKS.size() + " | " + RIGHT_CLICKS.size(), 8, 46);
         }
         if (cfg.showPing && mc.getNetworkHandler() != null) {
             PlayerListEntry entry = mc.getNetworkHandler().getPlayerListEntry(mc.player.getUuid());
-            int ping = entry != null ? entry.getLatency() : 0;
-            VoidWidgets.drawChip3D(ctx, tr, 8, y, "PING", ping + "ms");
-            y += 22;
+            String val = (entry != null ? entry.getLatency() : 0) + "ms";
+            drawScaledChip(ctx, tr, cfg, "ping", w, h, "PING", val, 8, 65);
         }
         if (cfg.showBiome && mc.world != null) {
             Identifier biomeId = mc.world.getBiome(mc.player.getBlockPos()).getKey().map(k -> k.getValue()).orElse(null);
             if (biomeId != null) {
-                String path = biomeId.getPath().replace('_', ' ');
-                VoidWidgets.drawChip3D(ctx, tr, 8, y, "BIOM", path);
-                y += 22;
+                drawScaledChip(ctx, tr, cfg, "biome", w, h, "BIOM", biomeId.getPath().replace('_', ' '), 8, 84);
             }
         }
         if (cfg.showSprint) {
-            VoidWidgets.drawChip3D(ctx, tr, 8, y, "SPRINT", VoidClientMod.toggleSprintEnabled ? "ON" : "OFF");
-            y += 22;
+            drawScaledChip(ctx, tr, cfg, "sprint", w, h, "SPRINT", VoidClientMod.toggleSprintEnabled ? "ON" : "OFF", 8, 103);
         }
         if (cfg.showPotions && !mc.player.getStatusEffects().isEmpty()) {
-            VoidWidgets.drawChip3D(ctx, tr, 8, y, "EFEKTY", String.valueOf(mc.player.getStatusEffects().size()));
+            drawScaledChip(ctx, tr, cfg, "potions", w, h, "EFEKTY", String.valueOf(mc.player.getStatusEffects().size()), 8, 122);
         }
-
+        if (cfg.showZoom && VoidClientMod.zooming) {
+            drawScaledChip(ctx, tr, cfg, "zoom", w, h, "ZOOM", "ON", 8, h - 42);
+        }
         if (cfg.showClock) {
             String time = LocalTime.now().format(CLOCK_FMT);
-            VoidWidgets.drawChip3D(ctx, tr, w - (12 + tr.getWidth(time)) - 8, 8, "", time);
+            int bw = Math.round(chipWidth(tr, "", time) * cfg.getHudScale("clock"));
+            drawScaledChip(ctx, tr, cfg, "clock", w, h, "", time, w - bw - 8, 8);
         }
-
         if (cfg.showKeystrokes) {
-            int kx = w - 68;
-            int ky = h - 52;
-            drawKey3D(ctx, tr, kx + 20, ky, "W", mc.options.forwardKey.isPressed());
-            drawKey3D(ctx, tr, kx, ky + 21, "A", mc.options.leftKey.isPressed());
-            drawKey3D(ctx, tr, kx + 20, ky + 21, "S", mc.options.backKey.isPressed());
-            drawKey3D(ctx, tr, kx + 40, ky + 21, "D", mc.options.rightKey.isPressed());
+            float scale = cfg.getHudScale("keystrokes");
+            int sw = Math.round(58 * scale);
+            int sh = Math.round(39 * scale);
+            int[] pos = cfg.getHudPos("keystrokes", w, h, sw, sh, w - sw - 8, h - sh - 8);
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate((float) pos[0], (float) pos[1], 0.0f);
+            ctx.getMatrices().scale(scale, scale, 1.0f);
+            drawKey3D(ctx, tr, 20, 0, "W", mc.options.forwardKey.isPressed());
+            drawKey3D(ctx, tr, 0, 21, "A", mc.options.leftKey.isPressed());
+            drawKey3D(ctx, tr, 20, 21, "S", mc.options.backKey.isPressed());
+            drawKey3D(ctx, tr, 40, 21, "D", mc.options.rightKey.isPressed());
+            ctx.getMatrices().pop();
         }
-
         if (cfg.showArmor) {
-            int ay = h - 26;
+            float scale = cfg.getHudScale("armor");
+            int bw = Math.round(chipWidth(tr, "ARM", "100%") * scale);
+            int bh = Math.round(15 * scale);
+            int[] pos = cfg.getHudPos("armor", w, h, bw, bh, 8, h - bh - 8);
+            int step = Math.round(19 * scale);
+            int ay = pos[1];
             for (ItemStack stack : mc.player.getArmorItems()) {
                 if (!stack.isEmpty() && stack.isDamageable()) {
                     int pct = Math.round(100f * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage());
-                    VoidWidgets.drawChip3D(ctx, tr, 8, ay, "ARM", pct + "%");
-                    ay -= 21;
+                    ctx.getMatrices().push();
+                    ctx.getMatrices().translate((float) pos[0], (float) ay, 0.0f);
+                    ctx.getMatrices().scale(scale, scale, 1.0f);
+                    VoidWidgets.drawChip3D(ctx, tr, 0, 0, "ARM", pct + "%");
+                    ctx.getMatrices().pop();
+                    ay -= step;
                 }
             }
         }
 
-        if (cfg.showCrosshair && mc.currentScreen == null) {
-            int cx = w / 2;
-            int cy = h / 2;
-            ctx.fill(cx - 5, cy, cx + 6, cy + 1, 0xCCBAE6FD);
-            ctx.fill(cx, cy - 5, cx + 1, cy + 6, 0xCCBAE6FD);
-            ctx.fill(cx, cy, cx + 1, cy + 1, 0xFFFFFFFF);
+        // Single crisp custom crosshair with subtle dark outline (vanilla crosshair cancelled by InGameHudMixin)
+        if (cfg.showCrosshair && mc.options.getPerspective().isFirstPerson()) {
+            drawCustomCrosshair(ctx, w / 2, h / 2, cfg.crosshairStyle);
         }
     }
 
-    private static void drawKey3D(DrawContext ctx, TextRenderer tr, int x, int y, String label, boolean pressed) {
-        int bg = pressed ? 0xE638BDF8 : 0xCC050B18;
-        int extrude = pressed ? 0xEE0C4A6E : 0xEE020612;
-        int border = pressed ? 0xFFFFFFFF : 0x6638BDF8;
-        int color = pressed ? 0xFF030712 : 0xFFE2E8F0;
-        VoidWidgets.draw3DPanel(ctx, x, y + (pressed ? 1 : 0), 18, 18, bg, extrude, border, pressed ? 1 : 3);
+    public static void drawCustomCrosshair(DrawContext ctx, int cx, int cy, int style) {
+        int fg = 0xFFF0F9FF;
+        int accent = 0xFF7DD3FC;
+        int outline = 0xB8020612;
+        if (style == 1) {
+            // Crisp cyan dot with dark halo
+            ctx.fill(cx - 2, cy - 2, cx + 3, cy + 3, outline);
+            ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, accent);
+            ctx.fill(cx, cy, cx + 1, cy + 1, fg);
+        } else if (style == 2) {
+            // Minimal PvP ring + dot
+            ctx.fill(cx - 3, cy - 4, cx + 4, cy - 3, outline);
+            ctx.fill(cx - 3, cy + 4, cx + 4, cy + 5, outline);
+            ctx.fill(cx - 4, cy - 3, cx - 3, cy + 4, outline);
+            ctx.fill(cx + 4, cy - 3, cx + 5, cy + 4, outline);
+            ctx.fill(cx - 2, cy - 3, cx + 3, cy - 2, accent);
+            ctx.fill(cx - 2, cy + 3, cx + 3, cy + 4, accent);
+            ctx.fill(cx - 3, cy - 2, cx - 2, cy + 3, accent);
+            ctx.fill(cx + 3, cy - 2, cx + 4, cy + 3, accent);
+            ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, outline);
+            ctx.fill(cx, cy, cx + 1, cy + 1, fg);
+        } else {
+            // Sharp gap crosshair+ with dark contrast outline
+            ctx.fill(cx - 6, cy - 1, cx - 1, cy + 2, outline);
+            ctx.fill(cx + 2, cy - 1, cx + 7, cy + 2, outline);
+            ctx.fill(cx - 1, cy - 6, cx + 2, cy - 1, outline);
+            ctx.fill(cx - 1, cy + 2, cx + 2, cy + 7, outline);
+            ctx.fill(cx - 5, cy, cx - 2, cy + 1, accent);
+            ctx.fill(cx + 3, cy, cx + 6, cy + 1, accent);
+            ctx.fill(cx, cy - 5, cx + 1, cy - 2, accent);
+            ctx.fill(cx, cy + 3, cx + 1, cy + 6, accent);
+            ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, outline);
+            ctx.fill(cx, cy, cx + 1, cy + 1, fg);
+        }
+    }
+
+    public static void drawKey3D(DrawContext ctx, TextRenderer tr, int x, int y, String label, boolean pressed) {
+        int top = pressed ? VoidWidgets.CYAN_TOP : VoidWidgets.VOID_TOP;
+        int bot = pressed ? VoidWidgets.CYAN_BOT : VoidWidgets.VOID_BOT;
+        int extrude = pressed ? VoidWidgets.CYAN_EXTRUDE : VoidWidgets.VOID_EXTRUDE;
+        int rim = pressed ? 0xFFFFFFFF : 0x7838BDF8;
+        int halo = pressed ? 0x4438BDF8 : 0x1638BDF8;
+        int color = pressed ? VoidWidgets.CYAN_DARK_TEXT : 0xFFF1F5F9;
+        VoidWidgets.drawGlassPanel(ctx, x, y + (pressed ? 1 : 0), 18, 18, top, bot, extrude, rim, halo, pressed ? 1 : 2, true);
         ctx.drawText(tr, label, x + (18 - tr.getWidth(label)) / 2, y + 5 + (pressed ? 1 : 0), color, false);
     }
-}
-`;
+}`;
 
   const buildBat = `@echo off
 title Void Client 1.2.0 - Build Fabric Mod
@@ -1238,6 +1867,456 @@ Prawdziwy mod kliencki **Fabric (Java + Mixin)** — **nie texture pack / txt**.
 2. Uruchom \`BUILD.bat\` — gotowy plik \`build\\libs\\void-client-1.2.0.jar\` wrzuć do \`mods/\` na instancji **Fabric 1.21.4** z **Fabric API**.
 `;
 
+  const hudEditorJava = `package gg.voidclient.screen;
+
+import gg.voidclient.VoidClientMod;
+import gg.voidclient.config.VoidClientConfig;
+import gg.voidclient.hud.VoidHudRenderer;
+import gg.voidclient.screen.VoidWidgets.Style;
+import gg.voidclient.screen.VoidWidgets.Void3DButton;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.text.Text;
+import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Lunar/Feather-grade drag-and-drop HUD layout editor:
+ * - Magnetic snapping to center, edges, and other widgets with live glowing guide lines
+ * - Scroll wheel over any widget to scale it individually (0.6x - 2.0x)
+ * - Arrow keys to nudge selected widget 1px (Shift + Arrow = 5px)
+ * - Press R to reset the selected/hovered widget back to default scale & position
+ * - Auto-saves normalized coordinates to config/void-client.json
+ */
+public final class VoidHudEditorScreen extends Screen {
+    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final int SNAP_PX = 6;
+    private final @Nullable Screen parent;
+    private final List<HudItem> items = new ArrayList<>();
+    private @Nullable HudItem selected = null;
+    private @Nullable HudItem dragging = null;
+    private int dragOffsetX = 0;
+    private int dragOffsetY = 0;
+    private int snapGuideX = -1;
+    private int snapGuideY = -1;
+
+    private static final class HudItem {
+        final String id;
+        final String displayName;
+        final String label;
+        final String value;
+        final boolean isKeys;
+        final int baseW;
+        final int baseH;
+        final int defaultX;
+        final int defaultY;
+        float scale;
+        int x;
+        int y;
+
+        HudItem(String id, String displayName, String label, String value, boolean isKeys, int baseW, int baseH, int defaultX, int defaultY, float scale, int x, int y) {
+            this.id = id;
+            this.displayName = displayName;
+            this.label = label;
+            this.value = value;
+            this.isKeys = isKeys;
+            this.baseW = baseW;
+            this.baseH = baseH;
+            this.defaultX = defaultX;
+            this.defaultY = defaultY;
+            this.scale = scale;
+            this.x = x;
+            this.y = y;
+        }
+
+        int w() { return Math.max(8, Math.round(baseW * scale)); }
+        int h() { return Math.max(8, Math.round(baseH * scale)); }
+
+        boolean hit(double mx, double my) {
+            return mx >= x - 3 && mx <= x + w() + 3 && my >= y - 3 && my <= y + h() + 3;
+        }
+    }
+
+    public VoidHudEditorScreen(@Nullable Screen parent) {
+        super(Text.literal("VOID · Edytor pozycji HUD"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        rebuildItems();
+        rebuildDock();
+    }
+
+    private void rebuildDock() {
+        this.clearChildren();
+        int btnW = 104;
+        int gap = 8;
+        int startX = (this.width - (btnW * 3 + gap * 2)) / 2;
+        int btnY = this.height - 34;
+
+        addDrawableChild(new Void3DButton(
+            startX, btnY, btnW, 22,
+            Text.literal("Magnes: " + (VoidClientMod.CONFIG.snapEnabled ? "ON" : "OFF")),
+            Style.GLASS, 0.4f,
+            () -> {
+                VoidClientMod.CONFIG.snapEnabled = !VoidClientMod.CONFIG.snapEnabled;
+                VoidClientMod.CONFIG.save();
+                rebuildDock();
+            }
+        ));
+        addDrawableChild(new Void3DButton(
+            startX + btnW + gap, btnY, btnW, 22,
+            Text.literal("Resetuj wszystko"),
+            Style.DANGER, 0.2f,
+            () -> {
+                VoidClientMod.CONFIG.resetHudLayout();
+                selected = null;
+                dragging = null;
+                rebuildItems();
+            }
+        ));
+        addDrawableChild(new Void3DButton(
+            startX + (btnW + gap) * 2, btnY, btnW, 22,
+            Text.literal("Gotowe"),
+            Style.PRIMARY, 0.0f,
+            this::close
+        ));
+    }
+
+    private void rebuildItems() {
+        items.clear();
+        VoidClientConfig cfg = VoidClientMod.CONFIG;
+        int w = this.width;
+        int h = this.height;
+
+        if (cfg.showFps) addChip("fps", "FPS", "FPS", "240", 8, 8);
+        if (cfg.showCoords) addChip("coords", "XYZ", "XYZ", "124 68 -42", 8, 27);
+        if (cfg.showCps) addChip("cps", "CPS", "CPS", "12 | 9", 8, 46);
+        if (cfg.showPing) addChip("ping", "Ping", "PING", "18ms", 8, 65);
+        if (cfg.showBiome) addChip("biome", "Biom", "BIOM", "tajga", 8, 84);
+        if (cfg.showSprint) addChip("sprint", "Sprint", "SPRINT", "ON", 8, 103);
+        if (cfg.showPotions) addChip("potions", "Efekty", "EFEKTY", "2", 8, 122);
+        if (cfg.showZoom) addChip("zoom", "Zoom", "ZOOM", "ON", 8, h - 42);
+        if (cfg.showArmor) addChip("armor", "Pancerz", "ARM", "96%", 8, h - 23);
+        if (cfg.showClock) {
+            String time = LocalTime.now().format(CLOCK_FMT);
+            int bw = VoidHudRenderer.chipWidth(this.textRenderer, "", time);
+            addChip("clock", "Zegar", "", time, w - Math.round(bw * cfg.getHudScale("clock")) - 8, 8);
+        }
+        if (cfg.showKeystrokes) {
+            float sc = cfg.getHudScale("keystrokes");
+            int sw = Math.round(58 * sc);
+            int sh = Math.round(39 * sc);
+            int[] pos = cfg.getHudPos("keystrokes", w, h, sw, sh, w - sw - 8, h - sh - 8);
+            items.add(new HudItem("keystrokes", "Keystrokes", "", "", true, 58, 39, w - 66, h - 47, sc, pos[0], pos[1]));
+        }
+    }
+
+    private void addChip(String id, String displayName, String label, String sampleVal, int defaultX, int defaultY) {
+        VoidClientConfig cfg = VoidClientMod.CONFIG;
+        float sc = cfg.getHudScale(id);
+        int bw = VoidHudRenderer.chipWidth(this.textRenderer, label, sampleVal);
+        int bh = 15;
+        int[] pos = cfg.getHudPos(id, this.width, this.height, Math.round(bw * sc), Math.round(bh * sc), defaultX, defaultY);
+        items.add(new HudItem(id, displayName, label, sampleVal, false, bw, bh, defaultX, defaultY, sc, pos[0], pos[1]));
+    }
+
+    private @Nullable HudItem findTopAt(double mx, double my) {
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (items.get(i).hit(mx, my)) return items.get(i);
+        }
+        return null;
+    }
+
+    private void saveItem(HudItem item) {
+        VoidClientMod.CONFIG.setHudScale(item.id, item.scale);
+        VoidClientMod.CONFIG.setHudPos(item.id, item.x, item.y, this.width, this.height, item.w(), item.h());
+        VoidClientMod.CONFIG.save();
+    }
+
+    private void clampItem(HudItem item) {
+        int maxX = Math.max(2, this.width - item.w() - 2);
+        int maxY = Math.max(2, this.height - item.h() - 2);
+        item.x = Math.max(2, Math.min(maxX, item.x));
+        item.y = Math.max(2, Math.min(maxY, item.y));
+    }
+
+    private void applySnap(HudItem item) {
+        snapGuideX = -1;
+        snapGuideY = -1;
+        if (!VoidClientMod.CONFIG.snapEnabled) return;
+
+        int iw = item.w();
+        int ih = item.h();
+        int bestDx = SNAP_PX + 1;
+        int bestDy = SNAP_PX + 1;
+        int snapX = item.x;
+        int snapY = item.y;
+
+        // Screen edges & center X
+        int[] xTargets = { 8, this.width / 2 - iw / 2, this.width - iw - 8 };
+        int[] xLines = { 8, this.width / 2, this.width - 8 };
+        for (int i = 0; i < xTargets.length; i++) {
+            int d = Math.abs(item.x - xTargets[i]);
+            if (d < bestDx) { bestDx = d; snapX = xTargets[i]; snapGuideX = xLines[i]; }
+        }
+        // Screen edges & center Y
+        int[] yTargets = { 8, this.height / 2 - ih / 2, this.height - ih - 8 };
+        int[] yLines = { 8, this.height / 2, this.height - 8 };
+        for (int i = 0; i < yTargets.length; i++) {
+            int d = Math.abs(item.y - yTargets[i]);
+            if (d < bestDy) { bestDy = d; snapY = yTargets[i]; snapGuideY = yLines[i]; }
+        }
+
+        // Snap to edges of OTHER widgets
+        for (HudItem other : items) {
+            if (other == item) continue;
+            int dLeft = Math.abs(item.x - other.x);
+            if (dLeft < bestDx) { bestDx = dLeft; snapX = other.x; snapGuideX = other.x; }
+            int dRight = Math.abs((item.x + iw) - (other.x + other.w()));
+            if (dRight < bestDx) { bestDx = dRight; snapX = other.x + other.w() - iw; snapGuideX = other.x + other.w(); }
+            int dTop = Math.abs(item.y - other.y);
+            if (dTop < bestDy) { bestDy = dTop; snapY = other.y; snapGuideY = other.y; }
+            int dStack = Math.abs(item.y - (other.y + other.h() + 4));
+            if (dStack < bestDy) { bestDy = dStack; snapY = other.y + other.h() + 4; snapGuideY = other.y + other.h() + 4; }
+        }
+
+        if (bestDx <= SNAP_PX) item.x = snapX;
+        if (bestDy <= SNAP_PX) item.y = snapY;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        HudItem hit = findTopAt(mouseX, mouseY);
+        if (button == 0) {
+            selected = hit;
+            if (hit != null) {
+                dragging = hit;
+                dragOffsetX = (int) mouseX - hit.x;
+                dragOffsetY = (int) mouseY - hit.y;
+                return true;
+            }
+        } else if (button == 2 && hit != null) {
+            // Middle-click resets single widget
+            hit.scale = 1.0f;
+            hit.x = hit.defaultX;
+            hit.y = hit.defaultY;
+            clampItem(hit);
+            saveItem(hit);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (dragging != null && button == 0) {
+            dragging.x = (int) mouseX - dragOffsetX;
+            dragging.y = (int) mouseY - dragOffsetY;
+            applySnap(dragging);
+            clampItem(dragging);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (dragging != null && button == 0) {
+            saveItem(dragging);
+            dragging = null;
+            snapGuideX = -1;
+            snapGuideY = -1;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        HudItem target = findTopAt(mouseX, mouseY);
+        if (target == null) target = selected;
+        if (target != null && verticalAmount != 0) {
+            float next = target.scale + (verticalAmount > 0 ? 0.1f : -0.1f);
+            target.scale = Math.max(0.6f, Math.min(2.0f, Math.round(next * 10f) / 10f));
+            selected = target;
+            clampItem(target);
+            saveItem(target);
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+            this.close();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_S) {
+            VoidClientMod.CONFIG.snapEnabled = !VoidClientMod.CONFIG.snapEnabled;
+            VoidClientMod.CONFIG.save();
+            rebuildDock();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_R && selected != null) {
+            selected.scale = 1.0f;
+            selected.x = selected.defaultX;
+            selected.y = selected.defaultY;
+            clampItem(selected);
+            saveItem(selected);
+            return true;
+        }
+        if (selected != null) {
+            int step = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0 ? 5 : 1;
+            boolean moved = false;
+            if (keyCode == GLFW.GLFW_KEY_LEFT) { selected.x -= step; moved = true; }
+            if (keyCode == GLFW.GLFW_KEY_RIGHT) { selected.x += step; moved = true; }
+            if (keyCode == GLFW.GLFW_KEY_UP) { selected.y -= step; moved = true; }
+            if (keyCode == GLFW.GLFW_KEY_DOWN) { selected.y += step; moved = true; }
+            if (moved) {
+                clampItem(selected);
+                saveItem(selected);
+                return true;
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public void close() {
+        VoidClientMod.CONFIG.save();
+        if (this.client != null) this.client.setScreen(this.parent);
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.renderBackground(ctx, mouseX, mouseY, delta);
+        ctx.fillGradient(0, 0, this.width, this.height, 0x4E020612, 0x7A02050D);
+    }
+
+    @Override
+    public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        super.render(ctx, mouseX, mouseY, delta);
+
+        // Rule-of-thirds + center subtle alignment grid while dragging
+        if (dragging != null) {
+            int grid = 0x1A38BDF8;
+            ctx.fill(this.width / 3, 0, this.width / 3 + 1, this.height, grid);
+            ctx.fill((this.width * 2) / 3, 0, (this.width * 2) / 3 + 1, this.height, grid);
+            ctx.fill(0, this.height / 3, this.width, this.height / 3 + 1, grid);
+            ctx.fill(0, (this.height * 2) / 3, this.width, (this.height * 2) / 3 + 1, grid);
+            ctx.fill(this.width / 2, 0, this.width / 2 + 1, this.height, 0x2C7DD3FC);
+            ctx.fill(0, this.height / 2, this.width, this.height / 2 + 1, 0x2C7DD3FC);
+
+            // Bright magnetic snap axis lines
+            if (snapGuideX >= 0) ctx.fill(snapGuideX, 0, snapGuideX + 1, this.height, 0xCC7DD3FC);
+            if (snapGuideY >= 0) ctx.fill(0, snapGuideY, this.width, snapGuideY + 1, 0xCC7DD3FC);
+        }
+
+        // Top compact instruction glass bar
+        String hint = "Przeciągnij: pozycja  ·  Scroll: rozmiar  ·  Strzałki: 1px  ·  R: reset";
+        int hw = this.textRenderer.getWidth(hint) + 18;
+        VoidWidgets.drawGlassPanel(ctx, (this.width - hw) / 2, 8, hw, 17, VoidWidgets.VOID_TOP, VoidWidgets.VOID_BOT, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1838BDF8, 2, true);
+        ctx.drawTextWithShadow(this.textRenderer, hint, (this.width - this.textRenderer.getWidth(hint)) / 2, 13, 0xFFE0F2FE);
+
+        // Live preview of the selected single crosshair in center
+        if (VoidClientMod.CONFIG.showCrosshair) {
+            VoidHudRenderer.drawCustomCrosshair(ctx, this.width / 2, this.height / 2, VoidClientMod.CONFIG.crosshairStyle);
+        }
+
+        // Render every active HUD module at its exact scale & saved position with corner L-brackets
+        HudItem hovered = findTopAt(mouseX, mouseY);
+        for (HudItem item : items) {
+            boolean isActive = item == dragging || item == selected || item == hovered;
+            int iw = item.w();
+            int ih = item.h();
+
+            ctx.getMatrices().push();
+            ctx.getMatrices().translate((float) item.x, (float) item.y, 0.0f);
+            ctx.getMatrices().scale(item.scale, item.scale, 1.0f);
+            if (item.isKeys) {
+                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 0, "W", true);
+                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 21, "A", false);
+                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 21, "S", false);
+                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 40, 21, "D", false);
+            } else {
+                VoidWidgets.drawChip3D(ctx, this.textRenderer, 0, 0, item.label, item.value);
+            }
+            ctx.getMatrices().pop();
+
+            // Crisp selection highlight & L-shaped corner brackets
+            int tint = isActive ? 0x2038BDF8 : 0x0A38BDF8;
+            int bracket = item == dragging ? 0xFFFFFFFF : (isActive ? 0xFF7DD3FC : 0x6638BDF8);
+            ctx.fill(item.x - 2, item.y - 2, item.x + iw + 2, item.y + ih + 2, tint);
+            drawCornerBrackets(ctx, item.x - 2, item.y - 2, iw + 4, ih + 4, 5, bracket);
+        }
+
+        // Floating precision readout tooltip for active/hovered widget
+        HudItem focus = dragging != null ? dragging : (hovered != null ? hovered : selected);
+        if (focus != null) {
+            String scaleTxt = String.format(java.util.Locale.ROOT, "%.1fx", focus.scale);
+            String info = focus.displayName + "  ·  X:" + focus.x + " Y:" + focus.y + "  ·  " + scaleTxt;
+            int tw = this.textRenderer.getWidth(info) + 12;
+            int tx = Math.max(4, Math.min(this.width - tw - 4, focus.x + focus.w() / 2 - tw / 2));
+            int ty = focus.y + focus.h() + 6;
+            if (ty + 16 > this.height - 40) ty = Math.max(28, focus.y - 20);
+            VoidWidgets.drawGlassPanel(ctx, tx, ty, tw, 15, 0xE60B1D36, 0xF0040914, VoidWidgets.VOID_EXTRUDE, 0xCC7DD3FC, 0x2238BDF8, 1, false);
+            ctx.drawTextWithShadow(this.textRenderer, info, tx + 6, ty + 4, 0xFFF8FAFC);
+        }
+    }
+
+    private static void drawCornerBrackets(DrawContext ctx, int x, int y, int w, int h, int len, int color) {
+        int l = Math.max(3, Math.min(len, Math.min(w, h) / 2));
+        // Top-left
+        ctx.fill(x, y, x + l, y + 1, color);
+        ctx.fill(x, y, x + 1, y + l, color);
+        // Top-right
+        ctx.fill(x + w - l, y, x + w, y + 1, color);
+        ctx.fill(x + w - 1, y, x + w, y + l, color);
+        // Bottom-left
+        ctx.fill(x, y + h - 1, x + l, y + h, color);
+        ctx.fill(x, y + h - l, x + 1, y + h, color);
+        // Bottom-right
+        ctx.fill(x + w - l, y + h - 1, x + w, y + h, color);
+        ctx.fill(x + w - 1, y + h - l, x + w, y + h, color);
+    }
+}`;
+
+  const inGameHudMixinJava = `package gg.voidclient.mixin;
+
+import gg.voidclient.VoidClientMod;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.hud.InGameHud;
+import net.minecraft.client.render.RenderTickCounter;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+/**
+ * Hides the vanilla crosshair whenever Void Client's custom Celownik+ is active,
+ * preventing double crosshairs. Turning Celownik+ off restores the vanilla crosshair.
+ */
+@Mixin(InGameHud.class)
+public abstract class InGameHudMixin {
+    @Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
+    private void voidClient$hideVanillaCrosshair(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
+        if (VoidClientMod.CONFIG.showCrosshair) {
+            ci.cancel();
+        }
+    }
+}`;
+
   return [
     { path: `${root}/gradle.properties`, content: gradleProperties },
     { path: `${root}/settings.gradle`, content: settingsGradle },
@@ -1255,6 +2334,8 @@ Prawdziwy mod kliencki **Fabric (Java + Mixin)** — **nie texture pack / txt**.
     { path: `${root}/src/main/java/gg/voidclient/screen/VoidPauseScreen.java`, content: pauseScreenJava },
     { path: `${root}/src/main/java/gg/voidclient/screen/VoidHudModulesScreen.java`, content: hudScreenJava },
     { path: `${root}/src/main/java/gg/voidclient/hud/VoidHudRenderer.java`, content: hudRendererJava },
+    { path: `${root}/src/main/java/gg/voidclient/screen/VoidHudEditorScreen.java`, content: hudEditorJava },
+    { path: `${root}/src/main/java/gg/voidclient/mixin/InGameHudMixin.java`, content: inGameHudMixinJava },
   ];
 }
 

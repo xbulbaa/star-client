@@ -12,54 +12,61 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
 
 /**
- * Compact Lunar-style VOID CLIENT main menu with floating 3D glass buttons over cosmic space.
+ * Compact Lunar-style VOID CLIENT title screen matching the Settings preview:
+ * circular glowing black hole ring, large bold VOID wordmark, side-by-side 3D Graj / Serwery
+ * buttons, and 4 compact rounded vector-icon buttons below.
  */
 public final class VoidTitleScreen extends TitleScreen {
     @Override
     protected void init() {
         this.clearChildren();
-        int btnW = 166;
-        int btnH = 22;
-        int cx = (this.width - btnW) / 2;
-        int y = (int) (this.height * 0.52f);
+        int btnW = 132;
+        int btnH = 26;
+        int gap = 14;
+        int rowW = btnW * 2 + gap;
+        int rx = (this.width - rowW) / 2;
+        int y = (int) (this.height * 0.62f);
 
         addDrawableChild(new Void3DButton(
-            cx, y, btnW, btnH,
-            Text.literal("▶  Graj"),
-            Style.PRIMARY, 0.0f,
+            rx, y, btnW, btnH,
+            Text.literal("Graj"),
+            Style.PRIMARY, 0.0f, VoidWidgets.ICON_PLAY,
             () -> { if (this.client != null) this.client.setScreen(new SelectWorldScreen(this)); }
         ));
-        y += 31;
-
         addDrawableChild(new Void3DButton(
-            cx, y, btnW, btnH,
+            rx + btnW + gap, y, btnW, btnH,
             Text.literal("Serwery"),
-            Style.GLASS, 0.8f,
+            Style.GLASS, 0.8f, VoidWidgets.ICON_GLOBE,
             () -> { if (this.client != null) this.client.setScreen(new MultiplayerScreen(this)); }
         ));
-        y += 33;
 
         int iconSize = 24;
-        int gap = 7;
-        int dockW = iconSize * 4 + gap * 3;
+        int iconGap = 8;
+        int dockW = iconSize * 4 + iconGap * 3;
         int dx = (this.width - dockW) / 2;
+        int dy = y + btnH + 14;
 
         addDrawableChild(new Void3DButton(
-            dx, y, iconSize, iconSize, Text.literal("⚙"), Style.ICON, 1.4f,
+            dx, dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.4f, VoidWidgets.ICON_GEAR,
             () -> { if (this.client != null) this.client.setScreen(new OptionsScreen(this, this.client.options)); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + gap), y, iconSize, iconSize, Text.literal("▦"), Style.ICON, 1.9f,
+            dx + (iconSize + iconGap), dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.9f, VoidWidgets.ICON_GRID,
             () -> { if (this.client != null) this.client.setScreen(new VoidHudModulesScreen(this)); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + gap) * 2, y, iconSize, iconSize, Text.literal("PL"), Style.ICON, 2.4f,
+            dx + (iconSize + iconGap) * 2, dy, iconSize, iconSize, Text.empty(), Style.ICON, 2.4f, VoidWidgets.ICON_GLOBE,
             () -> { if (this.client != null) this.client.setScreen(new LanguageOptionsScreen(this, this.client.options, this.client.getLanguageManager())); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + gap) * 3, y, iconSize, iconSize, Text.literal("⏻"), Style.DANGER, 2.9f,
+            dx + (iconSize + iconGap) * 3, dy, iconSize, iconSize, Text.empty(), Style.DANGER, 2.9f, VoidWidgets.ICON_POWER,
             () -> { if (this.client != null) this.client.scheduleStop(); }
         ));
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        // Space backdrop rendered directly in render()
     }
 
     @Override
@@ -67,16 +74,19 @@ public final class VoidTitleScreen extends TitleScreen {
         VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
 
         if (this.client != null) {
-            VoidWidgets.drawChip3D(ctx, this.textRenderer, 12, 12, "●", this.client.getSession().getUsername());
+            VoidWidgets.drawPlayerBadge(ctx, this.textRenderer, 12, 12, this.client.getSession().getUsername());
         }
 
-        int wordmarkY = (int) (this.height * 0.41f) + VoidWidgets.floatOffset(0.3f, 1.2f);
-        String brand = "VOID";
-        String sub = "CLIENT · 1.21.4";
-        ctx.drawTextWithShadow(this.textRenderer, brand, (this.width - this.textRenderer.getWidth(brand)) / 2, wordmarkY, 0xFFFFFFFF);
-        ctx.drawTextWithShadow(this.textRenderer, sub, (this.width - this.textRenderer.getWidth(sub)) / 2, wordmarkY + 12, 0xFF7DD3FC);
+        int wordmarkY = (int) (this.height * 0.42f) + VoidWidgets.floatOffset(0.3f, 1.2f);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID", this.width / 2, wordmarkY, 2.7f, 0xFFFFFFFF, true);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT  ·  1.21.4", this.width / 2, wordmarkY + 26, 0.95f, 0xFF7DD3FC, true);
 
         ctx.drawTextWithShadow(this.textRenderer, "Void Client " + VoidClientMod.VERSION, 10, this.height - 14, 0x8894A3B8);
+        if (VoidClientMod.CONFIG.fpsBoostEnabled) {
+            String boost = "FPS Boost ON";
+            ctx.drawTextWithShadow(this.textRenderer, boost, this.width - this.textRenderer.getWidth(boost) - 10, this.height - 14, 0xAA7DD3FC);
+        }
+
         super.render(ctx, mouseX, mouseY, delta);
     }
 

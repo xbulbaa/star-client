@@ -181,8 +181,9 @@ export function VoidGuiPreviewCard({
           </h2>
           <p className="text-xs text-slate-400 mt-1 max-w-2xl leading-relaxed">
             Prawdziwy mod kliencki Fabric (Java + Mixin) — <strong className="text-slate-200">nie texture pack (txt)</strong>.
-            Menu główne nad kosmosem, <strong className="text-slate-200">bezramkowe, lewitujące menu ESC 3D</strong> oraz{' '}
-            <strong className="text-slate-200">12 modułów HUD</strong> pod Prawym Shiftem.
+            Menu główne nad kosmosem, <strong className="text-slate-200">bezramkowe, lewitujące menu ESC 3D</strong>,{' '}
+            <strong className="text-slate-200">12 modułów HUD</strong> pod Prawym Shiftem oraz wbudowany{' '}
+            <strong className="text-sky-300">FPS Boost</strong> (Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast, Krypton + G1GC).
           </p>
         </div>
 
