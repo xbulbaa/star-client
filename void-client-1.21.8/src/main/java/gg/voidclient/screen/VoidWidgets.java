@@ -59,6 +59,7 @@ public final class VoidWidgets {
     public static final int ICON_GEAR = 22;
     public static final int ICON_GRID = 23;
     public static final int ICON_POWER = 24;
+    public static final int ICON_USER = 25;
 
     private VoidWidgets() {}
 
@@ -273,6 +274,12 @@ public final class VoidWidgets {
                 ctx.fill(cx - 2, cy + 2, cx - 1, cy + 3, color);
                 ctx.fill(cx + 2, cy + 2, cx + 3, cy + 3, color);
                 ctx.fill(cx - 1, cy + 3, cx + 2, cy + 4, color);
+            }
+            case ICON_USER -> {
+                ctx.fill(cx - 1, cy - 4, cx + 2, cy - 1, color);
+                ctx.fill(cx - 2, cy - 3, cx + 3, cy - 2, color);
+                ctx.fill(cx - 3, cy + 1, cx + 4, cy + 4, color);
+                ctx.fill(cx - 2, cy, cx + 3, cy + 1, color);
             }
             case ICON_FPS -> {
                 ctx.fill(cx - 4, cy - 3, cx + 4, cy - 1, color);
