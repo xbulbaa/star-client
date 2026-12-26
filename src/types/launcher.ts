@@ -142,18 +142,20 @@ export interface LauncherSettings {
   enable3DTransitions: boolean;
   autoSwitchLogs: boolean;
   enableVoidGui: boolean;
+  enableFpsBoost: boolean;
 }
 
 export const DEFAULT_SETTINGS: LauncherSettings = {
-  ramGb: 6,
+  ramGb: 4,
   resolution: '1920x1080',
   defaultLoader: 'fabric',
-  jvmArgs: '-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:G1NewSizePercent=20',
+  jvmArgs: '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC',
   gameDir: '~/SingularityLauncher/instances/default',
   blackHoleIntensity: 'balanced',
   enable3DTransitions: true,
   autoSwitchLogs: false,
   enableVoidGui: true,
+  enableFpsBoost: true,
 };
 
 export const GAME_PROFILES: GameProfile[] = [

@@ -12,6 +12,7 @@ export interface DesktopLaunchPayload {
   expectedAccountName?: string;
   profileId?: string;
   enableVoidGui?: boolean;
+  enableFpsBoost?: boolean;
   voidModBundleBase64?: string;
   mods: Array<{
     project_id: string;

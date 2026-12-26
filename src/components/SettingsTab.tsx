@@ -47,7 +47,7 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
     onLog(
       'INFO',
       'Settings',
-      `Zapisano ustawienia (RAM: ${settings.ramGb} GB, Loader: ${settings.defaultLoader}, Czarna dziura: ${settings.blackHoleIntensity}).`,
+      `Zapisano ustawienia (RAM: ${settings.ramGb} GB, Loader: ${settings.defaultLoader}, FPS Boost: ${settings.enableFpsBoost ? 'ON' : 'OFF'}, Czarna dziura: ${settings.blackHoleIntensity}).`,
     );
     window.setTimeout(() => setSavedNotice(false), 2000);
   };
@@ -125,7 +125,7 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
                 />
                 <div className="flex justify-between text-[11px] text-slate-500 mt-1 tabular-nums">
                   <span>2 GB</span>
-                  <span>8 GB</span>
+                  <span className="text-sky-300/80">Zalecane: 4 GB (płynne audio)</span>
                   <span>16 GB</span>
                 </div>
               </div>
@@ -196,6 +196,32 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
               </div>
 
               <div className="space-y-2.5">
+                <label className="flex items-center justify-between gap-3 obsidian-sub rounded-xl px-4 py-3 cursor-pointer border border-sky-300/20">
+                  <div>
+                    <div className="text-sm font-medium text-white flex items-center gap-2">
+                      <span>FPS Boost &amp; szybki start</span>
+                      <span
+                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
+                          settings.enableFpsBoost
+                            ? 'bg-sky-400/20 text-sky-200'
+                            : 'bg-white/10 text-slate-400'
+                        }`}
+                      >
+                        {settings.enableFpsBoost ? 'ON' : 'OFF'}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-400">
+                      Sodium, Lithium, FerriteCore, ModernFix, EntityCulling, ImmediatelyFast, Krypton, MoreCulling, Dynamic FPS + fix audio OpenAL
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={settings.enableFpsBoost}
+                    onChange={(e) => update('enableFpsBoost', e.target.checked)}
+                    className="w-4 h-4 accent-sky-400 cursor-pointer shrink-0"
+                  />
+                </label>
+
                 <label className="flex items-center justify-between gap-3 obsidian-sub rounded-xl px-4 py-3 cursor-pointer">
                   <div>
                     <div className="text-sm font-medium text-white">Animacje 3D zakładek</div>
@@ -207,7 +233,7 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
                     type="checkbox"
                     checked={settings.enable3DTransitions}
                     onChange={(e) => update('enable3DTransitions', e.target.checked)}
-                    className="w-4 h-4 accent-sky-400 cursor-pointer"
+                    className="w-4 h-4 accent-sky-400 cursor-pointer shrink-0"
                   />
                 </label>
 
@@ -222,7 +248,7 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
                     type="checkbox"
                     checked={settings.autoSwitchLogs}
                     onChange={(e) => update('autoSwitchLogs', e.target.checked)}
-                    className="w-4 h-4 accent-sky-400 cursor-pointer"
+                    className="w-4 h-4 accent-sky-400 cursor-pointer shrink-0"
                   />
                 </label>
               </div>

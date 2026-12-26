@@ -18,7 +18,6 @@ import { DockNav } from './components/DockNav';
 import singularityLogo from './assets/images/singularity_logo_1798233020105.jpg';
 import { DEFAULT_COSMETICS } from './utils/cosmetics';
 import { createFallbackSkinCanvas, extractHeadAvatarDataUrl } from './utils/skinTexture';
-import { buildVoidFabricModZipBytes, bytesToBase64 } from './utils/voidFabricMod';
 import {
   DEFAULT_SETTINGS,
   GAME_PROFILES,
@@ -140,7 +139,7 @@ export default function App() {
       id: 'init-1',
       timestamp: nowStamp(),
       level: 'INFO',
-      source: 'Singularity',
+      source: 'VOID CLIENT',
       message: 'Launcher uruchomiony. Scena czarnej dziury zainicjalizowana.',
     },
     {
@@ -353,16 +352,6 @@ export default function App() {
       setLaunchStage('Przygotowanie środowiska uruchamiania...');
       if (settings.autoSwitchLogs) setActiveTab('logs');
       try {
-        let voidModBundleBase64: string | undefined;
-        if (settings.enableVoidGui) {
-          try {
-            setLaunchStage('Synchronizacja moda Singularity Void Client...');
-            const voidBytes = buildVoidFabricModZipBytes();
-            voidModBundleBase64 = bytesToBase64(voidBytes);
-          } catch {
-            addLog('WARN', 'Void Client', 'Nie udało się przygotować projektu moda Void Client.');
-          }
-        }
         await window.singularityDesktop.launchMinecraft({
           version: selectedProfile.version,
           versionType: selectedProfile.versionType ?? 'release',
@@ -375,7 +364,7 @@ export default function App() {
           expectedAccountName: account.name,
           profileId: selectedProfile.id,
           enableVoidGui: settings.enableVoidGui,
-          voidModBundleBase64,
+          enableFpsBoost: settings.enableFpsBoost,
           mods: activeMods.map((m) => ({
             project_id: m.project_id,
             slug: m.slug,
@@ -617,15 +606,20 @@ export default function App() {
             >
               <img
                 src={singularityLogo}
-                alt="Logo Singularity Launcher"
+                alt="Logo VOID CLIENT"
                 referrerPolicy="no-referrer"
                 className="w-8 h-8 rounded-lg object-cover shrink-0 border border-sky-200/20 shadow-[0_0_16px_rgba(56,189,248,0.22)] group-hover:border-sky-300/45 transition-colors"
               />
-              <span
-                className="text-[13px] font-bold tracking-[0.16em] truncate"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                SINGULARITY
+              <span className="flex flex-col leading-none min-w-0">
+                <span
+                  className="text-[15px] font-bold tracking-[0.2em] text-white"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  VOID
+                </span>
+                <span className="text-[9px] font-mono tracking-[0.34em] text-sky-300/90 mt-0.5">
+                  CLIENT
+                </span>
               </span>
             </button>
 
@@ -687,15 +681,20 @@ export default function App() {
           >
             <img
               src={singularityLogo}
-              alt="Logo Singularity Launcher"
+              alt="Logo VOID CLIENT"
               referrerPolicy="no-referrer"
               className="w-7 h-7 rounded-lg object-cover shrink-0 border border-sky-200/20"
             />
-            <span
-              className="text-sm font-bold tracking-[0.16em]"
-              style={{ fontFamily: 'var(--font-display)' }}
-            >
-              SINGULARITY
+            <span className="flex flex-col leading-none">
+              <span
+                className="text-sm font-bold tracking-[0.2em] text-white"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                VOID
+              </span>
+              <span className="text-[8px] font-mono tracking-[0.32em] text-sky-300/90 mt-0.5">
+                CLIENT
+              </span>
             </span>
           </button>
 
