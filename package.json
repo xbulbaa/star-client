@@ -2,6 +2,7 @@
   "name": "singularity-launcher",
   "productName": "Singularity Launcher",
   "description": "Launcher Minecraft: Java Edition w stylu czarnej dziury",
+  "author": "Singularity Launcher",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -15,7 +16,7 @@
     "lint": "tsc --noEmit",
     "desktop:setup": "npm install --legacy-peer-deps minecraft-launcher-core msmc && npm install --save-dev --legacy-peer-deps electron electron-builder",
     "desktop:start": "electron electron/main.cjs",
-    "desktop:build": "electron-builder --win"
+    "desktop:build": "electron-builder --win --publish never"
   },
   "build": {
     "appId": "com.singularity.launcher",
