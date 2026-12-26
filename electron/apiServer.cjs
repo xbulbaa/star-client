@@ -375,7 +375,7 @@ async function handleApi(reqUrl, res) {
   return false;
 }
 
-function startLocalAppServer(distDir) {
+function startLocalAppServer(distDir, preferredPort = 47831) {
   return new Promise((resolve, reject) => {
     const resolvedDist = path.resolve(distDir);
 
@@ -419,8 +419,8 @@ function startLocalAppServer(distDir) {
       }
     });
 
-    server.on('error', reject);
-    server.listen(0, '127.0.0.1', () => {
+    const onListening = () => {
+      server.removeListener('error', onError);
       const addr = server.address();
       if (!addr || typeof addr === 'string') {
         reject(new Error('Nie udało się uruchomić lokalnego serwera Electron.'));
@@ -431,7 +431,20 @@ function startLocalAppServer(distDir) {
         url: `http://127.0.0.1:${addr.port}`,
         port: addr.port,
       });
-    });
+    };
+
+    let triedFallback = false;
+    const onError = (err) => {
+      if (!triedFallback && err && err.code === 'EADDRINUSE' && preferredPort > 0) {
+        triedFallback = true;
+        server.listen(0, '127.0.0.1', onListening);
+        return;
+      }
+      reject(err);
+    };
+
+    server.on('error', onError);
+    server.listen(preferredPort, '127.0.0.1', onListening);
   });
 }
 

@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('singularityDesktop', {
   isDesktop: true,
   restoreSession: () => ipcRenderer.invoke('singularity:restore-session'),
+  loadState: () => ipcRenderer.invoke('singularity:load-state'),
+  saveState: (state) => ipcRenderer.invoke('singularity:save-state', state),
   loginMicrosoft: () => ipcRenderer.invoke('singularity:login-microsoft'),
   logout: () => ipcRenderer.invoke('singularity:logout'),
   openModsFolder: (gameDir, version, loader, profileId) =>

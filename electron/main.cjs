@@ -18,6 +18,7 @@ let cachedJavaMajor = null;
 app.setName('Singularity Launcher');
 
 const SESSION_FILE = () => path.join(app.getPath('userData'), 'ms-session.enc');
+const STATE_FILE = () => path.join(app.getPath('userData'), 'launcher-state.json');
 
 function resolveGameDir(rawDir) {
   if (typeof rawDir !== 'string' || !rawDir.trim()) {
@@ -681,6 +682,40 @@ ipcMain.handle('singularity:login-microsoft', async () => {
 ipcMain.handle('singularity:logout', async () => {
   clearSavedSession();
   return { ok: true };
+});
+
+ipcMain.handle('singularity:load-state', async () => {
+  try {
+    const file = STATE_FILE();
+    if (!fs.existsSync(file)) return null;
+    const raw = fs.readFileSync(file, 'utf8');
+    if (!raw || raw.length > 5 * 1024 * 1024) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle('singularity:save-state', async (_event, state) => {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    return { ok: false };
+  }
+  try {
+    const serialized = JSON.stringify(state);
+    if (serialized.length > 5 * 1024 * 1024) {
+      return { ok: false };
+    }
+    const file = STATE_FILE();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmpFile = `${file}.tmp`;
+    fs.writeFileSync(tmpFile, serialized, 'utf8');
+    fs.renameSync(tmpFile, file);
+    return { ok: true };
+  } catch {
+    return { ok: false };
+  }
 });
 
 function resolveInstanceDir(root, safeVersion, safeLoader, rawProfileId) {

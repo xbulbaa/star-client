@@ -153,6 +153,8 @@ export default function App() {
 
   // Launch & desktop runtime state
   const isDesktop = typeof window !== 'undefined' && Boolean(window.singularityDesktop?.isDesktop);
+  const [desktopStateHydrated, setDesktopStateHydrated] = useState(!isDesktop);
+  const latestPersistedStateRef = useRef<Record<string, unknown> | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
@@ -227,6 +229,52 @@ export default function App() {
     }
   }, [selectedProfileId, profileOverrides]);
 
+  // Persist launcher state atomically to disk on Electron desktop so mods/profiles/settings survive restarts even if the local port changes
+  useEffect(() => {
+    const bridge = window.singularityDesktop;
+    if (!bridge?.isDesktop || !desktopStateHydrated) return;
+
+    const payload: Record<string, unknown> = {
+      modsByProfile,
+      customProfiles,
+      profileOverrides,
+      selectedProfileId,
+      settings,
+      cosmetics,
+    };
+    latestPersistedStateRef.current = payload;
+
+    const timer = window.setTimeout(() => {
+      bridge.saveState(payload).catch(() => {
+        // ignore transient write errors
+      });
+    }, 120);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    desktopStateHydrated,
+    modsByProfile,
+    customProfiles,
+    profileOverrides,
+    selectedProfileId,
+    settings,
+    cosmetics,
+  ]);
+
+  useEffect(() => {
+    const bridge = window.singularityDesktop;
+    if (!bridge?.isDesktop) return;
+    const flushState = () => {
+      if (latestPersistedStateRef.current) {
+        bridge.saveState(latestPersistedStateRef.current).catch(() => {});
+      }
+    };
+    window.addEventListener('beforeunload', flushState);
+    return () => window.removeEventListener('beforeunload', flushState);
+  }, []);
+
   // Extract 2D head avatar for the nav rail account button
   useEffect(() => {
     const srcUrl = cosmetics.customSkinDataUrl || account?.skinUrl || null;
@@ -272,10 +320,63 @@ export default function App() {
     const bridge = window.singularityDesktop;
     if (!bridge?.isDesktop) return;
 
+    let cancelled = false;
+    if (typeof bridge.loadState === 'function') {
+      bridge
+        .loadState()
+        .then((saved) => {
+          if (cancelled || !saved || typeof saved !== 'object') return;
+          if (
+            saved.modsByProfile &&
+            typeof saved.modsByProfile === 'object' &&
+            !Array.isArray(saved.modsByProfile)
+          ) {
+            setModsByProfile(saved.modsByProfile as Record<string, InstalledMod[]>);
+          }
+          if (Array.isArray(saved.customProfiles)) {
+            setCustomProfiles(saved.customProfiles as GameProfile[]);
+          }
+          if (
+            saved.profileOverrides &&
+            typeof saved.profileOverrides === 'object' &&
+            !Array.isArray(saved.profileOverrides)
+          ) {
+            setProfileOverrides(saved.profileOverrides as Record<string, Partial<GameProfile>>);
+          }
+          if (typeof saved.selectedProfileId === 'string' && saved.selectedProfileId.trim()) {
+            setSelectedProfileId(saved.selectedProfileId);
+          }
+          if (saved.settings && typeof saved.settings === 'object' && !Array.isArray(saved.settings)) {
+            setSettings({
+              ...DEFAULT_SETTINGS,
+              ...(saved.settings as Partial<LauncherSettings>),
+            });
+          }
+          if (
+            saved.cosmetics &&
+            typeof saved.cosmetics === 'object' &&
+            !Array.isArray(saved.cosmetics)
+          ) {
+            setCosmetics({
+              ...DEFAULT_COSMETICS,
+              ...(saved.cosmetics as Partial<CosmeticState>),
+            });
+          }
+        })
+        .catch(() => {
+          // keep localStorage state if disk read fails
+        })
+        .finally(() => {
+          if (!cancelled) setDesktopStateHydrated(true);
+        });
+    } else {
+      setDesktopStateHydrated(true);
+    }
+
     bridge
       .restoreSession()
       .then((restored) => {
-        if (restored) {
+        if (!cancelled && restored) {
           setAccount(restored);
           addLog('INFO', 'Auth', `Przywrócono zapisaną sesję Microsoft (${restored.name}).`);
         }
@@ -302,6 +403,7 @@ export default function App() {
       addLog(entry.level, entry.source, entry.message);
     });
     return () => {
+      cancelled = true;
       offProgress();
       offLog();
     };

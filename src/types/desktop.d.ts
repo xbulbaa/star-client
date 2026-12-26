@@ -26,6 +26,8 @@ export interface DesktopLaunchPayload {
 export interface SingularityDesktopBridge {
   isDesktop: true;
   restoreSession: () => Promise<MinecraftAccount | null>;
+  loadState: () => Promise<Record<string, unknown> | null>;
+  saveState: (state: Record<string, unknown>) => Promise<{ ok: boolean }>;
   loginMicrosoft: () => Promise<MinecraftAccount>;
   logout: () => Promise<{ ok: boolean }>;
   openModsFolder: (
