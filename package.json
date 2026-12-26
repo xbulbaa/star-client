@@ -21,6 +21,7 @@
   "build": {
     "appId": "com.singularity.launcher",
     "productName": "Singularity Launcher",
+    "publish": null,
     "directories": {
       "output": "release"
     },
