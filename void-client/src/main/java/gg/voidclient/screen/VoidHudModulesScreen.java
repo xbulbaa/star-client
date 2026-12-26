@@ -15,8 +15,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Frameless 4x3 grid of 12 floating 3D Void HUD module cards matching the Settings preview,
- * plus one-click drag-and-drop position editor and crosshair style switcher.
+ * Responsive frameless 4x3 grid of 12 floating 3D Void HUD module cards.
+ * Auto-scales card widths and button widths so nothing clips at ANY GUI scale (even 427px wide).
  */
 public final class VoidHudModulesScreen extends Screen {
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
@@ -33,15 +33,19 @@ public final class VoidHudModulesScreen extends Screen {
     protected void init() {
         this.clearChildren();
         VoidClientConfig cfg = VoidClientMod.CONFIG;
+
         int cols = 4;
-        int cardW = 122;
-        int cardH = 32;
-        int gapX = 10;
-        int gapY = 12;
+        int margin = Math.max(8, Math.min(18, this.width / 32));
+        int availW = Math.max(240, this.width - margin * 2);
+        int gapX = this.width < 520 ? 6 : 9;
+        int gapY = this.height < 260 ? 7 : 10;
+        int cardW = Math.max(76, Math.min(116, (availW - (cols - 1) * gapX) / cols));
+        int cardH = this.height < 260 ? 26 : 30;
         int gridW = cols * cardW + (cols - 1) * gapX;
         int x0 = (this.width - gridW) / 2;
-        topY = Math.max(20, (this.height - 196) / 2);
-        int y0 = topY + 38;
+        int totalBlockH = 34 + 3 * cardH + 2 * gapY + 12 + 24;
+        topY = Math.max(18, (this.height - totalBlockH) / 2);
+        int y0 = topY + 32;
 
         String[] labels = {
             "FPS", "XYZ", "Keystrokes", "Ping",
@@ -90,20 +94,20 @@ public final class VoidHudModulesScreen extends Screen {
             ));
         }
 
-        int btnW = 128;
-        int btnGap = 10;
+        int btnGap = this.width < 520 ? 6 : 10;
+        int btnW = Math.max(82, Math.min(126, (availW - btnGap * 2) / 3));
         int bx = (this.width - (btnW * 3 + btnGap * 2)) / 2;
-        int by = y0 + 3 * (cardH + gapY) + 12;
+        int by = Math.min(this.height - 28, y0 + 3 * cardH + 2 * gapY + 12);
 
         addDrawableChild(new Void3DButton(
-            bx, by, btnW, 24,
+            bx, by, btnW, 22,
             Text.literal("Edytuj pozycje"),
             Style.GLASS, 0.5f, VoidWidgets.ICON_XYZ,
             () -> { if (this.client != null) this.client.setScreen(new VoidHudEditorScreen(this)); }
         ));
         addDrawableChild(new Void3DButton(
-            bx + btnW + btnGap, by, btnW, 24,
-            Text.literal("Celownik: " + CROSSHAIR_NAMES[cfg.crosshairStyle % 3]),
+            bx + btnW + btnGap, by, btnW, 22,
+            Text.literal("Cel: " + CROSSHAIR_NAMES[cfg.crosshairStyle % 3]),
             Style.GLASS, 0.8f, VoidWidgets.ICON_CROSSHAIR,
             () -> {
                 cfg.crosshairStyle = (cfg.crosshairStyle + 1) % 3;
@@ -112,7 +116,7 @@ public final class VoidHudModulesScreen extends Screen {
             }
         ));
         addDrawableChild(new Void3DButton(
-            bx + (btnW + btnGap) * 2, by, btnW, 24,
+            bx + (btnW + btnGap) * 2, by, btnW, 22,
             Text.literal("Gotowe"),
             Style.PRIMARY, 0.2f,
             this::close
@@ -143,22 +147,23 @@ public final class VoidHudModulesScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
 
-        int hy = topY + VoidWidgets.floatOffset(0.1f, 0.9f);
+        int hy = topY + VoidWidgets.floatOffset(0.1f, 0.8f);
         String heading = "VOID · Moduły HUD";
         String keyLabel = "Prawy Shift";
-        int headingW = Math.round(this.textRenderer.getWidth(heading) * 1.45f);
+        float hScale = this.width < 460 ? 1.1f : 1.35f;
+        int headingW = Math.round(this.textRenderer.getWidth(heading) * hScale);
         int badgeW = this.textRenderer.getWidth(keyLabel) + 12;
-        int totalW = headingW + 10 + badgeW;
+        int totalW = headingW + 8 + badgeW;
         int startX = (this.width - totalW) / 2;
-        VoidWidgets.drawScaledText(ctx, this.textRenderer, heading, startX, hy + 2, 1.45f, 0xFFFFFFFF, true);
-        VoidWidgets.drawKeycapBadge(ctx, this.textRenderer, startX + headingW + 10, hy + 1, keyLabel);
+        VoidWidgets.drawScaledText(ctx, this.textRenderer, heading, startX, hy + 2, hScale, 0xFFFFFFFF, true);
+        VoidWidgets.drawKeycapBadge(ctx, this.textRenderer, startX + headingW + 8, hy, keyLabel);
 
         if (this.client != null) {
             String t = LocalTime.now().format(CLOCK_FMT);
             VoidWidgets.drawChip3D(ctx, this.textRenderer, this.width - (12 + this.textRenderer.getWidth(t)) - 8, 8, "", t);
             VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, 8, "FPS", String.valueOf(this.client.getCurrentFps()));
             if (VoidClientMod.CONFIG.showCrosshair) {
-                VoidHudRenderer.drawCustomCrosshair(ctx, this.width - 22, this.height - 22, VoidClientMod.CONFIG.crosshairStyle);
+                VoidHudRenderer.drawCustomCrosshair(ctx, this.width - 16, this.height - 16, VoidClientMod.CONFIG.crosshairStyle);
             }
         }
     }

@@ -238,13 +238,16 @@ public final class VoidWidgets {
                 ctx.fill(cx + 2, cy, cx + 3, cy + 1, color);
             }
             case ICON_GLOBE -> {
-                ctx.fill(cx - 3, cy - 4, cx + 3, cy - 3, color);
-                ctx.fill(cx - 3, cy + 3, cx + 3, cy + 4, color);
-                ctx.fill(cx - 4, cy - 3, cx - 3, cy + 3, color);
-                ctx.fill(cx + 3, cy - 3, cx + 4, cy + 3, color);
-                ctx.fill(cx - 3, cy, cx + 3, cy + 1, color);
-                ctx.fill(cx - 1, cy - 3, cx, cy + 3, color);
-                ctx.fill(cx + 1, cy - 3, cx + 2, cy + 3, color);
+                ctx.fill(cx - 2, cy - 4, cx + 3, cy - 3, color);
+                ctx.fill(cx - 2, cy + 3, cx + 3, cy + 4, color);
+                ctx.fill(cx - 4, cy - 2, cx - 3, cy + 2, color);
+                ctx.fill(cx + 3, cy - 2, cx + 4, cy + 2, color);
+                ctx.fill(cx - 3, cy - 3, cx - 2, cy - 2, color);
+                ctx.fill(cx + 2, cy - 3, cx + 3, cy - 2, color);
+                ctx.fill(cx - 3, cy + 2, cx - 2, cy + 3, color);
+                ctx.fill(cx + 2, cy + 2, cx + 3, cy + 3, color);
+                ctx.fill(cx - 3, cy, cx + 4, cy + 1, color);
+                ctx.fill(cx, cy - 3, cx + 1, cy + 3, color);
             }
             case ICON_GEAR -> {
                 ctx.fill(cx - 1, cy - 4, cx + 2, cy - 3, color);
@@ -514,24 +517,32 @@ public final class VoidWidgets {
 
             drawGlassPanel(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, 3, true);
 
+            boolean compact = getWidth() < 110;
             // Left crisp vector icon
             int iconColor = on ? 0xFF7DD3FC : 0xFF64748B;
-            drawIcon(ctx, iconId, getX() + 14, ry + getHeight() / 2, iconColor);
-
-            // Title text
-            TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-            ctx.drawTextWithShadow(tr, title, getX() + 26, ry + (getHeight() - tr.fontHeight) / 2 + 1, on ? 0xFFFFFFFF : 0xFF94A3B8);
+            int iconX = getX() + (compact ? 10 : 14);
+            drawIcon(ctx, iconId, iconX, ry + getHeight() / 2, iconColor);
 
             // Rounded glowing pill toggle switch on the right
-            int sw = 24;
-            int sh = 12;
-            int sx = getX() + getWidth() - sw - 9;
+            int sw = compact ? 18 : 22;
+            int sh = compact ? 10 : 12;
+            int sx = getX() + getWidth() - sw - (compact ? 6 : 8);
             int sy = ry + (getHeight() - sh) / 2;
             drawRoundedPill(ctx, sx, sy, sw, sh, on ? 0xFF38BDF8 : 0xFF1E293B, on ? 0xFFBAE6FD : 0x5564748B);
-            int knobX = on ? sx + sw - 10 : sx + 2;
-            ctx.fill(knobX, sy + 2, knobX + 8, sy + sh - 2, on ? 0xFFFFFFFF : 0xFF94A3B8);
-            ctx.fill(knobX + 1, sy + 1, knobX + 7, sy + 2, on ? 0xFFE0F2FE : 0xFFCBD5E1);
-            ctx.fill(knobX + 1, sy + sh - 2, knobX + 7, sy + sh - 1, on ? 0xFFBAE6FD : 0xFF64748B);
+            int kw = compact ? 6 : 8;
+            int knobX = on ? sx + sw - kw - 2 : sx + 2;
+            ctx.fill(knobX, sy + 2, knobX + kw, sy + sh - 2, on ? 0xFFFFFFFF : 0xFF94A3B8);
+            ctx.fill(knobX + 1, sy + 1, knobX + kw - 1, sy + 2, on ? 0xFFE0F2FE : 0xFFCBD5E1);
+            ctx.fill(knobX + 1, sy + sh - 2, knobX + kw - 1, sy + sh - 1, on ? 0xFFBAE6FD : 0xFF64748B);
+
+            // Title text scaled down smoothly if card is narrow so it NEVER overlaps the switch
+            TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+            int textX = getX() + (compact ? 19 : 25);
+            int maxTextW = Math.max(20, sx - textX - 4);
+            int rawW = tr.getWidth(title);
+            float tScale = rawW > maxTextW ? Math.max(0.72f, maxTextW / (float) rawW) : 1.0f;
+            int textY = ry + Math.round((getHeight() - tr.fontHeight * tScale) / 2f) + 1;
+            drawScaledText(ctx, tr, title, textX, textY, tScale, on ? 0xFFFFFFFF : 0xFF94A3B8, true);
         }
 
         private static void drawRoundedPill(DrawContext ctx, int x, int y, int w, int h, int fill, int rim) {

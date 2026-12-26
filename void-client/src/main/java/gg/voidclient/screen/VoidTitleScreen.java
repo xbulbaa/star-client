@@ -4,6 +4,8 @@ import gg.voidclient.VoidClientMod;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Drawable;
+import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.LanguageOptionsScreen;
@@ -12,17 +14,17 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
 
 /**
- * Compact Lunar-style VOID CLIENT title screen matching the Settings preview:
- * circular glowing black hole ring, large bold VOID wordmark, side-by-side 3D Graj / Serwery
- * buttons, and 4 compact rounded vector-icon buttons below.
+ * Compact Lunar-style VOID CLIENT title screen:
+ * Does NOT invoke TitleScreen.render() so vanilla panorama / Minecraft logo / splash
+ * never paint over the animated cosmic space, circular black hole ring, and VOID wordmark.
  */
 public final class VoidTitleScreen extends TitleScreen {
     @Override
     protected void init() {
         this.clearChildren();
-        int btnW = 132;
+        int gap = Math.min(14, Math.max(8, this.width / 48));
+        int btnW = Math.min(132, Math.max(96, (this.width - gap - 32) / 2));
         int btnH = 26;
-        int gap = 14;
         int rowW = btnW * 2 + gap;
         int rx = (this.width - rowW) / 2;
         int y = (int) (this.height * 0.62f);
@@ -44,7 +46,7 @@ public final class VoidTitleScreen extends TitleScreen {
         int iconGap = 8;
         int dockW = iconSize * 4 + iconGap * 3;
         int dx = (this.width - dockW) / 2;
-        int dy = y + btnH + 14;
+        int dy = Math.min(this.height - iconSize - 22, y + btnH + 13);
 
         addDrawableChild(new Void3DButton(
             dx, dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.4f, VoidWidgets.ICON_GEAR,
@@ -71,23 +73,31 @@ public final class VoidTitleScreen extends TitleScreen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        // Render ONLY our cosmic space, black hole ring, VOID wordmark, badges, and widgets.
+        // Never call super.render() (TitleScreen.render) which overwrites with Pale Garden panorama & MC logo.
         VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
 
         if (this.client != null) {
-            VoidWidgets.drawPlayerBadge(ctx, this.textRenderer, 12, 12, this.client.getSession().getUsername());
+            VoidWidgets.drawPlayerBadge(ctx, this.textRenderer, 10, 10, this.client.getSession().getUsername());
         }
 
-        int wordmarkY = (int) (this.height * 0.42f) + VoidWidgets.floatOffset(0.3f, 1.2f);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID", this.width / 2, wordmarkY, 2.7f, 0xFFFFFFFF, true);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT  ·  1.21.4", this.width / 2, wordmarkY + 26, 0.95f, 0xFF7DD3FC, true);
+        int wordmarkY = (int) (this.height * 0.43f) + VoidWidgets.floatOffset(0.3f, 1.2f);
+        float titleScale = Math.max(2.1f, Math.min(3.1f, this.height / 100f));
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID", this.width / 2, wordmarkY, titleScale, 0xFFFFFFFF, true);
+        int subY = wordmarkY + Math.round(titleScale * 9.5f) + 2;
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT  ·  1.21.4", this.width / 2, subY, 0.92f, 0xFF7DD3FC, true);
 
-        ctx.drawTextWithShadow(this.textRenderer, "Void Client " + VoidClientMod.VERSION, 10, this.height - 14, 0x8894A3B8);
+        ctx.drawTextWithShadow(this.textRenderer, "Void Client " + VoidClientMod.VERSION, 10, this.height - 13, 0x8894A3B8);
         if (VoidClientMod.CONFIG.fpsBoostEnabled) {
             String boost = "FPS Boost ON";
-            ctx.drawTextWithShadow(this.textRenderer, boost, this.width - this.textRenderer.getWidth(boost) - 10, this.height - 14, 0xAA7DD3FC);
+            ctx.drawTextWithShadow(this.textRenderer, boost, this.width - this.textRenderer.getWidth(boost) - 10, this.height - 13, 0xBB7DD3FC);
         }
 
-        super.render(ctx, mouseX, mouseY, delta);
+        for (Element child : this.children()) {
+            if (child instanceof Drawable drawable) {
+                drawable.render(ctx, mouseX, mouseY, delta);
+            }
+        }
     }
 
     @Override

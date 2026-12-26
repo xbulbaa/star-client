@@ -13,6 +13,7 @@ let cachedMclcAuth = null;
 let cachedProfile = null;
 let activeGameProcess = null;
 let isLaunchingNow = false;
+let cachedJavaMajor = null;
 
 app.setName('Singularity Launcher');
 
@@ -139,6 +140,7 @@ function downloadModJar(url, destPath, redirects = 0) {
 }
 
 function detectJavaMajor() {
+  if (cachedJavaMajor) return Promise.resolve(cachedJavaMajor);
   return new Promise((resolve) => {
     execFile('java', ['-version'], { timeout: 6000 }, (_err, stdout, stderr) => {
       const output = `${stdout || ''}\n${stderr || ''}`;
@@ -149,6 +151,7 @@ function detectJavaMajor() {
       }
       const first = Number(m[1]);
       const major = first === 1 && m[2] ? Number(m[2]) : first;
+      if (Number.isFinite(major)) cachedJavaMajor = major;
       resolve(Number.isFinite(major) ? major : null);
     });
   });
@@ -217,7 +220,13 @@ function syncVoidFabricMod(root, instanceDir, safeLoader, base64Bundle) {
     if (builtJar) {
       const modsDir = path.join(instanceDir, 'mods');
       fs.mkdirSync(modsDir, { recursive: true });
-      fs.copyFileSync(builtJar, path.join(modsDir, path.basename(builtJar)));
+      const destJar = path.join(modsDir, path.basename(builtJar));
+      const needsCopy =
+        !fs.existsSync(destJar) ||
+        fs.statSync(destJar).size !== fs.statSync(builtJar).size;
+      if (needsCopy) {
+        fs.copyFileSync(builtJar, destJar);
+      }
       return 'installed_jar';
     }
     return 'synced_source';
@@ -284,7 +293,31 @@ async function performInteractiveLogin() {
   return cachedProfile;
 }
 
+function findCachedLoaderProfile(root, prefix, mcVersion) {
+  try {
+    const versionsDir = path.join(root, 'versions');
+    if (!fs.existsSync(versionsDir)) return null;
+    const suffix = `-${mcVersion}`;
+    const entries = fs
+      .readdirSync(versionsDir)
+      .filter((name) => name.startsWith(prefix) && name.endsWith(suffix))
+      .sort()
+      .reverse();
+    for (const id of entries) {
+      if (fs.existsSync(path.join(versionsDir, id, `${id}.json`))) {
+        return id;
+      }
+    }
+  } catch {
+    // ignore scan errors
+  }
+  return null;
+}
+
 async function ensureFabricProfile(mcVersion, root) {
+  const cached = findCachedLoaderProfile(root, 'fabric-loader-', mcVersion);
+  if (cached) return cached;
+
   const loaders = await fetchJsonHttps(
     `https://meta.fabricmc.net/v2/versions/loader/${encodeURIComponent(mcVersion)}`,
     ['meta.fabricmc.net'],
@@ -317,6 +350,9 @@ async function ensureFabricProfile(mcVersion, root) {
 }
 
 async function ensureQuiltProfile(mcVersion, root) {
+  const cached = findCachedLoaderProfile(root, 'quilt-loader-', mcVersion);
+  if (cached) return cached;
+
   const loaders = await fetchJsonHttps(
     `https://meta.quiltmc.org/v3/versions/loader/${encodeURIComponent(mcVersion)}`,
     ['meta.quiltmc.org'],
@@ -608,45 +644,63 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       });
     }
 
-    // Step 4: Automatically resolve & download version-compatible Modrinth .jar mods
-    if (safeLoader !== 'vanilla' && Array.isArray(mods) && mods.length > 0) {
-      for (let i = 0; i < mods.length; i++) {
-        const mod = mods[i];
-        if (!mod) continue;
+    // Local mod cache avoids slow Modrinth HTTP roundtrips on repeat launches (instant start!)
+    const modCachePath = path.join(instanceDir, '.void-mod-cache.json');
+    let modCache = {};
+    try {
+      if (fs.existsSync(modCachePath)) {
+        modCache = JSON.parse(fs.readFileSync(modCachePath, 'utf8')) || {};
+      }
+    } catch {
+      modCache = {};
+    }
+    let modCacheDirty = false;
 
+    // Step 4: Resolve & download version-compatible Modrinth .jar mods (cached + parallel)
+    if (safeLoader !== 'vanilla' && Array.isArray(mods) && mods.length > 0) {
+      const pending = mods.filter((mod) => {
+        if (!mod || !mod.project_id) return false;
+        const key = `${mod.project_id}:${safeVersion}:${safeLoader}`;
+        const cachedFile = modCache[key];
+        if (cachedFile && fs.existsSync(path.join(modsDir, cachedFile))) return false;
+        if (mod.filename && fs.existsSync(path.join(modsDir, path.basename(String(mod.filename))))) {
+          modCache[key] = path.basename(String(mod.filename));
+          modCacheDirty = true;
+          return false;
+        }
+        return true;
+      });
+      if (pending.length > 0) {
         send('singularity:progress', {
-          stage: `Pobieranie moda (${i + 1}/${mods.length}): ${mod.title || mod.slug || mod.project_id}`,
-          percent: Math.min(42, 26 + Math.round((i / mods.length) * 16)),
+          stage: `Pobieranie modów (${pending.length})...`,
+          percent: 32,
           running: false,
         });
-
-        let targetUrl = isAllowedHost(mod.downloadUrl, ['cdn.modrinth.com']) ? mod.downloadUrl : null;
-        let targetFile = mod.filename ? path.basename(String(mod.filename)) : null;
-
-        // Always try resolving exact matching build for the selected version + loader
-        const matched = await resolveModrinthFileForVersion(mod.project_id, safeVersion, safeLoader);
-        if (matched) {
-          targetUrl = matched.url;
-          targetFile = path.basename(matched.filename);
-        } else {
-          send('singularity:log', {
-            level: 'WARN',
-            source: 'Modrinth',
-            message: `Brak wersji moda „${mod.title || mod.project_id}” dla ${safeVersion} (${safeLoader}) — pomijam.`,
-          });
-          continue;
-        }
-
-        if (!targetUrl || !targetFile || !targetFile.endsWith('.jar')) continue;
-        const dest = path.join(modsDir, targetFile);
-        if (!fs.existsSync(dest)) {
-          await downloadModJar(targetUrl, dest);
-          send('singularity:log', {
-            level: 'MODS',
-            source: 'Modrinth',
-            message: `Pobrano ${targetFile} (${safeVersion} ${safeLoader}).`,
-          });
-        }
+        await Promise.allSettled(
+          pending.map(async (mod) => {
+            const matched = await resolveModrinthFileForVersion(mod.project_id, safeVersion, safeLoader);
+            if (!matched || !matched.url || !matched.filename || !matched.filename.endsWith('.jar')) {
+              send('singularity:log', {
+                level: 'WARN',
+                source: 'Modrinth',
+                message: `Brak wersji moda „${mod.title || mod.project_id}” dla ${safeVersion} (${safeLoader}) — pomijam.`,
+              });
+              return;
+            }
+            const targetFile = path.basename(matched.filename);
+            const dest = path.join(modsDir, targetFile);
+            if (!fs.existsSync(dest)) {
+              await downloadModJar(matched.url, dest);
+              send('singularity:log', {
+                level: 'MODS',
+                source: 'Modrinth',
+                message: `Pobrano ${targetFile} (${safeVersion} ${safeLoader}).`,
+              });
+            }
+            modCache[`${mod.project_id}:${safeVersion}:${safeLoader}`] = targetFile;
+            modCacheDirty = true;
+          }),
+        );
       }
     }
 
@@ -690,12 +744,13 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
         });
       }
 
-      // Step 4c: Built-in Void FPS Optimization Engine (real Fabric performance mods + options preset)
+      // Step 4c: Built-in Void FPS + Fast Startup Engine (cached & parallel — 0 ms on repeat launches!)
       if (safeLoader === 'fabric') {
         const AUTO_FPS_MODS = [
           { slug: 'sodium', label: 'Sodium', match: /sodium/i },
           { slug: 'lithium', label: 'Lithium', match: /lithium/i },
           { slug: 'ferrite-core', label: 'FerriteCore', match: /ferrite/i },
+          { slug: 'modernfix', label: 'ModernFix', match: /modernfix/i },
           { slug: 'entityculling', label: 'Entity Culling', match: /entityculling|entity-culling/i },
           { slug: 'immediatelyfast', label: 'ImmediatelyFast', match: /immediatelyfast/i },
           { slug: 'krypton', label: 'Krypton', match: /krypton/i },
@@ -703,32 +758,48 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
         const existingJars = fs.existsSync(modsDir)
           ? fs.readdirSync(modsDir).filter((f) => f.endsWith('.jar'))
           : [];
+        const missing = [];
         let installedFpsCount = 0;
 
-        for (let i = 0; i < AUTO_FPS_MODS.length; i++) {
-          const entry = AUTO_FPS_MODS[i];
-          if (existingJars.some((f) => entry.match.test(f))) {
-            installedFpsCount++;
-            continue;
+        for (const entry of AUTO_FPS_MODS) {
+          const cacheKey = `${entry.slug}:${safeVersion}:fabric`;
+          if (
+            existingJars.some((f) => entry.match.test(f)) ||
+            (modCache[cacheKey] && fs.existsSync(path.join(modsDir, modCache[cacheKey]))) ||
+            modCache[cacheKey] === '__missing__'
+          ) {
+            if (modCache[cacheKey] !== '__missing__') installedFpsCount++;
+          } else {
+            missing.push(entry);
           }
-          try {
-            send('singularity:progress', {
-              stage: `Optymalizacja FPS (${i + 1}/${AUTO_FPS_MODS.length}): ${entry.label}`,
-              percent: Math.min(44, 38 + i),
-              running: false,
-            });
-            const matched = await resolveModrinthFileForVersion(entry.slug, safeVersion, 'fabric');
-            if (matched && matched.url && matched.filename && matched.filename.endsWith('.jar')) {
-              const targetName = path.basename(matched.filename);
-              const dest = path.join(modsDir, targetName);
-              if (!fs.existsSync(dest)) {
-                await downloadModJar(matched.url, dest);
-                existingJars.push(targetName);
+        }
+
+        if (missing.length > 0) {
+          send('singularity:progress', {
+            stage: `Pobieranie optymalizacji FPS i szybkiego startu (${missing.length})...`,
+            percent: 40,
+            running: false,
+          });
+          const results = await Promise.allSettled(
+            missing.map(async (entry) => {
+              const matched = await resolveModrinthFileForVersion(entry.slug, safeVersion, 'fabric');
+              if (matched && matched.url && matched.filename && matched.filename.endsWith('.jar')) {
+                const targetName = path.basename(matched.filename);
+                const dest = path.join(modsDir, targetName);
+                if (!fs.existsSync(dest)) {
+                  await downloadModJar(matched.url, dest);
+                }
+                modCache[`${entry.slug}:${safeVersion}:fabric`] = targetName;
+                modCacheDirty = true;
+                return true;
               }
-              installedFpsCount++;
-            }
-          } catch {
-            // Skip gracefully if a specific version build isn't available yet
+              modCache[`${entry.slug}:${safeVersion}:fabric`] = '__missing__';
+              modCacheDirty = true;
+              return false;
+            }),
+          );
+          for (const r of results) {
+            if (r.status === 'fulfilled' && r.value) installedFpsCount++;
           }
         }
 
@@ -736,8 +807,16 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
           send('singularity:log', {
             level: 'MODS',
             source: 'FPS Boost',
-            message: `Aktywny silnik optymalizacji Void Client (${installedFpsCount}/${AUTO_FPS_MODS.length} modów FPS: Sodium, Lithium, FerriteCore, EntityCulling, ImmediatelyFast, Krypton).`,
+            message: `Silnik FPS + szybki start aktywny (${installedFpsCount}/${AUTO_FPS_MODS.length}: Sodium, Lithium, FerriteCore, ModernFix, EntityCulling, ImmediatelyFast, Krypton).`,
           });
+        }
+      }
+
+      if (modCacheDirty) {
+        try {
+          fs.writeFileSync(modCachePath, JSON.stringify(modCache, null, 2), 'utf8');
+        } catch {
+          // ignore cache write issues
         }
       }
 
@@ -783,6 +862,12 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       } catch {
         // ignore options write issues
       }
+    } else if (modCacheDirty) {
+      try {
+        fs.writeFileSync(modCachePath, JSON.stringify(modCache, null, 2), 'utf8');
+      } catch {
+        // ignore cache write issues
+      }
     }
 
     // Step 5: Auto-download official Mojang version client.jar, libraries, assets, natives & launch Java
@@ -797,7 +882,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       },
       memory: {
         max: `${safeRam}G`,
-        min: `${Math.min(2, safeRam)}G`,
+        min: `${Math.min(1, safeRam)}G`,
       },
     };
 
@@ -806,14 +891,15 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
         ? jvmArgs.trim().split(/\s+/).filter((t) => t.startsWith('-'))
         : [];
     const hasCustomGc = userTokens.some((t) => t.includes('UseG1GC') || t.includes('UseZGC') || t.includes('UseShenandoahGC'));
+    // Fast-start G1GC flags (removed AlwaysPreTouch which stalls startup by 3-8s; prefer IPv4 to skip slow DNS timeouts)
     const voidGcFlags = enableVoidGui && !hasCustomGc
       ? [
+          '-Djava.net.preferIPv4Stack=true',
           '-XX:+UseG1GC',
           '-XX:+ParallelRefProcEnabled',
-          '-XX:MaxGCPauseMillis=200',
+          '-XX:MaxGCPauseMillis=130',
           '-XX:+UnlockExperimentalVMOptions',
           '-XX:+DisableExplicitGC',
-          '-XX:+AlwaysPreTouch',
           '-XX:G1NewSizePercent=30',
           '-XX:G1MaxNewSizePercent=40',
           '-XX:G1HeapRegionSize=8M',
@@ -827,7 +913,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
           '-XX:+PerfDisableSharedMem',
           '-XX:MaxTenuringThreshold=1',
         ]
-      : [];
+      : ['-Djava.net.preferIPv4Stack=true'];
     const combinedArgs = [...voidGcFlags, ...userTokens];
     if (combinedArgs.length > 0) {
       opts.customArgs = combinedArgs;
