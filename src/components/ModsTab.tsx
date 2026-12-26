@@ -14,6 +14,7 @@ import { FloatingCard3D } from './FloatingCard3D';
 import type {
   InstalledMod,
   LauncherSettings,
+  LoaderType,
   ModrinthHit,
   ModrinthVersion,
 } from '../types/launcher';
@@ -21,6 +22,9 @@ import type {
 interface ModsTabProps {
   installedMods: InstalledMod[];
   settings: LauncherSettings;
+  profileId: string;
+  profileName: string;
+  profileLoader: LoaderType;
   defaultVersion: string;
   onInstallMod: (mod: InstalledMod) => void;
   onRemoveMod: (projectId: string) => void;
@@ -67,6 +71,9 @@ function ModIcon({ url, title }: { url: string | null; title: string }) {
 export function ModsTab({
   installedMods,
   settings,
+  profileId,
+  profileName,
+  profileLoader,
   defaultVersion,
   onInstallMod,
   onRemoveMod,
@@ -77,10 +84,15 @@ export function ModsTab({
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [loader, setLoader] = useState<string>(
-    settings.defaultLoader === 'vanilla' ? '' : settings.defaultLoader,
+    profileLoader === 'vanilla' ? '' : profileLoader,
   );
   const [version, setVersion] = useState<string>(defaultVersion || '');
   const [sortBy, setSortBy] = useState<string>('downloads');
+
+  useEffect(() => {
+    setVersion(defaultVersion || '');
+    setLoader(profileLoader === 'vanilla' ? '' : profileLoader);
+  }, [profileId, defaultVersion, profileLoader]);
 
   const [hits, setHits] = useState<ModrinthHit[]>([]);
   const [totalHits, setTotalHits] = useState(0);
@@ -216,8 +228,8 @@ export function ModsTab({
               </h1>
               <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
                 {projectType === 'installed'
-                  ? `${installedMods.length} zainstalowanych dodatków w instancji`
-                  : `${formatCount(totalHits)} projektów dostępnych na żywo z API Modrinth`}
+                  ? `Profil: ${profileName} · ${installedMods.length} zainstalowanych dodatków`
+                  : `Profil: ${profileName} · ${formatCount(totalHits)} projektów z API Modrinth`}
               </p>
             </div>
 
@@ -303,9 +315,11 @@ export function ModsTab({
               installedMods.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-12 text-slate-400">
                   <Package className="w-10 h-10 text-slate-600 mb-3" />
-                  <p className="text-sm font-medium text-slate-300">Brak zainstalowanych modów</p>
+                  <p className="text-sm font-medium text-slate-300">
+                    Brak zainstalowanych modów w profilu „{profileName}”
+                  </p>
                   <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                    Przejdź do zakładki Mody i dodaj ulubione dodatki bezpośrednio z Modrinth.
+                    Mody instalują się osobno dla każdego profilu. Przejdź do zakładki Mody i dodaj dodatki tylko do „{profileName}”.
                   </p>
                   <button
                     type="button"

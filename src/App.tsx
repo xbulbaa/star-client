@@ -36,6 +36,7 @@ import {
 const STORAGE_KEYS = {
   account: 'singularity_account_v1',
   mods: 'singularity_mods_v1',
+  modsByProfile: 'singularity_mods_by_profile_v1',
   settings: 'singularity_settings_v1',
   profile: 'singularity_profile_v1',
   customProfiles: 'singularity_custom_profiles_v1',
@@ -84,9 +85,26 @@ export default function App() {
     ...loadJson<Partial<CosmeticState>>(STORAGE_KEYS.cosmetics, {}),
   }));
 
-  const [installedMods, setInstalledMods] = useState<InstalledMod[]>(() =>
-    loadJson<InstalledMod[]>(STORAGE_KEYS.mods, []),
-  );
+  const [modsByProfile, setModsByProfile] = useState<Record<string, InstalledMod[]>>(() => {
+    try {
+      const savedRaw = localStorage.getItem(STORAGE_KEYS.modsByProfile);
+      if (savedRaw) {
+        const parsed = JSON.parse(savedRaw) as Record<string, InstalledMod[]>;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+      // One-time migration: attach legacy global mods strictly to the active/main profile only
+      const legacy = loadJson<InstalledMod[]>(STORAGE_KEYS.mods, []);
+      if (Array.isArray(legacy) && legacy.length > 0) {
+        const initialProfileId = loadJson<string>(STORAGE_KEYS.profile, GAME_PROFILES[0].id);
+        return { [initialProfileId || GAME_PROFILES[0].id]: legacy };
+      }
+    } catch {
+      // ignore
+    }
+    return {};
+  });
 
   const [settings, setSettings] = useState<LauncherSettings>(() => ({
     ...DEFAULT_SETTINGS,
@@ -114,6 +132,8 @@ export default function App() {
 
   const selectedProfile: GameProfile =
     allProfiles.find((p) => p.id === selectedProfileId) || allProfiles[0];
+
+  const activeProfileMods: InstalledMod[] = modsByProfile[selectedProfile.id] || [];
 
   const [logs, setLogs] = useState<LauncherLog[]>(() => [
     {
@@ -177,11 +197,11 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEYS.mods, JSON.stringify(installedMods));
+      localStorage.setItem(STORAGE_KEYS.modsByProfile, JSON.stringify(modsByProfile));
     } catch {
       // ignore
     }
-  }, [installedMods]);
+  }, [modsByProfile]);
 
   useEffect(() => {
     try {
@@ -304,6 +324,7 @@ export default function App() {
         settings.gameDir,
         selectedProfile.version,
         selectedProfile.loader,
+        selectedProfile.id,
       );
       addLog('INFO', 'Files', `Otwarto folder modów: ${folder}`);
     } catch {
@@ -320,7 +341,7 @@ export default function App() {
 
     if (isLaunching || isRunning) return;
 
-    const activeMods = installedMods.filter((m) => m.enabled);
+    const activeMods = activeProfileMods.filter((m) => m.enabled);
     const effectiveRamGb = selectedProfile.ramGb ?? settings.ramGb;
     setLaunchError(null);
 
@@ -352,6 +373,7 @@ export default function App() {
           gameDir: settings.gameDir,
           expectedAccountId: account.id,
           expectedAccountName: account.name,
+          profileId: selectedProfile.id,
           enableVoidGui: settings.enableVoidGui,
           voidModBundleBase64,
           mods: activeMods.map((m) => ({
@@ -477,35 +499,61 @@ export default function App() {
       isCustom: true,
     };
     setCustomProfiles((prev) => [...prev, copy]);
+    setModsByProfile((prev) => {
+      const sourceMods = prev[source.id] || [];
+      if (sourceMods.length === 0) return prev;
+      return {
+        ...prev,
+        [copy.id]: sourceMods.map((m) => ({ ...m })),
+      };
+    });
     setSelectedProfileId(copy.id);
     setLaunchError(null);
     addLog('INFO', 'Profile', `Zduplikowano profil „${source.name}” jako „${copy.name}”.`);
   };
 
   const handleInstallMod = (mod: InstalledMod) => {
-    setInstalledMods((prev) => {
-      if (prev.some((m) => m.project_id === mod.project_id)) return prev;
-      return [mod, ...prev];
+    const pid = selectedProfile.id;
+    setModsByProfile((prev) => {
+      const list = prev[pid] || [];
+      if (list.some((m) => m.project_id === mod.project_id)) return prev;
+      return { ...prev, [pid]: [mod, ...list] };
     });
-    addLog('MODS', 'Modrinth', `Dodano „${mod.title}” (${mod.versionLabel}, ${mod.loader}).`);
+    addLog(
+      'MODS',
+      'Modrinth',
+      `Dodano „${mod.title}” (${mod.versionLabel}, ${mod.loader}) do profilu „${selectedProfile.name}”.`,
+    );
   };
 
   const handleRemoveMod = (projectId: string) => {
-    const target = installedMods.find((m) => m.project_id === projectId);
-    setInstalledMods((prev) => prev.filter((m) => m.project_id !== projectId));
+    const pid = selectedProfile.id;
+    const target = activeProfileMods.find((m) => m.project_id === projectId);
+    setModsByProfile((prev) => {
+      const list = prev[pid] || [];
+      return { ...prev, [pid]: list.filter((m) => m.project_id !== projectId) };
+    });
     if (target) {
-      addLog('MODS', 'Modrinth', `Usunięto „${target.title}”.`);
+      addLog('MODS', 'Modrinth', `Usunięto „${target.title}” z profilu „${selectedProfile.name}”.`);
     }
   };
 
   const handleToggleMod = (projectId: string) => {
-    setInstalledMods((prev) =>
-      prev.map((m) => {
-        if (m.project_id !== projectId) return m;
-        const next = !m.enabled;
-        addLog('MODS', 'Modrinth', `${next ? 'Włączono' : 'Wyłączono'} „${m.title}”.`);
-        return { ...m, enabled: next };
-      }),
+    const pid = selectedProfile.id;
+    const target = activeProfileMods.find((m) => m.project_id === projectId);
+    if (!target) return;
+    const next = !target.enabled;
+    setModsByProfile((prev) => {
+      const list = prev[pid] || [];
+      return {
+        ...prev,
+        [pid]: list.map((m) => (m.project_id === projectId ? { ...m, enabled: next } : m)),
+      };
+    });
+    addLog(
+      'MODS',
+      'Modrinth',
+      `${next ? 'Włączono' : 'Wyłączono'} „${target.title}” w profilu „${selectedProfile.name}”.`,
     );
   };
 
@@ -711,6 +759,12 @@ export default function App() {
               onDeleteProfile={(profileId) => {
                 const target = customProfiles.find((p) => p.id === profileId);
                 setCustomProfiles((prev) => prev.filter((p) => p.id !== profileId));
+                setModsByProfile((prev) => {
+                  if (!(profileId in prev)) return prev;
+                  const next = { ...prev };
+                  delete next[profileId];
+                  return next;
+                });
                 if (selectedProfileId === profileId) {
                   setSelectedProfileId(GAME_PROFILES[0].id);
                 }
@@ -736,7 +790,7 @@ export default function App() {
                   `Ustawiono loader: ${loader} (${selectedProfile.version}) dla „${selectedProfile.name}”.`,
                 );
               }}
-              installedMods={installedMods}
+              installedMods={activeProfileMods}
               settings={settings}
               isDesktop={isDesktop}
               isLaunching={isLaunching}
@@ -756,8 +810,11 @@ export default function App() {
 
           <section className={getTabPlaneClass('mods')} aria-hidden={activeTab !== 'mods'}>
             <ModsTab
-              installedMods={installedMods}
+              installedMods={activeProfileMods}
               settings={settings}
+              profileId={selectedProfile.id}
+              profileName={selectedProfile.name}
+              profileLoader={selectedProfile.loader}
               defaultVersion={selectedProfile.version}
               onInstallMod={handleInstallMod}
               onRemoveMod={handleRemoveMod}

@@ -446,15 +446,25 @@ ipcMain.handle('singularity:logout', async () => {
   return { ok: true };
 });
 
+function resolveInstanceDir(root, safeVersion, safeLoader, rawProfileId) {
+  if (typeof rawProfileId === 'string' && /^[a-zA-Z0-9_-]{2,48}$/.test(rawProfileId)) {
+    return path.join(root, 'instances', rawProfileId);
+  }
+  return path.join(root, 'instances', `${safeVersion}-${safeLoader}`);
+}
+
 ipcMain.handle('singularity:open-mods-folder', async (_event, payload) => {
   const isObj = payload && typeof payload === 'object';
   const rawDir = isObj ? payload.gameDir : payload;
   const rawVersion = isObj ? payload.version : null;
   const rawLoader = isObj ? payload.loader : null;
+  const rawProfileId = isObj ? payload.profileId : null;
   const root = resolveGameDir(rawDir);
 
   let modsDir = path.join(root, 'mods');
-  if (
+  if (typeof rawProfileId === 'string' && /^[a-zA-Z0-9_-]{2,48}$/.test(rawProfileId)) {
+    modsDir = path.join(root, 'instances', rawProfileId, 'mods');
+  } else if (
     typeof rawVersion === 'string' &&
     /^[0-9a-zA-Z._-]{2,24}$/.test(rawVersion) &&
     ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'].includes(rawLoader)
@@ -504,6 +514,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       mods,
       expectedAccountId,
       expectedAccountName,
+      profileId,
       enableVoidGui,
       voidModBundleBase64,
     } = payload || {};
@@ -516,8 +527,8 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       : 'vanilla';
     const safeRam = Number.isFinite(ramGb) ? Math.max(2, Math.min(32, Math.round(ramGb))) : 4;
     const root = resolveGameDir(rawDir);
-    // Isolate mods/saves per version+loader so switching versions never crashes due to old jars
-    const instanceDir = path.join(root, 'instances', `${safeVersion}-${safeLoader}`);
+    // Isolate mods/saves strictly per profile so two profiles never share installed mods
+    const instanceDir = resolveInstanceDir(root, safeVersion, safeLoader, profileId);
     const modsDir = path.join(instanceDir, 'mods');
     fs.mkdirSync(modsDir, { recursive: true });
 
