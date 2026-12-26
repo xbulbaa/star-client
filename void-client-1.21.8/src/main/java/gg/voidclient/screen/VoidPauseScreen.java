@@ -6,6 +6,7 @@ import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.GameMenuScreen;
+import net.minecraft.client.gui.screen.MessageScreen;
 import net.minecraft.client.gui.screen.OpenToLanScreen;
 import net.minecraft.client.gui.screen.StatsScreen;
 import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
@@ -123,10 +124,17 @@ public final class VoidPauseScreen extends GameMenuScreen {
     private void disconnectToMenu() {
         if (this.client == null) return;
         boolean local = this.client.isInSingleplayer();
-        if (this.client.world != null) this.client.world.disconnect();
-        this.client.disconnect();
+        if (this.client.world != null) {
+            this.client.world.disconnect(Text.translatable("multiplayer.disconnect.generic"));
+        }
         VoidTitleScreen title = new VoidTitleScreen();
-        this.client.setScreen(local ? title : new MultiplayerScreen(title));
+        if (local) {
+            this.client.disconnect(new MessageScreen(Text.translatable("menu.savingLevel")), false);
+            this.client.setScreen(title);
+        } else {
+            this.client.disconnect(new MessageScreen(Text.translatable("menu.disconnect")), false);
+            this.client.setScreen(new MultiplayerScreen(title));
+        }
     }
 
     @Override
