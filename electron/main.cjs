@@ -193,7 +193,24 @@ function stripLegacyVoidPackFromOptions(instanceDir) {
   }
 }
 
-function syncVoidFabricMod(root, instanceDir, safeLoader, base64Bundle) {
+function removeStaleVoidJars(instanceDir) {
+  try {
+    const modsDir = path.join(instanceDir, 'mods');
+    if (!fs.existsSync(modsDir)) return 0;
+    let removed = 0;
+    for (const file of fs.readdirSync(modsDir)) {
+      if (/^(void-client|singularity-void-client)-.*\.jar$/i.test(file)) {
+        fs.unlinkSync(path.join(modsDir, file));
+        removed++;
+      }
+    }
+    return removed;
+  } catch {
+    return 0;
+  }
+}
+
+function syncVoidFabricMod(root, instanceDir, safeLoader, safeVersion, base64Bundle) {
   // Never install as a resource pack (txt); remove legacy resource pack entry if present
   stripLegacyVoidPackFromOptions(instanceDir);
 
@@ -207,31 +224,34 @@ function syncVoidFabricMod(root, instanceDir, safeLoader, base64Bundle) {
     }
   }
 
-  // Prefer the Void Client jar bundled directly inside the desktop launcher app (.exe)
-  if (safeLoader === 'fabric') {
-    const candidates = [
-      path.join(__dirname, 'void-client', 'void-client-1.2.0.jar'),
-      path.join(modWorkspaceDir, 'void-client-1.2.0.jar'),
-      path.join(modWorkspaceDir, 'void-client', 'build', 'libs', 'void-client-1.2.0.jar'),
-      path.join(modWorkspaceDir, 'singularity-void-client-1.1.0.jar'),
-      path.join(modWorkspaceDir, 'singularity-void-client', 'build', 'libs', 'singularity-void-client-1.1.0.jar'),
-    ];
-    const builtJar = candidates.find((p) => fs.existsSync(p));
-    if (builtJar) {
-      const modsDir = path.join(instanceDir, 'mods');
-      fs.mkdirSync(modsDir, { recursive: true });
-      const destJar = path.join(modsDir, path.basename(builtJar));
-      const needsCopy =
-        !fs.existsSync(destJar) ||
-        fs.statSync(destJar).size !== fs.statSync(builtJar).size;
-      if (needsCopy) {
-        fs.copyFileSync(builtJar, destJar);
-      }
-      return 'installed_jar';
-    }
-    return 'synced_source';
+  // Built-in Void Client 1.2.0 uses 1.21.4 mappings (DrawContext MatrixStack changed in 1.21.6+)
+  if (safeLoader !== 'fabric' || safeVersion !== '1.21.4') {
+    removeStaleVoidJars(instanceDir);
+    return safeLoader !== 'fabric' ? 'skipped_non_fabric' : 'skipped_version_mismatch';
   }
-  return 'skipped_non_fabric';
+
+  // Prefer the Void Client jar bundled directly inside the desktop launcher app (.exe)
+  const candidates = [
+    path.join(__dirname, 'void-client', 'void-client-1.2.0.jar'),
+    path.join(modWorkspaceDir, 'void-client-1.2.0.jar'),
+    path.join(modWorkspaceDir, 'void-client', 'build', 'libs', 'void-client-1.2.0.jar'),
+    path.join(modWorkspaceDir, 'singularity-void-client-1.1.0.jar'),
+    path.join(modWorkspaceDir, 'singularity-void-client', 'build', 'libs', 'singularity-void-client-1.1.0.jar'),
+  ];
+  const builtJar = candidates.find((p) => fs.existsSync(p));
+  if (builtJar) {
+    const modsDir = path.join(instanceDir, 'mods');
+    fs.mkdirSync(modsDir, { recursive: true });
+    const destJar = path.join(modsDir, path.basename(builtJar));
+    const needsCopy =
+      !fs.existsSync(destJar) ||
+      fs.statSync(destJar).size !== fs.statSync(builtJar).size;
+    if (needsCopy) {
+      fs.copyFileSync(builtJar, destJar);
+    }
+    return 'installed_jar';
+  }
+  return 'synced_source';
 }
 
 function saveEncryptedSession(xboxParentToken, profile) {
@@ -707,7 +727,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
     // Step 4b: Sync built-in Void Client inside the desktop launcher (NOT a resource pack / txt)
     if (enableVoidGui) {
       try {
-        const status = syncVoidFabricMod(root, instanceDir, safeLoader, voidModBundleBase64);
+        const status = syncVoidFabricMod(root, instanceDir, safeLoader, safeVersion, voidModBundleBase64);
         if (status === 'installed_jar') {
           // Ensure Fabric API is installed automatically so Void Client starts without manual downloads
           const hasFabricApi =
@@ -728,6 +748,12 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
             level: 'MODS',
             source: 'Void Client',
             message: 'Załadowano wbudowany Void Client (kosmiczne menu + bezramkowe ESC 3D + 12 modułów HUD, EQ domyślne).',
+          });
+        } else if (status === 'skipped_version_mismatch') {
+          send('singularity:log', {
+            level: 'WARN',
+            source: 'Void Client',
+            message: `Mod GUI Void Client (1.21.4) został automatycznie pominięty dla Minecraft ${safeVersion}, aby uniknąć crasha — FPS Boost działa normalnie.`,
           });
         } else if (status === 'synced_source') {
           send('singularity:log', {
@@ -862,11 +888,22 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       } catch {
         // ignore options write issues
       }
-    } else if (modCacheDirty) {
-      try {
-        fs.writeFileSync(modCachePath, JSON.stringify(modCache, null, 2), 'utf8');
-      } catch {
-        // ignore cache write issues
+    } else {
+      // User disabled Void Client sync — remove any stale void-client jar from this profile
+      const removed = removeStaleVoidJars(instanceDir);
+      if (removed > 0) {
+        send('singularity:log', {
+          level: 'INFO',
+          source: 'Void Client',
+          message: `Usunięto wyłączony mod Void Client z tego profilu (${removed}).`,
+        });
+      }
+      if (modCacheDirty) {
+        try {
+          fs.writeFileSync(modCachePath, JSON.stringify(modCache, null, 2), 'utf8');
+        } catch {
+          // ignore cache write issues
+        }
       }
     }
 
