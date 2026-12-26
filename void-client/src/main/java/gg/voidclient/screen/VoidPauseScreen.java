@@ -109,12 +109,19 @@ public final class VoidPauseScreen extends GameMenuScreen {
                 }
             }
         ));
-        y += 40;
+        y += 38;
 
+        int modCount = VoidModsScreen.countVisibleMods();
         addDrawableChild(new Void3DButton(
-            centerX - 84, y, 168, 23,
+            x0, y, halfW, 23,
+            Text.literal("Mody (" + modCount + ")"),
+            Style.GLASS, 3.3f, VoidWidgets.ICON_GRID,
+            () -> { if (this.client != null) this.client.setScreen(new VoidModsScreen(this)); }
+        ));
+        addDrawableChild(new Void3DButton(
+            x0 + halfW + 10, y, halfW, 23,
             Text.literal("Wyjdź do menu"),
-            Style.DANGER, 3.5f,
+            Style.DANGER, 3.7f,
             this::disconnectToMenu
         ));
     }

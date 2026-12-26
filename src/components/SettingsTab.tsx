@@ -211,7 +211,7 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
                       </span>
                     </div>
                     <div className="text-xs text-slate-400">
-                      Sodium, Lithium, FerriteCore, ModernFix, EntityCulling, ImmediatelyFast, Krypton, MoreCulling, Dynamic FPS + fix audio OpenAL
+                      14 modów FPS (Sodium, Extra, Reese&apos;s, Lithium, FerriteCore, ModernFix, C2ME, EntityCulling, MoreCulling, BadOptimizations, ImmediatelyFast, Krypton, Dynamic FPS, Cloth Config) + auto Mod Menu + fix audio
                     </div>
                   </div>
                   <input
