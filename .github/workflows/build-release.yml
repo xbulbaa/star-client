@@ -1,0 +1,71 @@
+name: Build Singularity Launcher (.exe + Void Client)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-void-client:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Void Client Fabric mod (.jar)
+        working-directory: void-client
+        run: gradle build --no-daemon
+
+      - name: Upload Void Client jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: void-client-jar
+          path: void-client/build/libs/void-client-1.2.0.jar
+          if-no-files-found: error
+
+  build-windows-exe:
+    needs: build-void-client
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download built Void Client jar
+        uses: actions/download-artifact@v4
+        with:
+          name: void-client-jar
+          path: electron/void-client
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: |
+          npm install --legacy-peer-deps
+          npm run desktop:setup
+
+      - name: Build launcher UI
+        run: npm run build
+
+      - name: Build Windows installer (.exe) with Void Client bundled
+        run: npm run desktop:build
+
+      - name: Upload Windows installer (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Singularity-Launcher-Windows-EXE
+          path: release/*.exe
+          if-no-files-found: error

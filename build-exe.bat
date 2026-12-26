@@ -13,7 +13,7 @@ if errorlevel 1 (
 )
 
 echo [1/4] Instalowanie zaleznosci projektu i pakietow Electron...
-call npm install
+call npm install --legacy-peer-deps
 if errorlevel 1 goto :err
 call npm run desktop:setup
 if errorlevel 1 goto :err
