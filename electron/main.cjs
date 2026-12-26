@@ -828,22 +828,25 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       { slug: 'entityculling', label: 'Entity Culling', match: /entityculling|entity-culling/i },
       { slug: 'immediatelyfast', label: 'ImmediatelyFast', match: /immediatelyfast/i },
       { slug: 'krypton', label: 'Krypton', match: /krypton/i },
+      { slug: 'cloth-config', label: 'Cloth Config', match: /cloth[-_]?config/i },
       { slug: 'moreculling', label: 'MoreCulling', match: /moreculling/i },
       { slug: 'dynamic-fps', label: 'Dynamic FPS', match: /dynamic-?fps/i },
     ];
 
     // Step 4b: Sync built-in Void Client jar (instant file check, NOT a resource pack)
     let needsFabricApi = false;
+    if (safeLoader === 'fabric' && (enableVoidGui || fpsBoostActive)) {
+      const fabricApiKey = `fabric-api:${safeVersion}:fabric`;
+      const existingList = fs.existsSync(modsDir) ? fs.readdirSync(modsDir) : [];
+      needsFabricApi = !(
+        existingList.some((f) => /fabric-api/i.test(f) && f.endsWith('.jar')) ||
+        (modCache[fabricApiKey] && fs.existsSync(path.join(modsDir, modCache[fabricApiKey])))
+      );
+    }
     if (enableVoidGui) {
       try {
         const status = syncVoidFabricMod(root, instanceDir, safeLoader, safeVersion, voidModBundleBase64);
         if (status === 'installed_jar') {
-          const fabricApiKey = `fabric-api:${safeVersion}:fabric`;
-          const existingList = fs.existsSync(modsDir) ? fs.readdirSync(modsDir) : [];
-          needsFabricApi = !(
-            existingList.some((f) => /fabric-api/i.test(f) && f.endsWith('.jar')) ||
-            (modCache[fabricApiKey] && fs.existsSync(path.join(modsDir, modCache[fabricApiKey])))
-          );
           send('singularity:log', {
             level: 'MODS',
             source: 'VOID CLIENT',
