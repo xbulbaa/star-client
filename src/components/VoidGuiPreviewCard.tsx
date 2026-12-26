@@ -319,7 +319,7 @@ export function VoidGuiPreviewCard({
                     VOID
                   </div>
                   <div className="text-[10px] font-mono tracking-[0.32em] text-sky-300/95 mt-1.5">
-                    CLIENT · 1.21.4
+                    CLIENT · 1.21.4 / 1.21.8
                   </div>
                 </div>
 

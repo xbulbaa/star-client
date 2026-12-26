@@ -34,17 +34,51 @@ jobs:
           path: void-client/build/libs/void-client-1.2.0.jar
           if-no-files-found: error
 
+  build-void-client-1218:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle 8.14
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Build Void Client 1.21.8 Fabric mod (.jar)
+        working-directory: void-client-1.21.8
+        run: gradle build --no-daemon
+
+      - name: Upload Void Client 1.21.8 jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: void-client-1218-jar
+          path: void-client-1.21.8/build/libs/void-client-mc1.21.8-1.2.0.jar
+          if-no-files-found: error
+
   build-windows-exe:
-    needs: build-void-client
+    needs: [build-void-client, build-void-client-1218]
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download built Void Client jar
+      - name: Download built Void Client 1.21.4 jar
         uses: actions/download-artifact@v4
         with:
           name: void-client-jar
+          path: electron/void-client
+
+      - name: Download built Void Client 1.21.8 jar
+        uses: actions/download-artifact@v4
+        with:
+          name: void-client-1218-jar
           path: electron/void-client
 
       - name: Set up Node.js 22

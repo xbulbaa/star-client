@@ -31,7 +31,17 @@ if exist "void-client\build.gradle" (
       if exist "void-client\build\libs\void-client-1.2.0.jar" (
         if not exist "electron\void-client" mkdir "electron\void-client"
         copy /Y "void-client\build\libs\void-client-1.2.0.jar" "electron\void-client\void-client-1.2.0.jar" >nul
-        echo [OK] Wbudowano Void Client 1.2.0 prosto do instalatora launchera!
+        echo [OK] Wbudowano Void Client 1.2.0 (1.21.4) prosto do instalatora launchera!
+      )
+      if exist "void-client-1.21.8\build.gradle" (
+        pushd void-client-1.21.8
+        call gradle build
+        popd
+        if exist "void-client-1.21.8\build\libs\void-client-mc1.21.8-1.2.0.jar" (
+          if not exist "electron\void-client" mkdir "electron\void-client"
+          copy /Y "void-client-1.21.8\build\libs\void-client-mc1.21.8-1.2.0.jar" "electron\void-client\void-client-mc1.21.8-1.2.0.jar" >nul
+          echo [OK] Wbudowano Void Client 1.2.0 (1.21.6-1.21.8) prosto do instalatora launchera!
+        )
       )
     ) else (
       echo [INFO] Brak Gradle - launcher zbuduje sie bez prekompilowanego void-client.jar.

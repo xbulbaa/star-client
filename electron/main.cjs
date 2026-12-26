@@ -193,13 +193,17 @@ function stripLegacyVoidPackFromOptions(instanceDir) {
   }
 }
 
-function removeStaleVoidJars(instanceDir) {
+function removeStaleVoidJars(instanceDir, keepFilename = null) {
   try {
     const modsDir = path.join(instanceDir, 'mods');
     if (!fs.existsSync(modsDir)) return 0;
+    const keepLower = keepFilename ? keepFilename.toLowerCase() : null;
     let removed = 0;
     for (const file of fs.readdirSync(modsDir)) {
-      if (/^(void-client|singularity-void-client)-.*\.jar$/i.test(file)) {
+      if (
+        /^(void-client|singularity-void-client)-.*\.jar$/i.test(file) &&
+        (!keepLower || file.toLowerCase() !== keepLower)
+      ) {
         fs.unlinkSync(path.join(modsDir, file));
         removed++;
       }
@@ -208,6 +212,22 @@ function removeStaleVoidJars(instanceDir) {
   } catch {
     return 0;
   }
+}
+
+function getVoidClientTargetForVersion(safeVersion) {
+  if (safeVersion === '1.21.4') {
+    return {
+      filename: 'void-client-1.2.0.jar',
+      buildDir: 'void-client',
+    };
+  }
+  if (safeVersion === '1.21.6' || safeVersion === '1.21.7' || safeVersion === '1.21.8') {
+    return {
+      filename: 'void-client-mc1.21.8-1.2.0.jar',
+      buildDir: 'void-client-1.21.8',
+    };
+  }
+  return null;
 }
 
 function syncVoidFabricMod(root, instanceDir, safeLoader, safeVersion, base64Bundle) {
@@ -224,19 +244,27 @@ function syncVoidFabricMod(root, instanceDir, safeLoader, safeVersion, base64Bun
     }
   }
 
-  // Built-in Void Client 1.2.0 uses 1.21.4 mappings (DrawContext MatrixStack changed in 1.21.6+)
-  if (safeLoader !== 'fabric' || safeVersion !== '1.21.4') {
-    removeStaleVoidJars(instanceDir);
+  // Pick the exact native Void Client build matching this Minecraft version (1.21.4 vs 1.21.6–1.21.8)
+  const target = safeLoader === 'fabric' ? getVoidClientTargetForVersion(safeVersion) : null;
+  if (!target) {
+    removeStaleVoidJars(instanceDir, null);
     return safeLoader !== 'fabric' ? 'skipped_non_fabric' : 'skipped_version_mismatch';
   }
 
-  // Prefer the Void Client jar bundled directly inside the desktop launcher app (.exe)
+  // Always drop any stale jar from the OTHER Minecraft version before installing the matching one
+  removeStaleVoidJars(instanceDir, target.filename);
+
+  // Prefer the matching Void Client jar bundled directly inside the desktop launcher app (.exe)
   const candidates = [
-    path.join(__dirname, 'void-client', 'void-client-1.2.0.jar'),
-    path.join(modWorkspaceDir, 'void-client-1.2.0.jar'),
-    path.join(modWorkspaceDir, 'void-client', 'build', 'libs', 'void-client-1.2.0.jar'),
-    path.join(modWorkspaceDir, 'singularity-void-client-1.1.0.jar'),
-    path.join(modWorkspaceDir, 'singularity-void-client', 'build', 'libs', 'singularity-void-client-1.1.0.jar'),
+    path.join(__dirname, 'void-client', target.filename),
+    path.join(modWorkspaceDir, target.filename),
+    path.join(modWorkspaceDir, target.buildDir, 'build', 'libs', target.filename),
+    ...(safeVersion === '1.21.4'
+      ? [
+          path.join(modWorkspaceDir, 'singularity-void-client-1.1.0.jar'),
+          path.join(modWorkspaceDir, 'singularity-void-client', 'build', 'libs', 'singularity-void-client-1.1.0.jar'),
+        ]
+      : []),
   ];
   const builtJar = candidates.find((p) => fs.existsSync(p));
   if (builtJar) {
@@ -753,7 +781,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
           send('singularity:log', {
             level: 'WARN',
             source: 'Void Client',
-            message: `Mod GUI Void Client (1.21.4) został automatycznie pominięty dla Minecraft ${safeVersion}, aby uniknąć crasha — FPS Boost działa normalnie.`,
+            message: `Mod GUI Void Client (Fabric 1.21.4 oraz 1.21.6–1.21.8) został automatycznie pominięty dla Minecraft ${safeVersion}, aby uniknąć crasha — FPS Boost działa normalnie.`,
           });
         } else if (status === 'synced_source') {
           send('singularity:log', {
