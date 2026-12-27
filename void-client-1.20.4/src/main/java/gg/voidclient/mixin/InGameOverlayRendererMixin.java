@@ -1,8 +1,8 @@
 package gg.voidclient.mixin;
 
 import gg.voidclient.VoidClientMod;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.hud.InGameOverlayRenderer;
-import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,7 +18,7 @@ public abstract class InGameOverlayRendererMixin {
     private static final ThreadLocal<Boolean> VOID_PUSHED_FIRE = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     @Inject(method = "renderFireOverlay", at = @At("HEAD"))
-    private static void voidClient$lowFireHead(MatrixStack matrices, VertexConsumerProvider vertexConsumers, CallbackInfo ci) {
+    private static void voidClient$lowFireHead(MinecraftClient client, MatrixStack matrices, CallbackInfo ci) {
         if (VoidClientMod.CONFIG.showLowFire) {
             matrices.push();
             matrices.translate(0.0f, -0.30f, 0.0f);
@@ -29,7 +29,7 @@ public abstract class InGameOverlayRendererMixin {
     }
 
     @Inject(method = "renderFireOverlay", at = @At("RETURN"))
-    private static void voidClient$lowFireReturn(MatrixStack matrices, VertexConsumerProvider vertexConsumers, CallbackInfo ci) {
+    private static void voidClient$lowFireReturn(MinecraftClient client, MatrixStack matrices, CallbackInfo ci) {
         if (Boolean.TRUE.equals(VOID_PUSHED_FIRE.get())) {
             matrices.pop();
             VOID_PUSHED_FIRE.set(Boolean.FALSE);

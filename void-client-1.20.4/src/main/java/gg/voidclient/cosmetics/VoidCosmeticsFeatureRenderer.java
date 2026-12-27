@@ -3,7 +3,6 @@ package gg.voidclient.cosmetics;
 import gg.voidclient.VoidClientMod;
 import gg.voidclient.config.VoidClientConfig;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
@@ -120,7 +119,7 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<Abstract
         matrices.push();
         this.getContextModel().head.rotate(matrices);
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
-        int glow = LightmapTextureManager.MAX_LIGHT_COORD;
+        int glow = 0x00F000F0;
 
         if (id.equals("halo")) {
             float bob = (float) Math.sin(t * 2.8) * 0.03f;
@@ -176,7 +175,7 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<Abstract
 
     private void renderWings(MatrixStack matrices, VertexConsumerProvider consumers, int light, String id, double t, double speed) {
         boolean ice = id.equals("ice_wings");
-        int glow = ice ? LightmapTextureManager.MAX_LIGHT_COORD : light;
+        int glow = ice ? 0x00F000F0 : light;
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
 
         float flap = (float) Math.sin(t * (2.4 + speed * 9.0)) * (11f + (float) Math.min(18.0, speed * 42.0));
@@ -201,15 +200,15 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<Abstract
                 float x1 = side < 0 ? 0.0f : lengths[i];
                 if (ice) {
                     int a = 195 - i * 16;
-                    drawBox(vc, entry, x0, ys[i], -0.018f, x1, ys[i] + heights[i], 0.018f, 125, 211, 252, a, LightmapTextureManager.MAX_LIGHT_COORD);
+                    drawBox(vc, entry, x0, ys[i], -0.018f, x1, ys[i] + heights[i], 0.018f, 125, 211, 252, a, 0x00F000F0);
                     float tx0 = side < 0 ? x0 : x1 - 0.16f;
                     float tx1 = side < 0 ? x0 + 0.16f : x1;
-                    drawBox(vc, entry, tx0, ys[i] + 0.01f, -0.021f, tx1, ys[i] + heights[i] - 0.01f, 0.021f, 240, 249, 255, 235, LightmapTextureManager.MAX_LIGHT_COORD);
+                    drawBox(vc, entry, tx0, ys[i] + 0.01f, -0.021f, tx1, ys[i] + heights[i] - 0.01f, 0.021f, 240, 249, 255, 235, 0x00F000F0);
                 } else {
                     drawBox(vc, entry, x0, ys[i], -0.02f, x1, ys[i] + heights[i], 0.02f, 14, 18, 38, 245, glow);
                     float tx0 = side < 0 ? x0 : x1 - 0.14f;
                     float tx1 = side < 0 ? x0 + 0.14f : x1;
-                    drawBox(vc, entry, tx0, ys[i] + 0.015f, -0.023f, tx1, ys[i] + heights[i] - 0.015f, 0.023f, 56, 189, 248, 230, LightmapTextureManager.MAX_LIGHT_COORD);
+                    drawBox(vc, entry, tx0, ys[i] + 0.015f, -0.023f, tx1, ys[i] + heights[i] - 0.015f, 0.023f, 56, 189, 248, 230, 0x00F000F0);
                 }
             }
             matrices.pop();
@@ -222,7 +221,7 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<Abstract
         matrices.push();
         this.getContextModel().body.rotate(matrices);
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
-        int glow = LightmapTextureManager.MAX_LIGHT_COORD;
+        int glow = 0x00F000F0;
 
         if (id.equals("ice_ring")) {
             matrices.translate(0.0f, 0.44f + (float) Math.sin(t * 2.1) * 0.06f, 0.0f);
