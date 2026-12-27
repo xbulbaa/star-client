@@ -71,7 +71,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
             x0, y, halfW, 24, Text.literal("Postępy"), Style.GLASS, 1.5f,
             () -> {
                 if (this.client != null && this.client.player != null) {
-                    this.client.setScreen(new AdvancementsScreen(this.client.player.networkHandler.getAdvancementHandler(), this));
+                    this.client.setScreen(new AdvancementsScreen(this.client.player.networkHandler.getAdvancementHandler()));
                 }
             }
         ));

@@ -80,7 +80,7 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<PlayerEn
         boolean sneaking
     ) {
         matrices.push();
-        this.getContextModel().body.rotate(matrices);
+        this.getContextModel().body.applyTransform(matrices);
         // Attach at upper back shoulders
         matrices.translate(0.0f, sneaking ? 0.08f : 0.0f, 0.135f);
         float baseTilt = sneaking ? 24f : 8f;
@@ -112,7 +112,7 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<PlayerEn
 
     private void renderHeadAccessory(MatrixStack matrices, VertexConsumerProvider consumers, String id, double t) {
         matrices.push();
-        this.getContextModel().head.rotate(matrices);
+        this.getContextModel().head.applyTransform(matrices);
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
         int glow = 0x00F000F0;
 
@@ -176,7 +176,7 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<PlayerEn
         float flap = (float) Math.sin(t * (2.4 + speed * 9.0)) * (11f + (float) Math.min(18.0, speed * 42.0));
 
         matrices.push();
-        this.getContextModel().body.rotate(matrices);
+        this.getContextModel().body.applyTransform(matrices);
         matrices.translate(0.0f, 0.14f, 0.145f);
 
         for (int side = -1; side <= 1; side += 2) {
@@ -214,7 +214,7 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<PlayerEn
 
     private void renderAura(MatrixStack matrices, VertexConsumerProvider consumers, String id, double t) {
         matrices.push();
-        this.getContextModel().body.rotate(matrices);
+        this.getContextModel().body.applyTransform(matrices);
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
         int glow = 0x00F000F0;
 
