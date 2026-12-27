@@ -16,7 +16,11 @@ public final class VoidClientConfig {
     private static final Path PATH = FabricLoader.getInstance()
         .getConfigDir()
         .resolve("void-client.json");
+    private static final Path LAUNCHER_COSMETICS_PATH = FabricLoader.getInstance()
+        .getConfigDir()
+        .resolve("void-cosmetics.json");
 
+    // Original 12 HUD modules
     public boolean showFps = true;
     public boolean showCoords = true;
     public boolean showKeystrokes = true;
@@ -29,48 +33,186 @@ public final class VoidClientConfig {
     public boolean showPotions = true;
     public boolean showBiome = true;
     public boolean showCrosshair = true;
+
+    // Expanded Lunar-style modules
+    public boolean showDirection = true;
+    public boolean showBps = false;
+    public boolean showCombo = true;
+    public boolean showReach = true;
+    public boolean showHeldItem = false;
+    public boolean showMemory = false;
+    public boolean showDayCounter = false;
+    public boolean showEntities = false;
+    public boolean showServerIp = false;
+    public boolean showFullbright = false;
+    public boolean showLowFire = true;
+    public boolean showScoreboard = true;
+    public boolean showKeystrokesExtra = true;
+    public boolean showHudBg = true;
+    public boolean chatClean = false;
+
+    // Scoreboard Editor settings (works on Anarchia.gg and every server!)
+    public boolean scoreboardHideNumbers = true;
+    public boolean scoreboardHideTitle = false;
+    // 0 = Void Glass, 1 = Domyślny (ciemny), 2 = Bez tła, 3 = Przezroczysty
+    public int scoreboardStyle = 0;
+    public boolean scoreboardTextShadow = true;
+    public boolean scoreboardAlignLeft = false;
+    public int scoreboardMaxLines = 15;
+    // 0 = Cyan, 1 = Fiolet, 2 = Złoty, 3 = Zielony, 4 = Różowy, 5 = Biały
+    public int scoreboardAccent = 0;
+
+    // Crosshair & Visuals
+    // 0 = Krzyż+, 1 = Kropka, 2 = Kółko, 3 = Pełny+, 4 = Strzałka
+    public int crosshairStyle = 0;
+    // 0 = Cyan, 1 = Biały, 2 = Zielony, 3 = Czerwony, 4 = Złoty, 5 = Różowy
+    public int crosshairColor = 0;
+    // 0 = Ice Cyan, 1 = Nebula Purple, 2 = Solar Gold, 3 = Emerald, 4 = Crimson
+    public int accentTheme = 0;
+    // 0 = Serwer, 1 = Dzień, 2 = Zachód, 3 = Noc (visual client HUD marker / reserved)
+    public int zoomFactor = 3;
+
+    // In-game Cosmetics (synced from launcher on startup & live-editable in Right Shift GUI!)
+    public boolean cosmeticsEnabled = true;
+    public String capeId = "horizon";
+    public String headAccessory = "none";
+    public String wings = "none";
+    public String aura = "ice_ring";
+    public long lastLauncherCosmeticsSync = 0L;
+
     public boolean replaceTitleScreen = true;
     public boolean replaceEscMenu = true;
     public boolean fpsBoostEnabled = true;
-
-    // 0 = Krzyż+, 1 = Kropka, 2 = Kółko
-    public int crosshairStyle = 0;
     public boolean snapEnabled = true;
+
+    // Rebindable keybinds (editable right inside the Right Shift GUI)
+    public int menuKeyCode = 344;      // GLFW_KEY_RIGHT_SHIFT
+    public int zoomKeyCode = 67;       // GLFW_KEY_C
+    public boolean zoomKeyMouse = false;
+    public int sprintKeyCode = 71;     // GLFW_KEY_G
+    public boolean sprintKeyMouse = false;
 
     // Normalized [fx, fy] positions in range [0..1] relative to (screenSize - widgetScaledSize)
     public Map<String, float[]> hudPositions = new HashMap<>();
-    // Per-widget visual scale in range [0.6..2.0]
+    // Per-widget visual scale in range [0.5..2.0]
     public Map<String, Float> hudScales = new HashMap<>();
 
+    public static final class LauncherCosmeticsPayload {
+        public String capeId;
+        public String headAccessory;
+        public String wings;
+        public String aura;
+        public boolean hasCustomCape;
+        public long updatedAt;
+    }
+
     public static VoidClientConfig load() {
+        VoidClientConfig cfg = null;
         try {
             if (Files.exists(PATH)) {
                 String raw = Files.readString(PATH, StandardCharsets.UTF_8);
-                VoidClientConfig cfg = GSON.fromJson(raw, VoidClientConfig.class);
-                if (cfg != null) {
-                    if (cfg.hudPositions == null) cfg.hudPositions = new HashMap<>();
-                    if (cfg.hudScales == null) cfg.hudScales = new HashMap<>();
-                    if (cfg.crosshairStyle < 0 || cfg.crosshairStyle > 2) cfg.crosshairStyle = 0;
-                    return cfg;
-                }
+                cfg = GSON.fromJson(raw, VoidClientConfig.class);
             }
         } catch (Exception ignored) {
         }
-        VoidClientConfig fresh = new VoidClientConfig();
-        fresh.save();
-        return fresh;
+        if (cfg == null) {
+            cfg = new VoidClientConfig();
+        }
+        cfg.sanitize();
+        cfg.syncFromLauncherCosmetics();
+        cfg.save();
+        return cfg;
+    }
+
+    private void sanitize() {
+        if (hudPositions == null) hudPositions = new HashMap<>();
+        if (hudScales == null) hudScales = new HashMap<>();
+        if (crosshairStyle < 0 || crosshairStyle > 4) crosshairStyle = 0;
+        if (crosshairColor < 0 || crosshairColor > 5) crosshairColor = 0;
+        if (accentTheme < 0 || accentTheme > 4) accentTheme = 0;
+        if (scoreboardStyle < 0 || scoreboardStyle > 3) scoreboardStyle = 0;
+        if (scoreboardAccent < 0 || scoreboardAccent > 5) scoreboardAccent = 0;
+        if (scoreboardMaxLines < 3 || scoreboardMaxLines > 15) scoreboardMaxLines = 15;
+        if (zoomFactor < 2 || zoomFactor > 6) zoomFactor = 3;
+        if (capeId == null || capeId.isEmpty()) capeId = "horizon";
+        if (headAccessory == null || headAccessory.isEmpty()) headAccessory = "none";
+        if (wings == null || wings.isEmpty()) wings = "none";
+        if (aura == null || aura.isEmpty()) aura = "none";
+        if (menuKeyCode <= 0) menuKeyCode = 344;
+        if (zoomKeyCode < 0) { zoomKeyCode = 67; zoomKeyMouse = false; }
+        if (sprintKeyCode < 0) { sprintKeyCode = 71; sprintKeyMouse = false; }
+    }
+
+    public void syncFromLauncherCosmetics() {
+        try {
+            if (!Files.exists(LAUNCHER_COSMETICS_PATH)) return;
+            String raw = Files.readString(LAUNCHER_COSMETICS_PATH, StandardCharsets.UTF_8);
+            LauncherCosmeticsPayload payload = GSON.fromJson(raw, LauncherCosmeticsPayload.class);
+            if (payload == null) return;
+            // Apply whenever launcher wrote a newer cosmetics snapshot
+            if (payload.updatedAt > lastLauncherCosmeticsSync) {
+                if (payload.capeId != null && !payload.capeId.isEmpty()) this.capeId = payload.capeId;
+                if (payload.headAccessory != null && !payload.headAccessory.isEmpty()) this.headAccessory = payload.headAccessory;
+                if (payload.wings != null && !payload.wings.isEmpty()) this.wings = payload.wings;
+                if (payload.aura != null && !payload.aura.isEmpty()) this.aura = payload.aura;
+                this.lastLauncherCosmeticsSync = payload.updatedAt;
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public int getAccentColor() {
+        return switch (accentTheme) {
+            case 1 -> 0xFFA78BFA; // Nebula Purple
+            case 2 -> 0xFFFBBF24; // Solar Gold
+            case 3 -> 0xFF34D399; // Emerald
+            case 4 -> 0xFFFB7185; // Crimson
+            default -> 0xFF38BDF8; // Ice Cyan
+        };
+    }
+
+    public int getAccentLightColor() {
+        return switch (accentTheme) {
+            case 1 -> 0xFFDDD6FE;
+            case 2 -> 0xFFFDE68A;
+            case 3 -> 0xFFA7F3D0;
+            case 4 -> 0xFFFECDD3;
+            default -> 0xFF7DD3FC;
+        };
+    }
+
+    public int getCrosshairColorHex() {
+        return switch (crosshairColor) {
+            case 1 -> 0xFFFFFFFF;
+            case 2 -> 0xFF4ADE80;
+            case 3 -> 0xFFF87171;
+            case 4 -> 0xFFFACC15;
+            case 5 -> 0xFFF472B6;
+            default -> 0xFF7DD3FC;
+        };
+    }
+
+    public int getScoreboardAccentHex() {
+        return switch (scoreboardAccent) {
+            case 1 -> 0xFFA78BFA;
+            case 2 -> 0xFFFBBF24;
+            case 3 -> 0xFF34D399;
+            case 4 -> 0xFFF472B6;
+            case 5 -> 0xFFFFFFFF;
+            default -> 0xFF38BDF8;
+        };
     }
 
     public float getHudScale(String id) {
         if (hudScales == null) return 1.0f;
         Float s = hudScales.get(id);
         if (s == null || !Float.isFinite(s)) return 1.0f;
-        return Math.max(0.6f, Math.min(2.0f, Math.round(s * 10f) / 10f));
+        return Math.max(0.5f, Math.min(2.0f, Math.round(s * 10f) / 10f));
     }
 
     public void setHudScale(String id, float scale) {
         if (hudScales == null) hudScales = new HashMap<>();
-        float clamped = Math.max(0.6f, Math.min(2.0f, Math.round(scale * 10f) / 10f));
+        float clamped = Math.max(0.5f, Math.min(2.0f, Math.round(scale * 10f) / 10f));
         hudScales.put(id, clamped);
     }
 

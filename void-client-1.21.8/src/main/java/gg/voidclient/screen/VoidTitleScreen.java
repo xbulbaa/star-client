@@ -14,11 +14,13 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
 
 /**
- * Compact Lunar-style VOID CLIENT title screen:
- * Does NOT invoke TitleScreen.render() so vanilla panorama / Minecraft logo / splash
- * never paint over the animated cosmic space, circular black hole ring, and VOID wordmark.
+ * Compact Lunar-style VOID CLIENT title screen (1.21.8):
+ * Cosmic space + circular black hole + VOID wordmark + custom Konta (IAS) & Mody (Mod Menu) buttons.
  */
 public final class VoidTitleScreen extends TitleScreen {
+    private int[][] dockBounds = new int[0][];
+    private String[] dockTooltips = new String[0];
+
     @Override
     protected void init() {
         this.clearChildren();
@@ -27,7 +29,7 @@ public final class VoidTitleScreen extends TitleScreen {
         int btnH = 26;
         int rowW = btnW * 2 + gap;
         int rx = (this.width - rowW) / 2;
-        int y = (int) (this.height * 0.62f);
+        int y = (int) (this.height * 0.59f);
 
         addDrawableChild(new Void3DButton(
             rx, y, btnW, btnH,
@@ -42,22 +44,45 @@ public final class VoidTitleScreen extends TitleScreen {
             () -> { if (this.client != null) this.client.setScreen(new MultiplayerScreen(this)); }
         ));
 
+        int row2Y = y + btnH + 8;
+        int modCount = VoidModsScreen.countVisibleMods();
+        addDrawableChild(new Void3DButton(
+            rx, row2Y, btnW, 22,
+            Text.literal("Konta (IAS)"),
+            Style.GLASS, 1.1f, VoidWidgets.ICON_USER,
+            () -> { if (this.client != null) this.client.setScreen(new VoidAccountsScreen(this)); }
+        ));
+        addDrawableChild(new Void3DButton(
+            rx + btnW + gap, row2Y, btnW, 22,
+            Text.literal("Mody (" + modCount + ")"),
+            Style.GLASS, 1.4f, VoidWidgets.ICON_GRID,
+            () -> { if (this.client != null) this.client.setScreen(new VoidModsScreen(this)); }
+        ));
+
         int iconSize = 24;
         int iconGap = 8;
         int dockW = iconSize * 4 + iconGap * 3;
         int dx = (this.width - dockW) / 2;
-        int dy = Math.min(this.height - iconSize - 22, y + btnH + 13);
+        int dy = Math.min(this.height - iconSize - 22, row2Y + 32);
+
+        dockBounds = new int[][] {
+            { dx, dy, iconSize, iconSize },
+            { dx + (iconSize + iconGap), dy, iconSize, iconSize },
+            { dx + (iconSize + iconGap) * 2, dy, iconSize, iconSize },
+            { dx + (iconSize + iconGap) * 3, dy, iconSize, iconSize },
+        };
+        dockTooltips = new String[] { "Ustawienia", "Menu HUD (Prawy Shift)", "Język", "Wyjdź z gry" };
 
         addDrawableChild(new Void3DButton(
-            dx, dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.4f, VoidWidgets.ICON_GEAR,
+            dx, dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.7f, VoidWidgets.ICON_GEAR,
             () -> { if (this.client != null) this.client.setScreen(new OptionsScreen(this, this.client.options)); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + iconGap), dy, iconSize, iconSize, Text.empty(), Style.ICON, 1.9f, VoidWidgets.ICON_GRID,
+            dx + (iconSize + iconGap), dy, iconSize, iconSize, Text.empty(), Style.ICON, 2.1f, VoidWidgets.ICON_CROSSHAIR,
             () -> { if (this.client != null) this.client.setScreen(new VoidHudModulesScreen(this)); }
         ));
         addDrawableChild(new Void3DButton(
-            dx + (iconSize + iconGap) * 2, dy, iconSize, iconSize, Text.empty(), Style.ICON, 2.4f, VoidWidgets.ICON_GLOBE,
+            dx + (iconSize + iconGap) * 2, dy, iconSize, iconSize, Text.empty(), Style.ICON, 2.5f, VoidWidgets.ICON_GLOBE,
             () -> { if (this.client != null) this.client.setScreen(new LanguageOptionsScreen(this, this.client.options, this.client.getLanguageManager())); }
         ));
         addDrawableChild(new Void3DButton(
@@ -68,24 +93,21 @@ public final class VoidTitleScreen extends TitleScreen {
 
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        // Space backdrop rendered directly in render()
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        // Render ONLY our cosmic space, black hole ring, VOID wordmark, badges, and widgets.
-        // Never call super.render() (TitleScreen.render) which overwrites with Pale Garden panorama & MC logo.
         VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
 
         if (this.client != null) {
             VoidWidgets.drawPlayerBadge(ctx, this.textRenderer, 10, 10, this.client.getSession().getUsername());
         }
 
-        int wordmarkY = (int) (this.height * 0.43f) + VoidWidgets.floatOffset(0.3f, 1.2f);
+        int wordmarkY = (int) (this.height * 0.40f) + VoidWidgets.floatOffset(0.3f, 1.2f);
         float titleScale = Math.max(2.1f, Math.min(3.1f, this.height / 100f));
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID", this.width / 2, wordmarkY, titleScale, 0xFFFFFFFF, true);
         int subY = wordmarkY + Math.round(titleScale * 9.5f) + 2;
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT  ·  1.21.8", this.width / 2, subY, 0.92f, 0xFF7DD3FC, true);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT  ·  " + VoidIntegrations.getMinecraftVersion(), this.width / 2, subY, 0.92f, VoidClientMod.CONFIG.getAccentLightColor(), true);
 
         ctx.drawTextWithShadow(this.textRenderer, "Void Client " + VoidClientMod.VERSION, 10, this.height - 13, 0x8894A3B8);
         if (VoidClientMod.CONFIG.fpsBoostEnabled) {
@@ -96,6 +118,20 @@ public final class VoidTitleScreen extends TitleScreen {
         for (Element child : this.children()) {
             if (child instanceof Drawable drawable) {
                 drawable.render(ctx, mouseX, mouseY, delta);
+            }
+        }
+
+        for (int i = 0; i < dockBounds.length; i++) {
+            int[] b = dockBounds[i];
+            if (mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3]) {
+                String tip = dockTooltips[i];
+                int tw = this.textRenderer.getWidth(tip) + 10;
+                int tx = Math.max(4, Math.min(this.width - tw - 4, b[0] + b[2] / 2 - tw / 2));
+                int ty = b[1] + b[3] + 4;
+                if (ty + 14 > this.height - 4) ty = b[1] - 16;
+                VoidWidgets.drawGlassPanel(ctx, tx, ty, tw, 13, 0xE60B1D36, 0xF0040914, VoidWidgets.VOID_EXTRUDE, 0xAA38BDF8, 0x1A38BDF8, 1, false);
+                ctx.drawText(this.textRenderer, tip, tx + 5, ty + 3, 0xFFF0F9FF, false);
+                break;
             }
         }
     }

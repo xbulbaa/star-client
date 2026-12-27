@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, safeStorage } = require('electron');
 const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
@@ -216,10 +216,34 @@ function removeStaleVoidJars(instanceDir, keepFilename = null) {
 }
 
 function getVoidClientTargetForVersion(safeVersion) {
+  if (safeVersion === '1.20' || safeVersion === '1.20.1') {
+    return {
+      filename: 'void-client-mc1.20.1-1.2.0.jar',
+      buildDir: 'void-client-1.20.1',
+    };
+  }
+  if (safeVersion === '1.20.3' || safeVersion === '1.20.4') {
+    return {
+      filename: 'void-client-mc1.20.4-1.2.0.jar',
+      buildDir: 'void-client-1.20.4',
+    };
+  }
+  if (safeVersion === '1.21' || safeVersion === '1.21.1') {
+    return {
+      filename: 'void-client-mc1.21.1-1.2.0.jar',
+      buildDir: 'void-client-1.21.1',
+    };
+  }
   if (safeVersion === '1.21.4') {
     return {
       filename: 'void-client-1.2.0.jar',
       buildDir: 'void-client',
+    };
+  }
+  if (safeVersion === '1.21.5') {
+    return {
+      filename: 'void-client-mc1.21.5-1.2.0.jar',
+      buildDir: 'void-client-1.21.5',
     };
   }
   if (safeVersion === '1.21.6' || safeVersion === '1.21.7' || safeVersion === '1.21.8') {
@@ -245,7 +269,7 @@ function syncVoidFabricMod(root, instanceDir, safeLoader, safeVersion, base64Bun
     }
   }
 
-  // Pick the exact native Void Client build matching this Minecraft version (1.21.4 vs 1.21.6–1.21.8)
+  // Pick the exact native Void Client build matching this Minecraft version (1.20.x–1.21.8)
   const target = safeLoader === 'fabric' ? getVoidClientTargetForVersion(safeVersion) : null;
   if (!target) {
     removeStaleVoidJars(instanceDir, null);
@@ -764,6 +788,55 @@ ipcMain.handle('singularity:stop-minecraft', async () => {
   return { stopped: false };
 });
 
+function syncVoidCosmetics(instanceDir, cosmetics) {
+  if (!cosmetics || typeof cosmetics !== 'object') return false;
+  try {
+    const configDir = path.join(instanceDir, 'config');
+    fs.mkdirSync(configDir, { recursive: true });
+    const capeId = typeof cosmetics.capeId === 'string' && /^[a-z0-9_]{1,24}$/i.test(cosmetics.capeId)
+      ? cosmetics.capeId
+      : 'horizon';
+    const headAccessory = typeof cosmetics.headAccessory === 'string' && /^[a-z0-9_]{1,24}$/i.test(cosmetics.headAccessory)
+      ? cosmetics.headAccessory
+      : 'none';
+    const wings = typeof cosmetics.wings === 'string' && /^[a-z0-9_]{1,24}$/i.test(cosmetics.wings)
+      ? cosmetics.wings
+      : 'none';
+    const aura = typeof cosmetics.aura === 'string' && /^[a-z0-9_]{1,24}$/i.test(cosmetics.aura)
+      ? cosmetics.aura
+      : 'none';
+
+    let hasCustomCape = false;
+    if (
+      typeof cosmetics.customCapeDataUrl === 'string' &&
+      cosmetics.customCapeDataUrl.startsWith('data:image/png;base64,')
+    ) {
+      const b64 = cosmetics.customCapeDataUrl.slice('data:image/png;base64,'.length);
+      const buf = Buffer.from(b64, 'base64');
+      if (buf.length > 0 && buf.length <= 1024 * 1024) {
+        fs.writeFileSync(path.join(configDir, 'void-cape.png'), buf);
+        hasCustomCape = true;
+      }
+    }
+
+    const payload = {
+      capeId,
+      headAccessory,
+      wings,
+      aura,
+      hasCustomCape,
+      updatedAt: Date.now(),
+    };
+    const tmpPath = path.join(configDir, 'void-cosmetics.json.tmp');
+    const finalPath = path.join(configDir, 'void-cosmetics.json');
+    fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+    fs.renameSync(tmpPath, finalPath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
   if (isLaunchingNow) {
     throw new Error('Uruchamianie już trwa.');
@@ -789,6 +862,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       profileId,
       enableVoidGui,
       enableFpsBoost,
+      cosmetics,
       voidModBundleBase64,
     } = payload || {};
 
@@ -912,6 +986,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
 
     const ALWAYS_PROFILE_MODS = [
       { slug: 'modmenu', label: 'Mod Menu', match: /modmenu/i },
+      { slug: 'in-game-account-switcher', label: 'In-Game Account Switcher', match: /in[-_]?game[-_]?account[-_]?switcher|^ias[-_.]/i },
     ];
 
     const AUTO_FPS_MODS = [
@@ -1275,8 +1350,15 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       });
     }
 
-    // Keep in-game VOID CLIENT badge synced with the launcher's FPS Boost toggle
+    // Keep in-game VOID CLIENT badge & cosmetics synced with the launcher
     syncVoidClientBoostFlag(instanceDir, fpsBoostActive);
+    if (syncVoidCosmetics(instanceDir, cosmetics)) {
+      send('singularity:log', {
+        level: 'INFO',
+        source: 'Kosmetyki',
+        message: 'Zsynchronizowano pelerynkę, czapkę, skrzydła i aurę z grą (config/void-cosmetics.json).',
+      });
+    }
 
     // Step 5: Auto-download official Mojang version client.jar, libraries, assets, natives & launch Java
     const opts = {
@@ -1339,43 +1421,114 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
     if (resolution === 'fullscreen') {
       opts.window = { fullscreen: true };
     } else if (typeof resolution === 'string' && /^\d+x\d+$/.test(resolution)) {
-      const [w, h] = resolution.split('x').map(Number);
-      opts.window = { width: w, height: h };
+      const [rawW, rawH] = resolution.split('x').map(Number);
+      try {
+        const area = screen.getPrimaryDisplay().workAreaSize;
+        if (rawW >= area.width || rawH >= area.height) {
+          // Avoid awkward clipped border window larger than desktop work area
+          opts.window = {
+            width: Math.max(854, Math.min(rawW, area.width - 16)),
+            height: Math.max(480, Math.min(rawH, area.height - 40)),
+          };
+        } else {
+          opts.window = { width: rawW, height: rawH };
+        }
+      } catch {
+        opts.window = { width: rawW, height: rawH };
+      }
     }
 
     const launcher = new Client();
+    let markedReady = false;
+    let lastBootPercent = 48;
+    let readyFallbackTimer = null;
+
+    const markGameReady = (reasonText) => {
+      if (markedReady) return;
+      markedReady = true;
+      if (readyFallbackTimer) {
+        clearTimeout(readyFallbackTimer);
+        readyFallbackTimer = null;
+      }
+      send('singularity:progress', {
+        stage: reasonText || `Minecraft ${safeVersion} (${safeLoader}) uruchomiony`,
+        percent: 100,
+        running: true,
+      });
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMinimized()) {
+        mainWindow.minimize();
+      }
+    };
 
     launcher.on('debug', (e) => {
-      send('singularity:log', { level: 'INFO', source: 'JVM', message: String(e) });
+      const text = String(e).trim();
+      if (text) send('singularity:log', { level: 'INFO', source: 'JVM', message: text });
     });
 
     launcher.on('data', (e) => {
       const line = String(e).trim();
-      if (line) send('singularity:log', { level: 'GAME', source: 'Minecraft', message: line });
+      if (!line) return;
+      send('singularity:log', { level: 'GAME', source: 'Minecraft', message: line });
+      if (!markedReady) {
+        if (line.includes('Setting user:') && lastBootPercent < 58) {
+          lastBootPercent = 58;
+          send('singularity:progress', {
+            stage: `Uruchamianie silnika Minecraft ${safeVersion}...`,
+            percent: 58,
+            running: false,
+          });
+        } else if (line.includes('Backend library: LWJGL') && lastBootPercent < 72) {
+          lastBootPercent = 72;
+          send('singularity:progress', {
+            stage: 'Tworzenie okna gry (LWJGL)...',
+            percent: 72,
+            running: false,
+          });
+        } else if ((line.includes('Created:') || line.includes('Reloading ResourceManager')) && lastBootPercent < 88) {
+          lastBootPercent = 88;
+          send('singularity:progress', {
+            stage: 'Ładowanie zasobów i tekstur...',
+            percent: 88,
+            running: false,
+          });
+        } else if (line.includes('Sound engine started') || line.includes('OpenAL initialized')) {
+          markGameReady(`Minecraft ${safeVersion} (${safeLoader}) gotowy do gry`);
+        }
+      }
     });
 
     launcher.on('progress', (e) => {
-      const pct = e.total > 0 ? Math.min(98, Math.round(44 + (e.task / e.total) * 54)) : 60;
+      if (markedReady) return;
+      const pct = e.total > 0 ? Math.min(54, Math.round(36 + (e.task / e.total) * 18)) : 45;
+      if (pct >= lastBootPercent) lastBootPercent = pct;
       send('singularity:progress', {
         stage: `Pobieranie plików Minecraft ${safeVersion} (${e.type || 'assets'}): ${e.task}/${e.total}`,
-        percent: pct,
+        percent: lastBootPercent,
         running: false,
       });
     });
 
     launcher.on('close', (code) => {
       activeGameProcess = null;
+      if (readyFallbackTimer) {
+        clearTimeout(readyFallbackTimer);
+        readyFallbackTimer = null;
+      }
       send('singularity:log', {
         level: code === 0 ? 'INFO' : 'WARN',
         source: 'Minecraft',
         message: `Proces gry zakończony (kod ${code}).`,
       });
       send('singularity:progress', { stage: '', percent: 0, running: false, closed: true });
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.focus();
+      }
     });
 
     send('singularity:progress', {
-      stage: `Uruchamianie Minecraft ${safeVersion} (${safeLoader})...`,
-      percent: 45,
+      stage: `Startowanie procesu Java (${safeVersion} ${safeLoader})...`,
+      percent: 48,
       running: false,
     });
     if (alsoftPath) {
@@ -1400,11 +1553,16 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       }
     }
     activeGameProcess = proc || null;
-    send('singularity:progress', {
-      stage: `Minecraft ${safeVersion} (${safeLoader}) uruchomiony`,
-      percent: 100,
-      running: true,
-    });
+    if (!markedReady) {
+      send('singularity:progress', {
+        stage: `Oczekiwanie na okno Minecraft ${safeVersion}...`,
+        percent: Math.max(lastBootPercent, 62),
+        running: true,
+      });
+      readyFallbackTimer = setTimeout(() => {
+        markGameReady(`Minecraft ${safeVersion} (${safeLoader}) uruchomiony`);
+      }, 18000);
+    }
     return { ok: true, root: instanceDir };
   } finally {
     isLaunchingNow = false;

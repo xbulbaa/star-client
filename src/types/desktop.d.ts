@@ -13,6 +13,13 @@ export interface DesktopLaunchPayload {
   profileId?: string;
   enableVoidGui?: boolean;
   enableFpsBoost?: boolean;
+  cosmetics?: {
+    capeId: string;
+    customCapeDataUrl: string | null;
+    headAccessory: string;
+    wings: string;
+    aura: string;
+  };
   voidModBundleBase64?: string;
   mods: Array<{
     project_id: string;

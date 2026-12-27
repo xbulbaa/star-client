@@ -168,7 +168,7 @@ public final class VoidWidgets {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    private static int darken(int color, float factor) {
+    public static int darken(int color, float factor) {
         int a = (color >>> 24) & 0xFF;
         int r = Math.max(0, Math.min(255, Math.round(((color >>> 16) & 0xFF) * factor)));
         int g = Math.max(0, Math.min(255, Math.round(((color >>> 8) & 0xFF) * factor)));

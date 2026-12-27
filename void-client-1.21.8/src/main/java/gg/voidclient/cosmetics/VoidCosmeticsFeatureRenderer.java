@@ -1,0 +1,281 @@
+package gg.voidclient.cosmetics;
+
+import gg.voidclient.VoidClientMod;
+import gg.voidclient.config.VoidClientConfig;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.render.LightmapTextureManager;
+import net.minecraft.client.render.OverlayTexture;
+import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.VertexConsumer;
+import net.minecraft.client.render.VertexConsumerProvider;
+import net.minecraft.client.render.entity.feature.FeatureRenderer;
+import net.minecraft.client.render.entity.feature.FeatureRendererContext;
+import net.minecraft.client.render.entity.model.PlayerEntityModel;
+import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
+import net.minecraft.client.util.math.MatrixStack;
+import net.minecraft.item.Items;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.math.RotationAxis;
+
+/**
+ * Renders 3D Void Client cosmetics directly on the local player model in-game (1.21.8):
+ * - Procedural / Custom PNG waving Cape (with physics sway)
+ * - Head Accessories: Glowing Halo, Golden Crown, Cyberpunk Visor
+ * - Animated Wings: Void Dragon Wings & Translucent Ice Wings
+ * - Rotating Auras: Ice Energy Ring & Spiraling Stardust Shards
+ */
+public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
+    public VoidCosmeticsFeatureRenderer(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> context) {
+        super(context);
+    }
+
+    @Override
+    public void render(
+        MatrixStack matrices,
+        VertexConsumerProvider vertexConsumers,
+        int light,
+        PlayerEntityRenderState state,
+        float limbAngle,
+        float limbDistance
+    ) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        VoidClientConfig cfg = VoidClientMod.CONFIG;
+        if (!cfg.cosmeticsEnabled || mc.player == null || state.id != mc.player.getId()) return;
+        if (state.invisible) return;
+
+        double t = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
+        double speed = mc.player.getVelocity().horizontalLength();
+        boolean wearingElytra = state.equippedChestStack.isOf(Items.ELYTRA);
+
+        // 1. Waving Cape (hides gracefully when wearing Elytra)
+        if (!wearingElytra && cfg.capeId != null && !cfg.capeId.equals("none") && !cfg.capeId.equals("official")) {
+            Identifier capeTex = VoidCosmeticsManager.getCapeTexture(cfg.capeId);
+            if (capeTex != null) {
+                renderCape(matrices, vertexConsumers, light, capeTex, t, speed, mc.player.isInSneakingPose());
+            }
+        }
+
+        // 2. Wings (Void / Ice)
+        if (!wearingElytra && cfg.wings != null && !cfg.wings.equals("none")) {
+            renderWings(matrices, vertexConsumers, light, cfg.wings, t, speed);
+        }
+
+        // 3. Head Accessory (Halo / Crown / Visor)
+        if (cfg.headAccessory != null && !cfg.headAccessory.equals("none")) {
+            renderHeadAccessory(matrices, vertexConsumers, cfg.headAccessory, t);
+        }
+
+        // 4. Aura (Ice Ring / Stardust)
+        if (cfg.aura != null && !cfg.aura.equals("none")) {
+            renderAura(matrices, vertexConsumers, cfg.aura, t);
+        }
+    }
+
+    private void renderCape(
+        MatrixStack matrices,
+        VertexConsumerProvider consumers,
+        int light,
+        Identifier tex,
+        double t,
+        double speed,
+        boolean sneaking
+    ) {
+        matrices.push();
+        this.getContextModel().body.applyTransform(matrices);
+        matrices.translate(0.0f, sneaking ? 0.08f : 0.0f, 0.135f);
+        float baseTilt = sneaking ? 24f : 8f;
+        float speedLift = (float) Math.min(58.0, speed * 210.0);
+        float sway = (float) Math.sin(t * (2.6 + speed * 8.0)) * (3.2f + (float) Math.min(8.0, speed * 26.0));
+        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(baseTilt + speedLift + sway));
+
+        VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(tex));
+        MatrixStack.Entry entry = matrices.peek();
+
+        float w = 0.3125f;
+        float h = 0.96f;
+        float d = 0.045f;
+
+        float u0 = 1f / 64f, u1 = 11f / 64f, v0 = 1f / 32f, v1 = 17f / 32f;
+        quad(vc, entry, -w, 0f, d, w, 0f, d, w, h, d, -w, h, d, u0, v0, u1, v1, 255, 255, 255, 255, light, 0f, 0f, 1f);
+        float iu0 = 12f / 64f, iu1 = 22f / 64f;
+        quad(vc, entry, w, 0f, 0f, -w, 0f, 0f, -w, h, 0f, w, h, 0f, iu0, v0, iu1, v1, 225, 235, 245, 255, light, 0f, 0f, -1f);
+        quad(vc, entry, -w, 0f, 0f, -w, 0f, d, -w, h, d, -w, h, 0f, 0f, v0, 1f / 64f, v1, 210, 225, 240, 255, light, -1f, 0f, 0f);
+        quad(vc, entry, w, 0f, d, w, 0f, 0f, w, h, 0f, w, h, d, 11f / 64f, v0, 12f / 64f, v1, 210, 225, 240, 255, light, 1f, 0f, 0f);
+        quad(vc, entry, -w, 0f, 0f, w, 0f, 0f, w, 0f, d, -w, 0f, d, u0, 0f, u1, v0, 255, 255, 255, 255, light, 0f, -1f, 0f);
+        quad(vc, entry, -w, h, d, w, h, d, w, h, 0f, -w, h, 0f, iu0, 0f, iu1, v0, 235, 240, 250, 255, light, 0f, 1f, 0f);
+
+        matrices.pop();
+    }
+
+    private void renderHeadAccessory(MatrixStack matrices, VertexConsumerProvider consumers, String id, double t) {
+        matrices.push();
+        this.getContextModel().head.applyTransform(matrices);
+        VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
+        int glow = LightmapTextureManager.MAX_LIGHT_COORD;
+
+        if (id.equals("halo")) {
+            float bob = (float) Math.sin(t * 2.8) * 0.03f;
+            matrices.translate(0.0f, -0.68f + bob, 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) ((t * 45.0) % 360.0)));
+            int segs = 12;
+            float rad = 0.30f;
+            for (int i = 0; i < segs; i++) {
+                float a = (float) (i * (Math.PI * 2.0 / segs));
+                matrices.push();
+                matrices.translate((float) Math.cos(a) * rad, 0f, (float) Math.sin(a) * rad);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) -a));
+                drawBox(vc, matrices.peek(), -0.025f, -0.022f, -0.088f, 0.025f, 0.022f, 0.088f, 125, 211, 252, 235, glow);
+                drawBox(vc, matrices.peek(), -0.015f, -0.012f, -0.075f, 0.015f, 0.012f, 0.075f, 240, 249, 255, 255, glow);
+                matrices.pop();
+            }
+        } else if (id.equals("crown")) {
+            matrices.translate(0.0f, -0.52f, 0.0f);
+            MatrixStack.Entry entry = matrices.peek();
+            drawBox(vc, entry, -0.27f, -0.04f, -0.27f, 0.27f, 0.05f, -0.23f, 245, 185, 36, 255, glow);
+            drawBox(vc, entry, -0.27f, -0.04f, 0.23f, 0.27f, 0.05f, 0.27f, 230, 165, 25, 255, glow);
+            drawBox(vc, entry, -0.27f, -0.04f, -0.23f, -0.23f, 0.05f, 0.23f, 235, 175, 30, 255, glow);
+            drawBox(vc, entry, 0.23f, -0.04f, -0.23f, 0.27f, 0.05f, 0.23f, 235, 175, 30, 255, glow);
+            float[] px = { -0.24f, 0.0f, 0.24f };
+            for (float x : px) {
+                drawBox(vc, entry, x - 0.045f, -0.14f, -0.27f, x + 0.045f, -0.04f, -0.23f, 254, 226, 100, 255, glow);
+                drawBox(vc, entry, x - 0.045f, -0.12f, 0.23f, x + 0.045f, -0.04f, 0.27f, 250, 204, 70, 255, glow);
+            }
+            drawBox(vc, entry, -0.27f, -0.12f, -0.04f, -0.23f, -0.04f, 0.04f, 250, 204, 70, 255, glow);
+            drawBox(vc, entry, 0.23f, -0.12f, -0.04f, 0.27f, -0.04f, 0.04f, 250, 204, 70, 255, glow);
+            drawBox(vc, entry, -0.04f, -0.03f, -0.288f, 0.04f, 0.03f, -0.268f, 125, 211, 252, 255, glow);
+        } else if (id.equals("visor")) {
+            matrices.translate(0.0f, -0.24f, 0.0f);
+            MatrixStack.Entry entry = matrices.peek();
+            drawBox(vc, entry, -0.27f, -0.065f, -0.285f, 0.27f, 0.065f, -0.25f, 10, 18, 34, 250, glow);
+            drawBox(vc, entry, -0.23f, -0.036f, -0.292f, 0.23f, 0.036f, -0.272f, 56, 189, 248, 225, glow);
+            drawBox(vc, entry, -0.20f, -0.024f, -0.295f, -0.04f, -0.008f, -0.288f, 224, 242, 254, 240, glow);
+            drawBox(vc, entry, -0.272f, -0.03f, -0.25f, -0.248f, 0.03f, 0.06f, 15, 23, 42, 240, glow);
+            drawBox(vc, entry, 0.248f, -0.03f, -0.25f, 0.272f, 0.03f, 0.06f, 15, 23, 42, 240, glow);
+        }
+
+        matrices.pop();
+    }
+
+    private void renderWings(MatrixStack matrices, VertexConsumerProvider consumers, int light, String id, double t, double speed) {
+        boolean ice = id.equals("ice_wings");
+        int glow = ice ? LightmapTextureManager.MAX_LIGHT_COORD : light;
+        VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
+
+        float flap = (float) Math.sin(t * (2.4 + speed * 9.0)) * (11f + (float) Math.min(18.0, speed * 42.0));
+
+        matrices.push();
+        this.getContextModel().body.applyTransform(matrices);
+        matrices.translate(0.0f, 0.14f, 0.145f);
+
+        for (int side = -1; side <= 1; side += 2) {
+            matrices.push();
+            matrices.translate(side * 0.08f, 0.0f, 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * (24f + flap)));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -14f));
+            MatrixStack.Entry entry = matrices.peek();
+
+            float[] lengths = { 0.88f, 0.78f, 0.64f, 0.48f, 0.34f };
+            float[] heights = { 0.14f, 0.12f, 0.11f, 0.10f, 0.08f };
+            float[] ys = { -0.10f, 0.03f, 0.16f, 0.28f, 0.39f };
+            for (int i = 0; i < lengths.length; i++) {
+                float x0 = side < 0 ? -lengths[i] : 0.0f;
+                float x1 = side < 0 ? 0.0f : lengths[i];
+                if (ice) {
+                    int a = 195 - i * 16;
+                    drawBox(vc, entry, x0, ys[i], -0.018f, x1, ys[i] + heights[i], 0.018f, 125, 211, 252, a, LightmapTextureManager.MAX_LIGHT_COORD);
+                    float tx0 = side < 0 ? x0 : x1 - 0.16f;
+                    float tx1 = side < 0 ? x0 + 0.16f : x1;
+                    drawBox(vc, entry, tx0, ys[i] + 0.01f, -0.021f, tx1, ys[i] + heights[i] - 0.01f, 0.021f, 240, 249, 255, 235, LightmapTextureManager.MAX_LIGHT_COORD);
+                } else {
+                    drawBox(vc, entry, x0, ys[i], -0.02f, x1, ys[i] + heights[i], 0.02f, 14, 18, 38, 245, glow);
+                    float tx0 = side < 0 ? x0 : x1 - 0.14f;
+                    float tx1 = side < 0 ? x0 + 0.14f : x1;
+                    drawBox(vc, entry, tx0, ys[i] + 0.015f, -0.023f, tx1, ys[i] + heights[i] - 0.015f, 0.023f, 56, 189, 248, 230, LightmapTextureManager.MAX_LIGHT_COORD);
+                }
+            }
+            matrices.pop();
+        }
+
+        matrices.pop();
+    }
+
+    private void renderAura(MatrixStack matrices, VertexConsumerProvider consumers, String id, double t) {
+        matrices.push();
+        this.getContextModel().body.applyTransform(matrices);
+        VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
+        int glow = LightmapTextureManager.MAX_LIGHT_COORD;
+
+        if (id.equals("ice_ring")) {
+            matrices.translate(0.0f, 0.44f + (float) Math.sin(t * 2.1) * 0.06f, 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) ((t * 68.0) % 360.0)));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((float) Math.sin(t * 1.4) * 10f));
+            int segs = 16;
+            float r = 0.68f;
+            for (int i = 0; i < segs; i++) {
+                float a = (float) (i * (Math.PI * 2.0 / segs));
+                matrices.push();
+                matrices.translate((float) Math.cos(a) * r, 0f, (float) Math.sin(a) * r);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotation(-a));
+                boolean shard = (i % 4 == 0);
+                if (shard) {
+                    drawBox(vc, matrices.peek(), -0.045f, -0.065f, -0.045f, 0.045f, 0.065f, 0.045f, 224, 242, 254, 245, glow);
+                } else {
+                    drawBox(vc, matrices.peek(), -0.018f, -0.018f, -0.105f, 0.018f, 0.018f, 0.105f, 56, 189, 248, 175, glow);
+                }
+                matrices.pop();
+            }
+        } else if (id.equals("stardust")) {
+            int stars = 8;
+            for (int i = 0; i < stars; i++) {
+                double a = t * 1.9 + i * (Math.PI * 2.0 / stars);
+                float r = 0.62f + (float) Math.sin(t * 2.5 + i) * 0.10f;
+                float y = 0.10f + (float) ((Math.sin(t * 1.6 + i * 1.3) * 0.5 + 0.5) * 0.92);
+                matrices.push();
+                matrices.translate((float) Math.cos(a) * r, y, (float) Math.sin(a) * r);
+                matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * 120.0 + i * 45.0)));
+                matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(45f));
+                int cr = i % 3 == 0 ? 196 : (i % 3 == 1 ? 125 : 240);
+                int cg = i % 3 == 0 ? 181 : (i % 3 == 1 ? 211 : 249);
+                int cb = i % 3 == 0 ? 253 : (i % 3 == 1 ? 252 : 255);
+                drawBox(vc, matrices.peek(), -0.042f, -0.042f, -0.042f, 0.042f, 0.042f, 0.042f, cr, cg, cb, 235, glow);
+                matrices.pop();
+            }
+        }
+
+        matrices.pop();
+    }
+
+    private static void drawBox(
+        VertexConsumer vc,
+        MatrixStack.Entry entry,
+        float x0, float y0, float z0,
+        float x1, float y1, float z1,
+        int r, int g, int b, int a,
+        int light
+    ) {
+        quad(vc, entry, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0f, 0f, 1f, 1f, r, g, b, a, light, 0f, 0f, 1f);
+        quad(vc, entry, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0f, 0f, 1f, 1f, r, g, b, a, light, 0f, 0f, -1f);
+        quad(vc, entry, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, 0f, 0f, 1f, 1f, r, g, b, a, light, -1f, 0f, 0f);
+        quad(vc, entry, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, 0f, 0f, 1f, 1f, r, g, b, a, light, 1f, 0f, 0f);
+        quad(vc, entry, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, 0f, 0f, 1f, 1f, r, g, b, a, light, 0f, -1f, 0f);
+        quad(vc, entry, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, 0f, 0f, 1f, 1f, r, g, b, a, light, 0f, 1f, 0f);
+    }
+
+    private static void quad(
+        VertexConsumer vc,
+        MatrixStack.Entry entry,
+        float x0, float y0, float z0,
+        float x1, float y1, float z1,
+        float x2, float y2, float z2,
+        float x3, float y3, float z3,
+        float u0, float v0, float u1, float v1,
+        int r, int g, int b, int a,
+        int light,
+        float nx, float ny, float nz
+    ) {
+        vc.vertex(entry.getPositionMatrix(), x0, y0, z0).color(r, g, b, a).texture(u0, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, nx, ny, nz);
+        vc.vertex(entry.getPositionMatrix(), x1, y1, z1).color(r, g, b, a).texture(u1, v0).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, nx, ny, nz);
+        vc.vertex(entry.getPositionMatrix(), x2, y2, z2).color(r, g, b, a).texture(u1, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, nx, ny, nz);
+        vc.vertex(entry.getPositionMatrix(), x3, y3, z3).color(r, g, b, a).texture(u0, v1).overlay(OverlayTexture.DEFAULT_UV).light(light).normal(entry, nx, ny, nz);
+    }
+}

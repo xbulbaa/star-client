@@ -467,6 +467,13 @@ export default function App() {
           profileId: selectedProfile.id,
           enableVoidGui: settings.enableVoidGui,
           enableFpsBoost: settings.enableFpsBoost,
+          cosmetics: {
+            capeId: cosmetics.capeId,
+            customCapeDataUrl: cosmetics.customCapeDataUrl,
+            headAccessory: cosmetics.headAccessory,
+            wings: cosmetics.wings,
+            aura: cosmetics.aura,
+          },
           mods: activeMods.map((m) => ({
             project_id: m.project_id,
             slug: m.slug,

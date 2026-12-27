@@ -17,12 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lunar/Feather-grade drag-and-drop HUD layout editor:
- * - Magnetic snapping to center, edges, and other widgets with live glowing guide lines
- * - Scroll wheel over any widget to scale it individually (0.6x - 2.0x)
- * - Arrow keys to nudge selected widget 1px (Shift + Arrow = 5px)
- * - Press R to reset the selected/hovered widget back to default scale & position
- * - Auto-saves normalized coordinates to config/void-client.json
+ * Upgraded Lunar-grade drag-and-drop HUD layout editor (1.21.4):
+ * Includes ALL Void Client HUD chips, enhanced Keystrokes, AND draggable/scalable server Scoreboard!
  */
 public final class VoidHudEditorScreen extends Screen {
     private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
@@ -41,7 +37,7 @@ public final class VoidHudEditorScreen extends Screen {
         final String displayName;
         final String label;
         final String value;
-        final boolean isKeys;
+        final int kind; // 0 = chip, 1 = keystrokes, 2 = scoreboard
         final int baseW;
         final int baseH;
         final int defaultX;
@@ -50,12 +46,12 @@ public final class VoidHudEditorScreen extends Screen {
         int x;
         int y;
 
-        HudItem(String id, String displayName, String label, String value, boolean isKeys, int baseW, int baseH, int defaultX, int defaultY, float scale, int x, int y) {
+        HudItem(String id, String displayName, String label, String value, int kind, int baseW, int baseH, int defaultX, int defaultY, float scale, int x, int y) {
             this.id = id;
             this.displayName = displayName;
             this.label = label;
             this.value = value;
-            this.isKeys = isKeys;
+            this.kind = kind;
             this.baseW = baseW;
             this.baseH = baseH;
             this.defaultX = defaultX;
@@ -132,9 +128,38 @@ public final class VoidHudEditorScreen extends Screen {
         if (cfg.showPing) addChip("ping", "Ping", "PING", "18ms", 8, 65);
         if (cfg.showBiome) addChip("biome", "Biom", "BIOM", "tajga", 8, 84);
         if (cfg.showSprint) addChip("sprint", "Sprint", "SPRINT", "ON", 8, 103);
-        if (cfg.showPotions) addChip("potions", "Efekty", "EFEKTY", "2", 8, 122);
-        if (cfg.showZoom) addChip("zoom", "Zoom", "ZOOM", "ON", 8, h - 42);
+        if (cfg.showBps) addChip("bps", "Prędkość (BPS)", "BPS", "5.6", 8, 122);
+        if (cfg.showCombo) addChip("combo", "Combo PvP", "COMBO", "4", 8, 141);
+        if (cfg.showReach) addChip("reach", "Reach", "REACH", "2.94", 8, 160);
+        if (cfg.showPotions) {
+            float pScale = cfg.getHudScale("potions");
+            int pbw = Math.round(VoidHudRenderer.chipWidth(this.textRenderer, "Siła II", "1:45") * pScale);
+            int pbh = Math.round(15 * pScale);
+            int ksOff = 0;
+            if (cfg.showKeystrokes) {
+                float ksScale = cfg.getHudScale("keystrokes");
+                int ksRawH = cfg.showKeystrokesExtra ? 75 : 39;
+                ksOff = Math.round(ksRawH * ksScale) + 6;
+            }
+            addChip("potions", "Potki", "Siła II", "1:45", w - pbw - 8, Math.max(8, h - pbh - 8 - ksOff));
+        }
+        if (cfg.showZoom) addChip("zoom", "Zoom", "ZOOM", cfg.zoomFactor + "x", 8, h - 42);
         if (cfg.showArmor) addChip("armor", "Pancerz", "ARM", "96%", 8, h - 23);
+        if (cfg.showMemory) addChip("memory", "Pamięć RAM", "RAM", "42%", w - 76, 27);
+        if (cfg.showDayCounter) addChip("day", "Dzień", "DZIEŃ", "14", w - 76, 46);
+        if (cfg.showEntities) addChip("entities", "Enty", "ENT", "38", w - 76, 65);
+        if (cfg.showDirection) {
+            int bw = Math.round(VoidHudRenderer.chipWidth(this.textRenderer, "DIR", "N  180°") * cfg.getHudScale("direction"));
+            addChip("direction", "Kompas", "DIR", "N  180°", (w - bw) / 2, 8);
+        }
+        if (cfg.showServerIp) {
+            int bw = Math.round(VoidHudRenderer.chipWidth(this.textRenderer, "SRV", "anarchia.gg") * cfg.getHudScale("serverip"));
+            addChip("serverip", "IP serwera", "SRV", "anarchia.gg", (w - bw) / 2, 27);
+        }
+        if (cfg.showHeldItem) {
+            int bw = Math.round(VoidHudRenderer.chipWidth(this.textRenderer, "ITEM", "Miecz 1561") * cfg.getHudScale("helditem"));
+            addChip("helditem", "Przedmiot", "ITEM", "Miecz 1561", (w - bw) / 2, h - 54);
+        }
         if (cfg.showClock) {
             String time = LocalTime.now().format(CLOCK_FMT);
             int bw = VoidHudRenderer.chipWidth(this.textRenderer, "", time);
@@ -142,10 +167,21 @@ public final class VoidHudEditorScreen extends Screen {
         }
         if (cfg.showKeystrokes) {
             float sc = cfg.getHudScale("keystrokes");
+            int rawH = cfg.showKeystrokesExtra ? 75 : 39;
             int sw = Math.round(58 * sc);
-            int sh = Math.round(39 * sc);
+            int sh = Math.round(rawH * sc);
             int[] pos = cfg.getHudPos("keystrokes", w, h, sw, sh, w - sw - 8, h - sh - 8);
-            items.add(new HudItem("keystrokes", "Keystrokes", "", "", true, 58, 39, w - 66, h - 47, sc, pos[0], pos[1]));
+            items.add(new HudItem("keystrokes", "Keystrokes", "", "", 1, 58, rawH, w - 66, h - rawH - 8, sc, pos[0], pos[1]));
+        }
+        if (cfg.showScoreboard) {
+            int[] sz = VoidHudRenderer.sampleScoreboardSize(this.textRenderer, cfg);
+            float sc = cfg.getHudScale("scoreboard");
+            int sw = Math.round(sz[0] * sc);
+            int sh = Math.round(sz[1] * sc);
+            int defX = w - sw - 6;
+            int defY = Math.max(30, (h - sh) / 2);
+            int[] pos = cfg.getHudPos("scoreboard", w, h, sw, sh, defX, defY);
+            items.add(new HudItem("scoreboard", "Scoreboard serwera", "", "", 2, sz[0], sz[1], defX, defY, sc, pos[0], pos[1]));
         }
     }
 
@@ -155,7 +191,7 @@ public final class VoidHudEditorScreen extends Screen {
         int bw = VoidHudRenderer.chipWidth(this.textRenderer, label, sampleVal);
         int bh = 15;
         int[] pos = cfg.getHudPos(id, this.width, this.height, Math.round(bw * sc), Math.round(bh * sc), defaultX, defaultY);
-        items.add(new HudItem(id, displayName, label, sampleVal, false, bw, bh, defaultX, defaultY, sc, pos[0], pos[1]));
+        items.add(new HudItem(id, displayName, label, sampleVal, 0, bw, bh, defaultX, defaultY, sc, pos[0], pos[1]));
     }
 
     private @Nullable HudItem findTopAt(double mx, double my) {
@@ -190,14 +226,12 @@ public final class VoidHudEditorScreen extends Screen {
         int snapX = item.x;
         int snapY = item.y;
 
-        // Screen edges & center X
         int[] xTargets = { 8, this.width / 2 - iw / 2, this.width - iw - 8 };
         int[] xLines = { 8, this.width / 2, this.width - 8 };
         for (int i = 0; i < xTargets.length; i++) {
             int d = Math.abs(item.x - xTargets[i]);
             if (d < bestDx) { bestDx = d; snapX = xTargets[i]; snapGuideX = xLines[i]; }
         }
-        // Screen edges & center Y
         int[] yTargets = { 8, this.height / 2 - ih / 2, this.height - ih - 8 };
         int[] yLines = { 8, this.height / 2, this.height - 8 };
         for (int i = 0; i < yTargets.length; i++) {
@@ -205,7 +239,6 @@ public final class VoidHudEditorScreen extends Screen {
             if (d < bestDy) { bestDy = d; snapY = yTargets[i]; snapGuideY = yLines[i]; }
         }
 
-        // Snap to edges of OTHER widgets
         for (HudItem other : items) {
             if (other == item) continue;
             int dLeft = Math.abs(item.x - other.x);
@@ -224,9 +257,7 @@ public final class VoidHudEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) {
-            return true;
-        }
+        if (super.mouseClicked(mouseX, mouseY, button)) return true;
         HudItem hit = findTopAt(mouseX, mouseY);
         if (button == 0) {
             selected = hit;
@@ -237,7 +268,6 @@ public final class VoidHudEditorScreen extends Screen {
                 return true;
             }
         } else if (button == 2 && hit != null) {
-            // Middle-click resets single widget
             hit.scale = 1.0f;
             hit.x = hit.defaultX;
             hit.y = hit.defaultY;
@@ -278,7 +308,7 @@ public final class VoidHudEditorScreen extends Screen {
         if (target == null) target = selected;
         if (target != null && verticalAmount != 0) {
             float next = target.scale + (verticalAmount > 0 ? 0.1f : -0.1f);
-            target.scale = Math.max(0.6f, Math.min(2.0f, Math.round(next * 10f) / 10f));
+            target.scale = Math.max(0.5f, Math.min(2.0f, Math.round(next * 10f) / 10f));
             selected = target;
             clampItem(target);
             saveItem(target);
@@ -289,7 +319,7 @@ public final class VoidHudEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_RIGHT_SHIFT) {
+        if (VoidClientMod.matchesMenuKey(keyCode)) {
             this.close();
             return true;
         }
@@ -338,8 +368,8 @@ public final class VoidHudEditorScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
+        VoidClientConfig cfg = VoidClientMod.CONFIG;
 
-        // Rule-of-thirds + center subtle alignment grid while dragging
         if (dragging != null) {
             int grid = 0x1A38BDF8;
             ctx.fill(this.width / 3, 0, this.width / 3 + 1, this.height, grid);
@@ -348,51 +378,53 @@ public final class VoidHudEditorScreen extends Screen {
             ctx.fill(0, (this.height * 2) / 3, this.width, (this.height * 2) / 3 + 1, grid);
             ctx.fill(this.width / 2, 0, this.width / 2 + 1, this.height, 0x2C7DD3FC);
             ctx.fill(0, this.height / 2, this.width, this.height / 2 + 1, 0x2C7DD3FC);
-
-            // Bright magnetic snap axis lines
             if (snapGuideX >= 0) ctx.fill(snapGuideX, 0, snapGuideX + 1, this.height, 0xCC7DD3FC);
             if (snapGuideY >= 0) ctx.fill(0, snapGuideY, this.width, snapGuideY + 1, 0xCC7DD3FC);
         }
 
-        // Top compact instruction glass bar
-        String hint = "Przeciągnij: pozycja  ·  Scroll: rozmiar  ·  Strzałki: 1px  ·  R: reset";
+        String hint = "Przeciągnij (także Scoreboard!)  ·  Scroll: rozmiar  ·  Strzałki: 1px  ·  R: reset";
         int hw = this.textRenderer.getWidth(hint) + 18;
         VoidWidgets.drawGlassPanel(ctx, (this.width - hw) / 2, 8, hw, 17, VoidWidgets.VOID_TOP, VoidWidgets.VOID_BOT, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1838BDF8, 2, true);
         ctx.drawTextWithShadow(this.textRenderer, hint, (this.width - this.textRenderer.getWidth(hint)) / 2, 13, 0xFFE0F2FE);
 
-        // Live preview of the selected single crosshair in center
-        if (VoidClientMod.CONFIG.showCrosshair) {
-            VoidHudRenderer.drawCustomCrosshair(ctx, this.width / 2, this.height / 2, VoidClientMod.CONFIG.crosshairStyle);
+        if (cfg.showCrosshair) {
+            VoidHudRenderer.drawCustomCrosshair(ctx, this.width / 2, this.height / 2, cfg.crosshairStyle, cfg.getCrosshairColorHex());
         }
 
-        // Render every active HUD module at its exact scale & saved position with corner L-brackets
         HudItem hovered = findTopAt(mouseX, mouseY);
         for (HudItem item : items) {
             boolean isActive = item == dragging || item == selected || item == hovered;
             int iw = item.w();
             int ih = item.h();
 
-            ctx.getMatrices().push();
-            ctx.getMatrices().translate((float) item.x, (float) item.y, 0.0f);
-            ctx.getMatrices().scale(item.scale, item.scale, 1.0f);
-            if (item.isKeys) {
-                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 0, "W", true);
-                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 21, "A", false);
-                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 21, "S", false);
-                VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 40, 21, "D", false);
+            if (item.kind == 2) {
+                VoidHudRenderer.renderSampleScoreboard(ctx, this.textRenderer, cfg, this.width, this.height, new int[] { item.x, item.y });
             } else {
-                VoidWidgets.drawChip3D(ctx, this.textRenderer, 0, 0, item.label, item.value);
+                ctx.getMatrices().push();
+                ctx.getMatrices().translate((float) item.x, (float) item.y, 0.0f);
+                ctx.getMatrices().scale(item.scale, item.scale, 1.0f);
+                if (item.kind == 1) {
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 0, 18, 18, "W", true);
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 20, 18, 18, "A", false);
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 20, 18, 18, "S", false);
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 40, 20, 18, 18, "D", false);
+                    if (cfg.showKeystrokesExtra) {
+                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 40, 28, 16, "LPM", false);
+                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 30, 40, 28, 16, "PPM", false);
+                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 58, 58, 14, "───", false);
+                    }
+                } else {
+                    VoidHudRenderer.drawChipThemed(ctx, this.textRenderer, cfg, 0, 0, item.label, item.value);
+                }
+                ctx.getMatrices().pop();
             }
-            ctx.getMatrices().pop();
 
-            // Crisp selection highlight & L-shaped corner brackets
             int tint = isActive ? 0x2038BDF8 : 0x0A38BDF8;
             int bracket = item == dragging ? 0xFFFFFFFF : (isActive ? 0xFF7DD3FC : 0x6638BDF8);
             ctx.fill(item.x - 2, item.y - 2, item.x + iw + 2, item.y + ih + 2, tint);
             drawCornerBrackets(ctx, item.x - 2, item.y - 2, iw + 4, ih + 4, 5, bracket);
         }
 
-        // Floating precision readout tooltip for active/hovered widget
         HudItem focus = dragging != null ? dragging : (hovered != null ? hovered : selected);
         if (focus != null) {
             String scaleTxt = String.format(java.util.Locale.ROOT, "%.1fx", focus.scale);
@@ -408,16 +440,12 @@ public final class VoidHudEditorScreen extends Screen {
 
     private static void drawCornerBrackets(DrawContext ctx, int x, int y, int w, int h, int len, int color) {
         int l = Math.max(3, Math.min(len, Math.min(w, h) / 2));
-        // Top-left
         ctx.fill(x, y, x + l, y + 1, color);
         ctx.fill(x, y, x + 1, y + l, color);
-        // Top-right
         ctx.fill(x + w - l, y, x + w, y + 1, color);
         ctx.fill(x + w - 1, y, x + w, y + l, color);
-        // Bottom-left
         ctx.fill(x, y + h - 1, x + l, y + h, color);
         ctx.fill(x, y + h - l, x + 1, y + h, color);
-        // Bottom-right
         ctx.fill(x + w - l, y + h - 1, x + w, y + h, color);
         ctx.fill(x + w - 1, y + h - l, x + w, y + h, color);
     }
