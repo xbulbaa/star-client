@@ -80,14 +80,18 @@ public final class VoidHudRenderer {
     }
 
     public static void drawChipThemed(DrawContext ctx, TextRenderer tr, VoidClientConfig cfg, int x, int y, String label, String value) {
+        drawChipThemed(ctx, tr, cfg, x, y, label, value, 1.0f);
+    }
+
+    public static void drawChipThemed(DrawContext ctx, TextRenderer tr, VoidClientConfig cfg, int x, int y, String label, String value, float opacity) {
         int w = chipWidth(tr, label, value);
         int h = 15;
         int accent = cfg.getAccentColor();
         int accentLight = cfg.getAccentLightColor();
-        if (cfg.showHudBg) {
+        if (cfg.showHudBg && opacity > 0.01f) {
             int rim = (0x80 << 24) | (accent & 0x00FFFFFF);
             int halo = (0x1A << 24) | (accent & 0x00FFFFFF);
-            VoidWidgets.drawGlassPanel(ctx, x, y, w, h, 0xC80A1628, 0xDC040914, VoidWidgets.VOID_EXTRUDE, rim, halo, 1, false);
+            VoidWidgets.drawGlassPanelAlpha(ctx, x, y, w, h, 0xC80A1628, 0xDC040914, VoidWidgets.VOID_EXTRUDE, rim, halo, 1, false, opacity);
         }
         int tx = x + 6;
         if (!label.isEmpty()) {
@@ -107,7 +111,7 @@ public final class VoidHudRenderer {
         ctx.getMatrices().push();
         ctx.getMatrices().translate((float) pos[0], (float) pos[1], 0.0f);
         ctx.getMatrices().scale(scale, scale, 1.0f);
-        drawChipThemed(ctx, tr, cfg, 0, 0, label, value);
+        drawChipThemed(ctx, tr, cfg, 0, 0, label, value, cfg.getHudOpacity(id));
         ctx.getMatrices().pop();
     }
 
@@ -216,7 +220,7 @@ public final class VoidHudRenderer {
                     ctx.getMatrices().push();
                     ctx.getMatrices().translate((float) pos[0], (float) ay, 0.0f);
                     ctx.getMatrices().scale(scale, scale, 1.0f);
-                    drawChipThemed(ctx, tr, cfg, 0, 0, "ARM", pct + "%");
+                    drawChipThemed(ctx, tr, cfg, 0, 0, "ARM", pct + "%", cfg.getHudOpacity("armor"));
                     ctx.getMatrices().pop();
                     ay -= step;
                 }
@@ -294,7 +298,7 @@ public final class VoidHudRenderer {
             ctx.getMatrices().push();
             ctx.getMatrices().translate((float) dx, (float) ay, 0.0f);
             ctx.getMatrices().scale(scale, scale, 1.0f);
-            drawChipThemed(ctx, tr, cfg, 0, 0, row[0], row[1]);
+            drawChipThemed(ctx, tr, cfg, 0, 0, row[0], row[1], cfg.getHudOpacity("potions"));
             ctx.getMatrices().pop();
             ay -= step;
         }
@@ -311,17 +315,18 @@ public final class VoidHudRenderer {
         ctx.getMatrices().push();
         ctx.getMatrices().translate((float) pos[0], (float) pos[1], 0.0f);
         ctx.getMatrices().scale(scale, scale, 1.0f);
-        drawKey3D(ctx, tr, 20, 0, 18, 18, "W", preview || (mc != null && mc.options.forwardKey.isPressed()));
-        drawKey3D(ctx, tr, 0, 20, 18, 18, "A", !preview && mc != null && mc.options.leftKey.isPressed());
-        drawKey3D(ctx, tr, 20, 20, 18, 18, "S", !preview && mc != null && mc.options.backKey.isPressed());
-        drawKey3D(ctx, tr, 40, 20, 18, 18, "D", !preview && mc != null && mc.options.rightKey.isPressed());
+        float ksOp = cfg.getHudOpacity("keystrokes");
+        drawKey3D(ctx, tr, 20, 0, 18, 18, "W", preview || (mc != null && mc.options.forwardKey.isPressed()), ksOp);
+        drawKey3D(ctx, tr, 0, 20, 18, 18, "A", !preview && mc != null && mc.options.leftKey.isPressed(), ksOp);
+        drawKey3D(ctx, tr, 20, 20, 18, 18, "S", !preview && mc != null && mc.options.backKey.isPressed(), ksOp);
+        drawKey3D(ctx, tr, 40, 20, 18, 18, "D", !preview && mc != null && mc.options.rightKey.isPressed(), ksOp);
         if (extra) {
             boolean lDown = !preview && mc != null && mc.options.attackKey.isPressed();
             boolean rDown = !preview && mc != null && mc.options.useKey.isPressed();
             boolean spDown = !preview && mc != null && mc.options.jumpKey.isPressed();
-            drawKey3D(ctx, tr, 0, 40, 28, 16, preview ? "LPM" : String.valueOf(leftCps()), lDown);
-            drawKey3D(ctx, tr, 30, 40, 28, 16, preview ? "PPM" : String.valueOf(rightCps()), rDown);
-            drawKey3D(ctx, tr, 0, 58, 58, 14, "───", spDown);
+            drawKey3D(ctx, tr, 0, 40, 28, 16, preview ? "LPM" : String.valueOf(leftCps()), lDown, ksOp);
+            drawKey3D(ctx, tr, 30, 40, 28, 16, preview ? "PPM" : String.valueOf(rightCps()), rDown, ksOp);
+            drawKey3D(ctx, tr, 0, 58, 58, 14, "───", spDown, ksOp);
         }
         ctx.getMatrices().pop();
     }
@@ -426,23 +431,26 @@ public final class VoidHudRenderer {
         ctx.getMatrices().translate((float) pos[0], (float) pos[1], 0.0f);
         ctx.getMatrices().scale(scale, scale, 1.0f);
 
-        if (cfg.scoreboardStyle == 0) {
-            // Void Glass style (matches launcher & ESC menus!)
-            int rim = (0x88 << 24) | (accent & 0x00FFFFFF);
-            int halo = (0x1E << 24) | (accent & 0x00FFFFFF);
-            VoidWidgets.drawGlassPanel(ctx, 0, 0, rawW, rawH, 0xCC0A1628, 0xDC040914, VoidWidgets.VOID_EXTRUDE, rim, halo, 2, true);
-            if (!cfg.scoreboardHideTitle) {
-                ctx.fill(2, headerH + 1, rawW - 2, headerH + 2, (0x55 << 24) | (accent & 0x00FFFFFF));
+        float sbOp = cfg.getHudOpacity("scoreboard");
+        if (sbOp > 0.01f) {
+            if (cfg.scoreboardStyle == 0) {
+                // Void Glass style (matches launcher & ESC menus!)
+                int rim = (0x88 << 24) | (accent & 0x00FFFFFF);
+                int halo = (0x1E << 24) | (accent & 0x00FFFFFF);
+                VoidWidgets.drawGlassPanelAlpha(ctx, 0, 0, rawW, rawH, 0xCC0A1628, 0xDC040914, VoidWidgets.VOID_EXTRUDE, rim, halo, 2, true, sbOp);
+                if (!cfg.scoreboardHideTitle) {
+                    ctx.fill(2, headerH + 1, rawW - 2, headerH + 2, VoidClientConfig.applyAlpha((0x55 << 24) | (accent & 0x00FFFFFF), sbOp));
+                }
+            } else if (cfg.scoreboardStyle == 1) {
+                // Classic dark Minecraft sidebar
+                ctx.fill(0, 0, rawW, rawH, VoidClientConfig.applyAlpha(0x70000000, sbOp));
+                if (!cfg.scoreboardHideTitle) {
+                    ctx.fill(0, 0, rawW, headerH + 2, VoidClientConfig.applyAlpha(0x55000000, sbOp));
+                }
+            } else if (cfg.scoreboardStyle == 3) {
+                // Soft translucent glass tint without heavy border
+                ctx.fill(0, 0, rawW, rawH, VoidClientConfig.applyAlpha(0x42020612, sbOp));
             }
-        } else if (cfg.scoreboardStyle == 1) {
-            // Classic dark Minecraft sidebar
-            ctx.fill(0, 0, rawW, rawH, 0x70000000);
-            if (!cfg.scoreboardHideTitle) {
-                ctx.fill(0, 0, rawW, headerH + 2, 0x55000000);
-            }
-        } else if (cfg.scoreboardStyle == 3) {
-            // Soft translucent glass tint without heavy border
-            ctx.fill(0, 0, rawW, rawH, 0x42020612);
         }
         // style == 2: Clean floating text (no background!)
 
@@ -521,6 +529,10 @@ public final class VoidHudRenderer {
     }
 
     public static void drawKey3D(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String label, boolean pressed) {
+        drawKey3D(ctx, tr, x, y, w, h, label, pressed, 1.0f);
+    }
+
+    public static void drawKey3D(DrawContext ctx, TextRenderer tr, int x, int y, int w, int h, String label, boolean pressed, float opacity) {
         VoidClientConfig cfg = VoidClientMod.CONFIG;
         int accent = cfg.getAccentColor();
         int top = pressed ? accent : VoidWidgets.VOID_TOP;
@@ -528,8 +540,10 @@ public final class VoidHudRenderer {
         int extrude = pressed ? VoidWidgets.darken(accent, 0.45f) : VoidWidgets.VOID_EXTRUDE;
         int rim = pressed ? 0xFFFFFFFF : ((0x78 << 24) | (accent & 0x00FFFFFF));
         int halo = pressed ? ((0x44 << 24) | (accent & 0x00FFFFFF)) : ((0x16 << 24) | (accent & 0x00FFFFFF));
-        int color = pressed ? 0xFF03101F : 0xFFF1F5F9;
-        VoidWidgets.drawGlassPanel(ctx, x, y + (pressed ? 1 : 0), w, h, top, bot, extrude, rim, halo, pressed ? 1 : 2, true);
-        ctx.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2 + (pressed ? 1 : 0), color, false);
+        int color = (pressed && opacity > 0.25f) ? 0xFF03101F : (pressed ? cfg.getAccentLightColor() : 0xFFF1F5F9);
+        if (opacity > 0.01f) {
+            VoidWidgets.drawGlassPanelAlpha(ctx, x, y + (pressed ? 1 : 0), w, h, top, bot, extrude, rim, halo, pressed ? 1 : 2, true, opacity);
+        }
+        ctx.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2 + (pressed ? 1 : 0), color, opacity <= 0.25f || !pressed);
     }
 }

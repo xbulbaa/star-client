@@ -82,9 +82,9 @@ public final class VoidHudEditorScreen extends Screen {
 
     private void rebuildDock() {
         this.clearChildren();
-        int btnW = 104;
-        int gap = 8;
-        int startX = (this.width - (btnW * 3 + gap * 2)) / 2;
+        int btnW = 90;
+        int gap = 6;
+        int startX = (this.width - (btnW * 4 + gap * 3)) / 2;
         int btnY = this.height - 34;
 
         addDrawableChild(new Void3DButton(
@@ -97,19 +97,38 @@ public final class VoidHudEditorScreen extends Screen {
                 rebuildDock();
             }
         ));
+        String opLabel = selected != null
+            ? ("Tło: " + Math.round(VoidClientMod.CONFIG.getHudOpacity(selected.id) * 100f) + "%")
+            : "Tło HUD";
         addDrawableChild(new Void3DButton(
             startX + btnW + gap, btnY, btnW, 22,
-            Text.literal("Resetuj wszystko"),
+            Text.literal(opLabel),
+            Style.GLASS, 0.3f,
+            () -> {
+                if (selected != null) {
+                    VoidClientMod.CONFIG.cycleHudOpacity(selected.id);
+                } else {
+                    float cur = VoidClientMod.CONFIG.getHudOpacity("fps");
+                    float next = cur > 0.85f ? 0.7f : (cur > 0.55f ? 0.4f : (cur > 0.25f ? 0.2f : (cur > 0.05f ? 0.0f : 1.0f)));
+                    VoidClientMod.CONFIG.setAllHudOpacity(next);
+                }
+                rebuildDock();
+            }
+        ));
+        addDrawableChild(new Void3DButton(
+            startX + (btnW + gap) * 2, btnY, btnW, 22,
+            Text.literal("Reset"),
             Style.DANGER, 0.2f,
             () -> {
                 VoidClientMod.CONFIG.resetHudLayout();
                 selected = null;
                 dragging = null;
                 rebuildItems();
+                rebuildDock();
             }
         ));
         addDrawableChild(new Void3DButton(
-            startX + (btnW + gap) * 2, btnY, btnW, 22,
+            startX + (btnW + gap) * 3, btnY, btnW, 22,
             Text.literal("Gotowe"),
             Style.PRIMARY, 0.0f,
             this::close
@@ -265,14 +284,23 @@ public final class VoidHudEditorScreen extends Screen {
                 dragging = hit;
                 dragOffsetX = (int) mouseX - hit.x;
                 dragOffsetY = (int) mouseY - hit.y;
+                rebuildDock();
                 return true;
             }
+            rebuildDock();
+        } else if (button == 1 && hit != null) {
+            selected = hit;
+            VoidClientMod.CONFIG.cycleHudOpacity(hit.id);
+            rebuildDock();
+            return true;
         } else if (button == 2 && hit != null) {
             hit.scale = 1.0f;
             hit.x = hit.defaultX;
             hit.y = hit.defaultY;
+            VoidClientMod.CONFIG.setHudOpacity(hit.id, 1.0f);
             clampItem(hit);
             saveItem(hit);
+            rebuildDock();
             return true;
         }
         return false;
@@ -307,6 +335,18 @@ public final class VoidHudEditorScreen extends Screen {
         HudItem target = findTopAt(mouseX, mouseY);
         if (target == null) target = selected;
         if (target != null && verticalAmount != 0) {
+            boolean shift = this.client != null
+                && (GLFW.glfwGetKey(this.client.getWindow().getHandle(), GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
+                    || GLFW.glfwGetKey(this.client.getWindow().getHandle(), GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS);
+            if (shift) {
+                float curOp = VoidClientMod.CONFIG.getHudOpacity(target.id);
+                float nextOp = curOp + (verticalAmount > 0 ? 0.1f : -0.1f);
+                VoidClientMod.CONFIG.setHudOpacity(target.id, nextOp);
+                VoidClientMod.CONFIG.save();
+                selected = target;
+                rebuildDock();
+                return true;
+            }
             float next = target.scale + (verticalAmount > 0 ? 0.1f : -0.1f);
             target.scale = Math.max(0.5f, Math.min(2.0f, Math.round(next * 10f) / 10f));
             selected = target;
@@ -329,12 +369,19 @@ public final class VoidHudEditorScreen extends Screen {
             rebuildDock();
             return true;
         }
+        if (keyCode == GLFW.GLFW_KEY_T && selected != null) {
+            VoidClientMod.CONFIG.cycleHudOpacity(selected.id);
+            rebuildDock();
+            return true;
+        }
         if (keyCode == GLFW.GLFW_KEY_R && selected != null) {
             selected.scale = 1.0f;
             selected.x = selected.defaultX;
             selected.y = selected.defaultY;
+            VoidClientMod.CONFIG.setHudOpacity(selected.id, 1.0f);
             clampItem(selected);
             saveItem(selected);
+            rebuildDock();
             return true;
         }
         if (selected != null) {
@@ -382,10 +429,10 @@ public final class VoidHudEditorScreen extends Screen {
             if (snapGuideY >= 0) ctx.fill(0, snapGuideY, this.width, snapGuideY + 1, 0xCC7DD3FC);
         }
 
-        String hint = "Przeciągnij (także Scoreboard!)  ·  Scroll: rozmiar  ·  Strzałki: 1px  ·  R: reset";
-        int hw = this.textRenderer.getWidth(hint) + 18;
-        VoidWidgets.drawGlassPanel(ctx, (this.width - hw) / 2, 8, hw, 17, VoidWidgets.VOID_TOP, VoidWidgets.VOID_BOT, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1838BDF8, 2, true);
-        ctx.drawTextWithShadow(this.textRenderer, hint, (this.width - this.textRenderer.getWidth(hint)) / 2, 13, 0xFFE0F2FE);
+        String hint = "Przeciągnij  ·  PPM/T/Shift+Scroll: przezroczystość  ·  Scroll: skala  ·  R: reset";
+        int hw = Math.min(this.width - 12, this.textRenderer.getWidth(hint) + 18);
+        VoidWidgets.drawGlassPanelAlpha(ctx, (this.width - hw) / 2, 8, hw, 17, VoidWidgets.VOID_TOP, VoidWidgets.VOID_BOT, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1838BDF8, 2, true, cfg.guiOpacity);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, hint, this.width / 2, 13, this.textRenderer.getWidth(hint) > hw - 12 ? 0.8f : 1.0f, 0xFFE0F2FE, true);
 
         if (cfg.showCrosshair) {
             VoidHudRenderer.drawCustomCrosshair(ctx, this.width / 2, this.height / 2, cfg.crosshairStyle, cfg.getCrosshairColorHex());
@@ -400,21 +447,22 @@ public final class VoidHudEditorScreen extends Screen {
             if (item.kind == 2) {
                 VoidHudRenderer.renderSampleScoreboard(ctx, this.textRenderer, cfg, this.width, this.height, new int[] { item.x, item.y });
             } else {
+                float itemOp = cfg.getHudOpacity(item.id);
                 ctx.getMatrices().pushMatrix();
                 ctx.getMatrices().translate((float) item.x, (float) item.y);
                 ctx.getMatrices().scale(item.scale, item.scale);
                 if (item.kind == 1) {
-                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 0, 18, 18, "W", true);
-                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 20, 18, 18, "A", false);
-                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 20, 18, 18, "S", false);
-                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 40, 20, 18, 18, "D", false);
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 0, 18, 18, "W", true, itemOp);
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 20, 18, 18, "A", false, itemOp);
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 20, 20, 18, 18, "S", false, itemOp);
+                    VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 40, 20, 18, 18, "D", false, itemOp);
                     if (cfg.showKeystrokesExtra) {
-                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 40, 28, 16, "LPM", false);
-                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 30, 40, 28, 16, "PPM", false);
-                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 58, 58, 14, "───", false);
+                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 40, 28, 16, "LPM", false, itemOp);
+                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 30, 40, 28, 16, "PPM", false, itemOp);
+                        VoidHudRenderer.drawKey3D(ctx, this.textRenderer, 0, 58, 58, 14, "───", false, itemOp);
                     }
                 } else {
-                    VoidHudRenderer.drawChipThemed(ctx, this.textRenderer, cfg, 0, 0, item.label, item.value);
+                    VoidHudRenderer.drawChipThemed(ctx, this.textRenderer, cfg, 0, 0, item.label, item.value, itemOp);
                 }
                 ctx.getMatrices().popMatrix();
             }
@@ -428,12 +476,13 @@ public final class VoidHudEditorScreen extends Screen {
         HudItem focus = dragging != null ? dragging : (hovered != null ? hovered : selected);
         if (focus != null) {
             String scaleTxt = String.format(java.util.Locale.ROOT, "%.1fx", focus.scale);
-            String info = focus.displayName + "  ·  X:" + focus.x + " Y:" + focus.y + "  ·  " + scaleTxt;
+            int opPct = Math.round(cfg.getHudOpacity(focus.id) * 100f);
+            String info = focus.displayName + "  ·  X:" + focus.x + " Y:" + focus.y + "  ·  " + scaleTxt + "  ·  Tło:" + opPct + "%";
             int tw = this.textRenderer.getWidth(info) + 12;
             int tx = Math.max(4, Math.min(this.width - tw - 4, focus.x + focus.w() / 2 - tw / 2));
             int ty = focus.y + focus.h() + 6;
             if (ty + 16 > this.height - 40) ty = Math.max(28, focus.y - 20);
-            VoidWidgets.drawGlassPanel(ctx, tx, ty, tw, 15, 0xE60B1D36, 0xF0040914, VoidWidgets.VOID_EXTRUDE, 0xCC7DD3FC, 0x2238BDF8, 1, false);
+            VoidWidgets.drawGlassPanelAlpha(ctx, tx, ty, tw, 15, 0xE60B1D36, 0xF0040914, VoidWidgets.VOID_EXTRUDE, 0xCC7DD3FC, 0x2238BDF8, 1, false, Math.max(0.4f, cfg.guiOpacity));
             ctx.drawTextWithShadow(this.textRenderer, info, tx + 6, ty + 4, 0xFFF8FAFC);
         }
     }

@@ -1,5 +1,6 @@
 package gg.voidclient.screen;
 
+import gg.voidclient.VoidClientMod;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -103,8 +104,34 @@ public final class VoidWidgets {
         int depth,
         boolean sheen
     ) {
+        drawGlassPanelAlpha(ctx, x, y, w, h, topColor, botColor, extrudeColor, rimColor, haloColor, depth, sheen, 1.0f);
+    }
+
+    public static void drawGlassPanelAlpha(
+        DrawContext ctx,
+        int x,
+        int y,
+        int w,
+        int h,
+        int topColor,
+        int botColor,
+        int extrudeColor,
+        int rimColor,
+        int haloColor,
+        int depth,
+        boolean sheen,
+        float opacity
+    ) {
+        float op = Math.max(0.0f, Math.min(1.0f, opacity));
+        if (op <= 0.01f) return;
+        topColor = scaleAlpha(topColor, op);
+        botColor = scaleAlpha(botColor, op);
+        extrudeColor = scaleAlpha(extrudeColor, op);
+        rimColor = scaleAlpha(rimColor, Math.min(1.0f, op * 1.1f));
+        haloColor = scaleAlpha(haloColor, op);
+
         // Soft drop shadow underneath
-        ctx.fill(x + 3, y + h + depth + 1, x + w - 3, y + h + depth + 4, 0x4A000000);
+        ctx.fill(x + 3, y + h + depth + 1, x + w - 3, y + h + depth + 4, scaleAlpha(0x4A000000, op));
         // Subtle glowing perimeter halo
         ctx.fill(x + 1, y - 1, x + w - 1, y, haloColor);
         ctx.fill(x + 1, y + h + depth, x + w - 1, y + h + depth + 1, haloColor);
@@ -117,7 +144,7 @@ public final class VoidWidgets {
             ctx.fill(x + 1, y + h - 2, x + 2, y + h + depth - 1, extrudeColor);
             ctx.fill(x + w - 2, y + h - 2, x + w - 1, y + h + depth - 1, extrudeColor);
             // Bottom lip specular line
-            ctx.fill(x + 3, y + h + depth - 1, x + w - 3, y + h + depth, 0x40000000);
+            ctx.fill(x + 3, y + h + depth - 1, x + w - 3, y + h + depth, scaleAlpha(0x40000000, op));
         }
 
         // Rounded main body gradient (chamfered 3px corners)
@@ -126,19 +153,21 @@ public final class VoidWidgets {
         ctx.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, blendMid(topColor, botColor));
 
         // Subtle diagonal specular glass sheen (top-left reflection triangle)
-        if (sheen && h >= 16 && w >= 28) {
+        if (sheen && h >= 16 && w >= 28 && op >= 0.15f) {
             int bandH = Math.max(4, h - 6);
             int maxSpan = Math.min(w / 2 + 12, Math.max(14, w - 14));
             for (int row = 0; row < bandH; row++) {
                 int span = maxSpan - (row * maxSpan) / Math.max(1, bandH + 6);
                 if (span <= 2) break;
-                int a = Math.max(6, 26 - row * 22 / bandH);
-                ctx.fill(x + 3, y + 2 + row, x + 3 + span, y + 3 + row, (a << 24) | 0xE0F2FE);
+                int a = Math.round(Math.max(6, 26 - row * 22 / bandH) * op);
+                if (a > 0) {
+                    ctx.fill(x + 3, y + 2 + row, x + 3 + span, y + 3 + row, (a << 24) | 0xE0F2FE);
+                }
             }
         }
 
         // Top glossy highlight edge inside rim
-        ctx.fill(x + 3, y + 1, x + w - 3, y + 2, 0x45E0F2FE);
+        ctx.fill(x + 3, y + 1, x + w - 3, y + 2, scaleAlpha(0x45E0F2FE, op));
 
         // Crisp rounded perimeter rim
         ctx.fill(x + 3, y, x + w - 3, y + 1, rimColor);
@@ -158,6 +187,11 @@ public final class VoidWidgets {
 
     public static void draw3DPanel(DrawContext ctx, int x, int y, int w, int h, int fill, int extrude, int border, int depth) {
         drawGlassPanel(ctx, x, y, w, h, fill, darken(fill, 0.72f), extrude, border, 0x2238BDF8, depth, true);
+    }
+
+    public static int scaleAlpha(int color, float factor) {
+        int a = Math.max(0, Math.min(255, Math.round(((color >>> 24) & 0xFF) * factor)));
+        return (a << 24) | (color & 0x00FFFFFF);
     }
 
     private static int blendMid(int c1, int c2) {
@@ -440,7 +474,8 @@ public final class VoidWidgets {
                 useShadow = true;
             }
 
-            drawGlassPanel(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, depth, true);
+            float btnOp = (style == Style.PRIMARY) ? Math.max(0.45f, VoidClientMod.CONFIG.guiOpacity) : VoidClientMod.CONFIG.guiOpacity;
+            drawGlassPanelAlpha(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, depth, true, btnOp);
 
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
             String label = getMessage().getString();
@@ -522,7 +557,7 @@ public final class VoidWidgets {
             int halo = on ? (hovered ? 0x4838BDF8 : 0x2A38BDF8) : 0x10000000;
             int extrude = on ? 0xEE062B47 : VOID_EXTRUDE;
 
-            drawGlassPanel(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, 3, true);
+            drawGlassPanelAlpha(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, 3, true, VoidClientMod.CONFIG.guiOpacity);
 
             boolean compact = getWidth() < 110;
             // Left crisp vector icon

@@ -1,5 +1,6 @@
 package gg.voidclient.screen;
 
+import gg.voidclient.VoidClientMod;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import net.minecraft.client.gui.DrawContext;
@@ -90,7 +91,8 @@ public final class VoidAccountsScreen extends Screen {
         int hy = Math.max(14, cardY - 28) + VoidWidgets.floatOffset(0.2f, 0.8f);
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID  ·  Konta (IAS)", this.width / 2, hy, 1.3f, 0xFFFFFFFF, true);
 
-        VoidWidgets.drawGlassPanel(ctx, cardX, cardY, cardW, cardH, 0xDE0A1729, 0xEE040914, VoidWidgets.VOID_EXTRUDE, 0x9938BDF8, 0x2438BDF8, 3, true);
+        float guiOp = VoidClientMod.CONFIG.guiOpacity;
+        VoidWidgets.drawGlassPanelAlpha(ctx, cardX, cardY, cardW, cardH, 0xDE0A1729, 0xEE040914, VoidWidgets.VOID_EXTRUDE, 0x9938BDF8, 0x2438BDF8, 3, true, guiOp);
 
         Session session = this.client != null ? this.client.getSession() : null;
         String username = session != null ? session.getUsername() : "Gracz";
@@ -110,7 +112,7 @@ public final class VoidAccountsScreen extends Screen {
         int badgeColor = iasLoaded ? 0xFF7DD3FC : 0xFFFDA4AF;
         int rimColor = iasLoaded ? 0xAA38BDF8 : 0xAAFB7185;
         int bw = this.textRenderer.getWidth(iasBadge) + 12;
-        VoidWidgets.drawGlassPanel(ctx, cardX + cardW - bw - 12, cardY + 14, bw, 15, 0xCC0E223D, 0xDC040914, VoidWidgets.VOID_EXTRUDE, rimColor, 0x1A38BDF8, 1, false);
+        VoidWidgets.drawGlassPanelAlpha(ctx, cardX + cardW - bw - 12, cardY + 14, bw, 15, 0xCC0E223D, 0xDC040914, VoidWidgets.VOID_EXTRUDE, rimColor, 0x1A38BDF8, 1, false, guiOp);
         ctx.drawText(this.textRenderer, iasBadge, cardX + cardW - bw - 6, cardY + 18, badgeColor, false);
 
         ctx.fill(padX, cardY + 50, cardX + cardW - 14, cardY + 51, 0x3338BDF8);

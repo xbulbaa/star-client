@@ -1,5 +1,6 @@
 package gg.voidclient.screen;
 
+import gg.voidclient.VoidClientMod;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import net.fabricmc.loader.api.FabricLoader;
@@ -325,12 +326,13 @@ public final class VoidModsScreen extends Screen {
         int hx = (this.width - totalHW) / 2;
         int hy = 12 + VoidWidgets.floatOffset(0.2f, 0.8f);
         VoidWidgets.drawScaledText(ctx, this.textRenderer, title, hx, hy, 1.25f, 0xFFFFFFFF, true);
-        VoidWidgets.drawGlassPanel(ctx, hx + titleW + 8, hy - 1, badgeW, 13, 0xCC0E223D, 0xDC040914, VoidWidgets.VOID_EXTRUDE, 0x9938BDF8, 0x2038BDF8, 1, false);
+        float guiOp = VoidClientMod.CONFIG.guiOpacity;
+        VoidWidgets.drawGlassPanelAlpha(ctx, hx + titleW + 8, hy - 1, badgeW, 13, 0xCC0E223D, 0xDC040914, VoidWidgets.VOID_EXTRUDE, 0x9938BDF8, 0x2038BDF8, 1, false, guiOp);
         ctx.drawText(this.textRenderer, badgeTxt, hx + titleW + 14, hy + 2, 0xFF7DD3FC, false);
 
         // Obsidian glass search bar
         int sRim = searchFocused ? 0xCC7DD3FC : 0x6638BDF8;
-        VoidWidgets.drawGlassPanel(ctx, searchX, searchY, searchW, searchH, 0xD80A1729, 0xE6040914, VoidWidgets.VOID_EXTRUDE, sRim, 0x1A38BDF8, 2, true);
+        VoidWidgets.drawGlassPanelAlpha(ctx, searchX, searchY, searchW, searchH, 0xD80A1729, 0xE6040914, VoidWidgets.VOID_EXTRUDE, sRim, 0x1A38BDF8, 2, true, guiOp);
         boolean blink = searchFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L);
         String displayQuery = query.isEmpty()
             ? (searchFocused && blink ? "|" : "Szukaj moda...")
@@ -350,7 +352,7 @@ public final class VoidModsScreen extends Screen {
             int bot = sel ? 0xF2061124 : (hov ? VoidWidgets.VOID_BOT_HOVER : VoidWidgets.VOID_BOT);
             int rim = sel ? 0xFFE0F2FE : (hov ? 0xBB38BDF8 : 0x5538BDF8);
             int halo = sel ? 0x3838BDF8 : 0x1238BDF8;
-            VoidWidgets.drawGlassPanel(ctx, listX, ry, listW - 6, ROW_H, top, bot, VoidWidgets.VOID_EXTRUDE, rim, halo, 1, sel || hov);
+            VoidWidgets.drawGlassPanelAlpha(ctx, listX, ry, listW - 6, ROW_H, top, bot, VoidWidgets.VOID_EXTRUDE, rim, halo, 1, sel || hov, guiOp);
 
             int maxNameW = Math.max(40, listW - 76);
             String shortName = clipText(m.name, maxNameW);
@@ -378,7 +380,7 @@ public final class VoidModsScreen extends Screen {
 
         // Right glass detail panel
         if (detailW > 0) {
-            VoidWidgets.drawGlassPanel(ctx, detailX, detailY, detailW, detailH, 0xD80A1729, 0xEC040914, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1E38BDF8, 2, true);
+            VoidWidgets.drawGlassPanelAlpha(ctx, detailX, detailY, detailW, detailH, 0xD80A1729, 0xEC040914, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1E38BDF8, 2, true, guiOp);
             if (!filtered.isEmpty() && selectedIdx >= 0 && selectedIdx < filtered.size()) {
                 ModEntry sel = filtered.get(selectedIdx);
                 int tx = detailX + 12;

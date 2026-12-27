@@ -20,25 +20,25 @@ public final class VoidClientConfig {
         .getConfigDir()
         .resolve("void-cosmetics.json");
 
-    // Original 12 HUD modules
+    // Original 12 HUD modules (factory default: only FPS & Coords visible)
     public boolean showFps = true;
     public boolean showCoords = true;
-    public boolean showKeystrokes = true;
-    public boolean showPing = true;
-    public boolean showClock = true;
-    public boolean showArmor = true;
-    public boolean showCps = true;
-    public boolean showSprint = true;
+    public boolean showKeystrokes = false;
+    public boolean showPing = false;
+    public boolean showClock = false;
+    public boolean showArmor = false;
+    public boolean showCps = false;
+    public boolean showSprint = false;
     public boolean showZoom = true;
-    public boolean showPotions = true;
-    public boolean showBiome = true;
-    public boolean showCrosshair = true;
+    public boolean showPotions = false;
+    public boolean showBiome = false;
+    public boolean showCrosshair = false;
 
     // Expanded Lunar-style modules
-    public boolean showDirection = true;
+    public boolean showDirection = false;
     public boolean showBps = false;
-    public boolean showCombo = true;
-    public boolean showReach = true;
+    public boolean showCombo = false;
+    public boolean showReach = false;
     public boolean showHeldItem = false;
     public boolean showMemory = false;
     public boolean showDayCounter = false;
@@ -46,7 +46,7 @@ public final class VoidClientConfig {
     public boolean showServerIp = false;
     public boolean showFullbright = false;
     public boolean showLowFire = true;
-    public boolean showScoreboard = true;
+    public boolean showScoreboard = false;
     public boolean showKeystrokesExtra = true;
     public boolean showHudBg = true;
     public boolean chatClean = false;
@@ -96,6 +96,10 @@ public final class VoidClientConfig {
     public Map<String, float[]> hudPositions = new HashMap<>();
     // Per-widget visual scale in range [0.5..2.0]
     public Map<String, Float> hudScales = new HashMap<>();
+    // Per-widget background opacity in range [0.0..1.0] (0.0 = fully transparent)
+    public Map<String, Float> hudOpacities = new HashMap<>();
+    // Global GUI panel opacity in range [0.2..1.0] (Right Shift, Mod Menu, Accounts, ESC cards)
+    public float guiOpacity = 1.0f;
 
     public static final class LauncherCosmeticsPayload {
         public String capeId;
@@ -127,6 +131,9 @@ public final class VoidClientConfig {
     private void sanitize() {
         if (hudPositions == null) hudPositions = new HashMap<>();
         if (hudScales == null) hudScales = new HashMap<>();
+        if (hudOpacities == null) hudOpacities = new HashMap<>();
+        if (!Float.isFinite(guiOpacity)) guiOpacity = 1.0f;
+        guiOpacity = Math.max(0.2f, Math.min(1.0f, Math.round(guiOpacity * 10f) / 10f));
         if (crosshairStyle < 0 || crosshairStyle > 4) crosshairStyle = 0;
         if (crosshairColor < 0 || crosshairColor > 5) crosshairColor = 0;
         if (accentTheme < 0 || accentTheme > 4) accentTheme = 0;
@@ -247,11 +254,69 @@ public final class VoidClientConfig {
         hudPositions.put(id, new float[] { fx, fy });
     }
 
+    public float getHudOpacity(String id) {
+        if (hudOpacities == null) return 1.0f;
+        Float o = hudOpacities.get(id);
+        if (o == null || !Float.isFinite(o)) return 1.0f;
+        return Math.max(0.0f, Math.min(1.0f, Math.round(o * 10f) / 10f));
+    }
+
+    public void setHudOpacity(String id, float opacity) {
+        if (hudOpacities == null) hudOpacities = new HashMap<>();
+        float clamped = Math.max(0.0f, Math.min(1.0f, Math.round(opacity * 10f) / 10f));
+        hudOpacities.put(id, clamped);
+    }
+
+    public float cycleHudOpacity(String id) {
+        float cur = getHudOpacity(id);
+        float next;
+        if (cur > 0.85f) next = 0.7f;
+        else if (cur > 0.55f) next = 0.4f;
+        else if (cur > 0.25f) next = 0.2f;
+        else if (cur > 0.05f) next = 0.0f;
+        else next = 1.0f;
+        setHudOpacity(id, next);
+        save();
+        return next;
+    }
+
+    public void setAllHudOpacity(float opacity) {
+        String[] ids = {
+            "fps", "coords", "cps", "ping", "biome", "sprint", "bps", "combo", "reach",
+            "memory", "day", "entities", "serverip", "direction", "helditem", "potions",
+            "zoom", "clock", "armor", "keystrokes", "scoreboard"
+        };
+        float clamped = Math.max(0.0f, Math.min(1.0f, Math.round(opacity * 10f) / 10f));
+        if (hudOpacities == null) hudOpacities = new HashMap<>();
+        for (String id : ids) hudOpacities.put(id, clamped);
+        save();
+    }
+
+    public float cycleGuiOpacity() {
+        float cur = guiOpacity;
+        if (cur > 0.9f) guiOpacity = 0.8f;
+        else if (cur > 0.7f) guiOpacity = 0.6f;
+        else if (cur > 0.5f) guiOpacity = 0.4f;
+        else if (cur > 0.3f) guiOpacity = 0.2f;
+        else guiOpacity = 1.0f;
+        save();
+        return guiOpacity;
+    }
+
+    public static int applyAlpha(int argb, float factor) {
+        float k = Math.max(0.0f, Math.min(1.0f, factor));
+        int a = Math.round(((argb >>> 24) & 0xFF) * k);
+        return (a << 24) | (argb & 0x00FFFFFF);
+    }
+
     public void resetHudLayout() {
         if (hudPositions == null) hudPositions = new HashMap<>();
         if (hudScales == null) hudScales = new HashMap<>();
         hudPositions.clear();
+        if (hudOpacities == null) hudOpacities = new HashMap<>();
         hudScales.clear();
+        hudOpacities.clear();
+        guiOpacity = 1.0f;
         save();
     }
 
