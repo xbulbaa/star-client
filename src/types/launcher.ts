@@ -24,7 +24,26 @@ export type CapePresetId =
   | 'custom';
 
 export type HeadAccessoryId = 'none' | 'halo' | 'crown' | 'visor';
-export type WingsId = 'none' | 'void_wings' | 'ice_wings';
+export type WingsId =
+  | 'none'
+  | 'bp_energy'
+  | 'bp_midnight'
+  | 'bp_crimson'
+  | 'bp_emerald'
+  | 'bp_cyber'
+  | 'bp_void_arch'
+  | 'bp_monster'
+  | 'bp_ice_volt'
+  | 'void_wings'
+  | 'ice_wings'
+  | 'blazing_angel'
+  | 'blazing_demon'
+  | 'blazing_gold'
+  | 'bp_dragon'
+  | 'bp_galaxy'
+  | 'bp_ice'
+  | 'bp_sakura'
+  | 'bp_gold';
 export type AuraId = 'none' | 'ice_ring' | 'stardust';
 
 export interface CosmeticState {

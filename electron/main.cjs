@@ -996,7 +996,6 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       { slug: 'lithium', label: 'Lithium', match: /lithium/i },
       { slug: 'ferrite-core', label: 'FerriteCore', match: /ferrite/i },
       { slug: 'modernfix', label: 'ModernFix', match: /modernfix/i },
-      { slug: 'c2me-fabric', label: 'C2ME', match: /c2me/i },
       { slug: 'entityculling', label: 'Entity Culling', match: /entityculling|entity-culling/i },
       { slug: 'cloth-config', label: 'Cloth Config', match: /cloth[-_]?config/i },
       { slug: 'moreculling', label: 'MoreCulling', match: /moreculling/i },
@@ -1062,6 +1061,17 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       ? fs.readdirSync(modsDir).filter((f) => f.endsWith('.jar'))
       : [];
 
+    // Collect required Modrinth dependency project IDs automatically so zero "missing dependency" popups ever occur
+    const discoveredDepIds = new Set();
+    const recordRequiredDeps = (matched) => {
+      if (!matched || !Array.isArray(matched.dependencies)) return;
+      for (const dep of matched.dependencies) {
+        if (dep && dep.dependency_type === 'required' && typeof dep.project_id === 'string') {
+          discoveredDepIds.add(dep.project_id);
+        }
+      }
+    };
+
     if (safeLoader !== 'vanilla' && Array.isArray(mods) && mods.length > 0) {
       for (const mod of mods) {
         if (!mod || !mod.project_id) continue;
@@ -1096,6 +1106,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
             }
             modCache[key] = targetFile;
             modCacheDirty = true;
+            recordRequiredDeps(matched);
           })(),
         );
       }
@@ -1122,17 +1133,6 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
         })(),
       );
     }
-
-    // Collect required Modrinth dependency project IDs automatically so zero "missing dependency" popups ever occur
-    const discoveredDepIds = new Set();
-    const recordRequiredDeps = (matched) => {
-      if (!matched || !Array.isArray(matched.dependencies)) return;
-      for (const dep of matched.dependencies) {
-        if (dep && dep.dependency_type === 'required' && typeof dep.project_id === 'string') {
-          discoveredDepIds.add(dep.project_id);
-        }
-      }
-    };
 
     // Always install Mod Menu on EVERY Fabric & Quilt profile (even if FPS Boost or Void GUI is turned off)
     if (safeLoader === 'fabric' || safeLoader === 'quilt') {

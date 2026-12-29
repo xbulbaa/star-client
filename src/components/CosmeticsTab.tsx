@@ -3,6 +3,7 @@ import { Upload, RotateCcw, Eye, LogIn, Ban } from 'lucide-react';
 import { FloatingCard3D } from './FloatingCard3D';
 import { SkinViewer3D } from './SkinViewer3D';
 import { CAPE_PRESETS, DEFAULT_COSMETICS, getCapePreviewDataUrl } from '../utils/cosmetics';
+import { WING_PRESETS, getWingPairPreviewUrl } from '../utils/wingTextures';
 import type {
   AuraId,
   CosmeticState,
@@ -10,7 +11,6 @@ import type {
   LauncherSettings,
   MinecraftAccount,
   SkinPose,
-  WingsId,
 } from '../types/launcher';
 
 interface CosmeticsTabProps {
@@ -33,12 +33,6 @@ const HEAD_ITEMS: Array<{ id: HeadAccessoryId; label: string }> = [
   { id: 'halo', label: 'Aureola kwazaru' },
   { id: 'crown', label: 'Korona' },
   { id: 'visor', label: 'Wizjer 3D' },
-];
-
-const WING_ITEMS: Array<{ id: WingsId; label: string }> = [
-  { id: 'none', label: 'Brak' },
-  { id: 'void_wings', label: 'Skrzydła pustki' },
-  { id: 'ice_wings', label: 'Skrzydła lodu' },
 ];
 
 const AURA_ITEMS: Array<{ id: AuraId; label: string }> = [
@@ -64,6 +58,14 @@ export function CosmeticsTab({
     const map: Record<string, string | null> = {};
     for (const cape of CAPE_PRESETS) {
       map[cape.id] = getCapePreviewDataUrl(cape.id);
+    }
+    return map;
+  }, []);
+
+  const wingPreviews = useMemo(() => {
+    const map: Record<string, string | null> = {};
+    for (const wing of WING_PRESETS) {
+      map[wing.id] = getWingPairPreviewUrl(wing.id);
     }
     return map;
   }, []);
@@ -379,27 +381,52 @@ export function CosmeticsTab({
                 </div>
               </div>
 
-              {/* 3D Wings */}
-              <div className="space-y-2">
-                <span className="text-sm font-semibold text-white block">Skrzydła 3D</span>
-                <div className="flex flex-wrap gap-2">
-                  {WING_ITEMS.map((item) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        update('wings', item.id);
-                        if (item.id !== 'none') setViewMode('back');
-                      }}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                        cosmetics.wings === item.id
-                          ? 'bg-sky-400/18 border-sky-300/55 text-sky-100'
-                          : 'bg-white/[0.03] border-sky-200/10 text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  ))}
+              {/* 3D Wings (BlazingPack-style texture gallery) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-white tabular-nums">
+                    Skrzydła BlazingPack i 3D ({WING_PRESETS.length - 1})
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                  {WING_PRESETS.map((item) => {
+                    const active = cosmetics.wings === item.id;
+                    const previewUrl = wingPreviews[item.id];
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          update('wings', item.id);
+                          if (item.id !== 'none') setViewMode('back');
+                          onLog('INFO', 'Cosmetics', `Wybrano skrzydła: ${item.label}.`);
+                        }}
+                        className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer flex flex-col ${
+                          active
+                            ? 'bg-sky-400/16 border-sky-300/65 shadow-[0_6px_20px_rgba(56,189,248,0.22)]'
+                            : 'bg-white/[0.03] border-sky-200/[0.09] hover:bg-white/[0.07] hover:border-sky-200/25'
+                        }`}
+                      >
+                        <div className="w-full h-20 rounded-lg border border-white/10 mb-2 bg-[#04070f] flex items-center justify-center p-1.5 overflow-hidden">
+                          {previewUrl ? (
+                            <img
+                              src={previewUrl}
+                              alt={`Skrzydła ${item.label}`}
+                              className="w-full h-full object-contain pixelated drop-shadow-[0_4px_12px_rgba(0,0,0,0.7)]"
+                            />
+                          ) : (
+                            <Ban className="w-5 h-5 text-slate-500" />
+                          )}
+                        </div>
+                        <div className="text-xs font-semibold text-white leading-snug truncate">
+                          {item.label}
+                        </div>
+                        <div className="text-[11px] text-slate-400 leading-snug mt-0.5 line-clamp-1">
+                          {item.subtitle}
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 

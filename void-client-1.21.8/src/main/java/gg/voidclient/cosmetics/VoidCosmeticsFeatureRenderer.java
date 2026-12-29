@@ -156,6 +156,10 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<PlayerEn
     }
 
     private void renderWings(MatrixStack matrices, VertexConsumerProvider consumers, int light, String id, double t, double speed) {
+        if (VoidCosmeticsManager.isBlazingWing(id)) {
+            renderBlazingWings(matrices, consumers, id, t, speed);
+            return;
+        }
         boolean ice = id.equals("ice_wings");
         int glow = ice ? 0x00F000F0 : light;
         VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
@@ -196,6 +200,88 @@ public final class VoidCosmeticsFeatureRenderer extends FeatureRenderer<PlayerEn
         }
 
         matrices.pop();
+    }
+
+
+    private void renderBlazingWings(MatrixStack matrices, VertexConsumerProvider consumers, String id, double t, double speed) {
+        boolean isEnergy = VoidCosmeticsManager.isEnergyWing(id);
+        boolean isArch = VoidCosmeticsManager.isArchWing(id);
+        boolean isRedBull = id.equals("bp_energy");
+
+        Identifier texRight = VoidCosmeticsManager.getWingTexture(id, false);
+        if (texRight == null) return;
+        Identifier texLeft = isRedBull ? VoidCosmeticsManager.getWingTexture(id, true) : texRight;
+        int glow = 0x00F000F0;
+
+        // Classic 2-segment articulated BlazingPack flapping (shoulder + delayed elbow flex!)
+        double wingRate = 2.4 + speed * 9.0;
+        float flap = (float) Math.sin(t * wingRate) * (14f + (float) Math.min(18.0, speed * 38.0));
+        float elbowFlex = (float) Math.sin(t * wingRate - 0.65) * (16f + (float) Math.min(16.0, speed * 32.0));
+
+        float elbowU = isArch ? 0.375f : 0.4375f;
+        float totalW = isArch ? 1.88f : (isEnergy ? 1.68f : 1.62f);
+        float totalH = totalW;
+        float innerW = totalW * elbowU;
+        float outerW = totalW * (1f - elbowU);
+        float yTop = isArch ? -1.16f : -0.78f;
+        float yBot = yTop + totalH;
+        float d = 0.011f;
+        float baseSweep = isArch ? 18f : 26f;
+
+        matrices.push();
+        this.getContextModel().body.applyTransform(matrices);
+        matrices.translate(0.0f, isArch ? 0.14f : 0.22f, 0.145f);
+        for (int side = -1; side <= 1; side += 2) {
+            Identifier sideTex = (side > 0) ? texLeft : texRight;
+            VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(sideTex));
+            matrices.push();
+            matrices.translate(side * (isArch ? 0.06f : 0.075f), 0.0f, 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * (baseSweep + flap)));
+            drawDoubleTexturedPlane(vc, matrices.peek(), side, 0.0f, innerW, yTop, yBot, d, 0.0f, elbowU, glow);
+            matrices.translate(side * innerW, 0.0f, 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(-side * (10f + elbowFlex)));
+            drawDoubleTexturedPlane(vc, matrices.peek(), side, 0.0f, outerW, yTop, yBot, d, elbowU, 1.0f, glow);
+            matrices.pop();
+        }
+        // Spanning twin-bull + golden-sun Red Bull back emblem bridging both wing shoulders!
+        if (isRedBull) {
+            Identifier embTex = VoidCosmeticsManager.getRedBullEmblemTexture();
+            VertexConsumer evc = consumers.getBuffer(RenderLayer.getEntityTranslucent(embTex));
+            float ew = 0.56f;
+            float ey0 = 0.04f;
+            float ey1 = 0.51f;
+            float ez = 0.032f;
+            quad(evc, matrices.peek(), -ew, ey0, ez, ew, ey0, ez, ew, ey1, ez, -ew, ey1, ez,
+                1f, 0f, 0f, 1f, 255, 255, 255, 255, glow, 0f, 0f, 1f);
+            quad(evc, matrices.peek(), ew, ey0, ez - 0.015f, -ew, ey0, ez - 0.015f, -ew, ey1, ez - 0.015f, ew, ey1, ez - 0.015f,
+                0f, 0f, 1f, 1f, 240, 240, 240, 255, glow, 0f, 0f, -1f);
+        }
+        matrices.pop();
+    }
+
+    private static void drawDoubleTexturedPlane(
+        VertexConsumer vc,
+        MatrixStack.Entry entry,
+        int side,
+        float xStart,
+        float segW,
+        float yTop,
+        float yBot,
+        float halfThick,
+        float uInner,
+        float uOuter,
+        int light
+    ) {
+        float x0 = side > 0 ? xStart : -segW;
+        float x1 = side > 0 ? xStart + segW : xStart;
+        float u0 = side > 0 ? uInner : uOuter;
+        float u1 = side > 0 ? uOuter : uInner;
+        // Back face (+Z, faces camera in F5 back view)
+        quad(vc, entry, x0, yTop, halfThick, x1, yTop, halfThick, x1, yBot, halfThick, x0, yBot, halfThick,
+            u0, 0f, u1, 1f, 255, 255, 255, 255, light, 0f, 0f, 1f);
+        // Front face (-Z, faces camera in F5 front view)
+        quad(vc, entry, x1, yTop, -halfThick, x0, yTop, -halfThick, x0, yBot, -halfThick, x1, yBot, -halfThick,
+            u1, 0f, u0, 1f, 240, 244, 250, 255, light, 0f, 0f, -1f);
     }
 
     private void renderAura(MatrixStack matrices, VertexConsumerProvider consumers, String id, double t) {

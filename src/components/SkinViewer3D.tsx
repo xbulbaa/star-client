@@ -9,6 +9,7 @@ import type {
   WingsId,
 } from '../types/launcher';
 import { createCapeCanvas } from '../utils/cosmetics';
+import { getWingPreset, renderRedBullEmblemCanvas, renderWingCanvas } from '../utils/wingTextures';
 import { createFallbackSkinCanvas, detectSoftwareWebGL } from '../utils/skinTexture';
 
 interface SkinViewer3DProps {
@@ -250,6 +251,8 @@ export function SkinViewer3D({
     let haloMesh: THREE.Mesh | null = null;
     let leftWingPivot: THREE.Group | null = null;
     let rightWingPivot: THREE.Group | null = null;
+    let leftWingOuterPivot: THREE.Group | null = null;
+    let rightWingOuterPivot: THREE.Group | null = null;
 
     let currentTextures: THREE.Texture[] = [];
     let currentGeos: THREE.BufferGeometry[] = [];
@@ -274,6 +277,8 @@ export function SkinViewer3D({
       haloMesh = null;
       leftWingPivot = null;
       rightWingPivot = null;
+      leftWingOuterPivot = null;
+      rightWingOuterPivot = null;
     };
 
     const addTrackedMesh = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material) => {
@@ -591,51 +596,200 @@ export function SkinViewer3D({
         bodyGroup.add(capePivot);
       }
 
-      // 3D Articulated Wings
+      // 3D Articulated Wings (1:1 textured BlazingPack 2-segment feathered/dragon wings!)
       const wType = wingsRef.current;
       if (wType !== 'none') {
-        const isIce = wType === 'ice_wings';
-        const wingMat = new THREE.MeshStandardMaterial({
-          color: isIce ? '#bae6fd' : '#111827',
-          emissive: isIce ? '#38bdf8' : '#312e81',
-          emissiveIntensity: isIce ? 0.65 : 0.45,
-          roughness: isIce ? 0.18 : 0.42,
-          metalness: 0.82,
-          transparent: true,
-          opacity: isIce ? 0.85 : 0.94,
-        });
-        const wingTrimMat = new THREE.MeshStandardMaterial({
-          color: isIce ? '#f0f9ff' : '#7dd3fc',
-          emissive: isIce ? '#7dd3fc' : '#6366f1',
-          emissiveIntensity: 1.0,
-          roughness: 0.2,
-          metalness: 0.9,
-        });
-        currentMats.push(wingMat, wingTrimMat);
+        const wPreset = getWingPreset(wType);
+        if (wPreset.isBlazing) {
+          const wingCanvas = renderWingCanvas(wType, false);
+          const wingTex = new THREE.CanvasTexture(wingCanvas);
+          wingTex.magFilter = THREE.NearestFilter;
+          wingTex.minFilter = THREE.NearestFilter;
+          wingTex.colorSpace = THREE.SRGBColorSpace;
+          wingTex.generateMipmaps = false;
+          currentTextures.push(wingTex);
 
-        const buildWingSide = (dir: 1 | -1) => {
-          const pivot = new THREE.Group();
-          pivot.position.set(dir * 2.2 * scale, 21.5 * scale, -2.5 * scale);
-          const featherSpecs = [
-            { x: 4.5, y: 1.8, w: 9, h: 2.2, zRot: dir * 0.28 },
-            { x: 5.5, y: -0.6, w: 11, h: 2.0, zRot: dir * 0.12 },
-            { x: 4.6, y: -3.0, w: 9, h: 1.9, zRot: dir * -0.06 },
-            { x: 3.4, y: -5.2, w: 6.5, h: 1.7, zRot: dir * -0.22 },
-          ];
-          featherSpecs.forEach((f, idx) => {
-            const g = new THREE.BoxGeometry(f.w * scale, f.h * scale, 0.55 * scale);
+          // Separate forward-readable texture for the opposite mirrored wing on bp_energy
+          let wingTexFlipped: THREE.CanvasTexture | null = null;
+          if (wType === 'bp_energy') {
+            wingTexFlipped = new THREE.CanvasTexture(renderWingCanvas(wType, true));
+            wingTexFlipped.magFilter = THREE.NearestFilter;
+            wingTexFlipped.minFilter = THREE.NearestFilter;
+            wingTexFlipped.colorSpace = THREE.SRGBColorSpace;
+            wingTexFlipped.generateMipmaps = false;
+            currentTextures.push(wingTexFlipped);
+          }
+
+          // Split UV at elbow (x = 28 / 64 = 0.4375) for true BlazingPack 2-joint wing animation!
+          const isArch = wPreset.style === 'arch';
+          const isEnergy = wPreset.style === 'energy';
+          const elbowU = isArch ? 0.375 : 0.4375;
+          const totalW = (isArch ? 28.0 : isEnergy ? 25.5 : 24.5) * scale;
+          const totalH = (isArch ? 28.0 : isEnergy ? 25.5 : 24.5) * scale;
+          const innerW = totalW * elbowU;
+          const outerW = totalW * (1 - elbowU);
+          const yOffset = isArch ? 0.09 * totalH : -0.12 * totalH;
+
+          const makeWingMat = (tex: THREE.CanvasTexture) => {
+            const mat = new THREE.MeshStandardMaterial({
+              map: tex,
+              emissive: new THREE.Color(wPreset.glow),
+              emissiveMap: tex,
+              emissiveIntensity:
+                wType === 'blazing_angel'
+                  ? 0.25
+                  : isEnergy
+                    ? 0.16
+                    : isArch
+                      ? 0.36
+                      : 0.42,
+              transparent: true,
+              alphaTest: 0.12,
+              roughness: wPreset.style === 'dragon' ? 0.35 : 0.44,
+              metalness: wType === 'bp_gold' ? 0.65 : isEnergy ? 0.08 : 0.12,
+              side: THREE.DoubleSide,
+            });
+            currentMats.push(mat);
+            return mat;
+          };
+
+          const wingMatRight = makeWingMat(wingTex);
+          const wingMatLeft = wingTexFlipped ? makeWingMat(wingTexFlipped) : wingMatRight;
+
+          const buildTexturedSegment = (
+            segW: number,
+            u0: number,
+            u1: number,
+            dir: 1 | -1,
+            mat: THREE.MeshStandardMaterial,
+          ) => {
+            const g = new THREE.PlaneGeometry(segW, totalH);
+            const uv = g.attributes.uv;
+            // PlaneGeometry UV order: (0,1), (1,1), (0,0), (1,0)
+            uv.setXY(0, dir > 0 ? u0 : u1, 1);
+            uv.setXY(1, dir > 0 ? u1 : u0, 1);
+            uv.setXY(2, dir > 0 ? u0 : u1, 0);
+            uv.setXY(3, dir > 0 ? u1 : u0, 0);
+            uv.needsUpdate = true;
             currentGeos.push(g);
-            const m = new THREE.Mesh(g, idx === 0 ? wingTrimMat : wingMat);
-            m.position.set(dir * f.x * scale, f.y * scale, -0.4 * scale);
-            m.rotation.z = f.zRot;
-            pivot.add(m);
-          });
-          return pivot;
-        };
 
-        leftWingPivot = buildWingSide(1);
-        rightWingPivot = buildWingSide(-1);
-        bodyGroup.add(leftWingPivot, rightWingPivot);
+            // Slight dual-layer offset gives authentic crisp 3D thickness from side angles
+            const holder = new THREE.Group();
+            const mFront = new THREE.Mesh(g, mat);
+            mFront.position.set(dir * segW * 0.5, yOffset, -0.14 * scale);
+            const mBack = new THREE.Mesh(g, mat);
+            mBack.position.set(dir * segW * 0.5, yOffset, 0.14 * scale);
+            holder.add(mFront, mBack);
+            return holder;
+          };
+
+          const buildBlazingPairSide = (dir: 1 | -1) => {
+            const mat = dir > 0 ? wingMatLeft : wingMatRight;
+            const shoulder = new THREE.Group();
+            shoulder.position.set(
+              dir * (isArch ? 0.95 : 1.15) * scale,
+              (isArch ? 21.8 : 20.6) * scale,
+              -2.55 * scale,
+            );
+            const innerSeg = buildTexturedSegment(innerW, 0, elbowU, dir, mat);
+            shoulder.add(innerSeg);
+
+            const elbow = new THREE.Group();
+            elbow.position.set(dir * innerW, 0, 0);
+            const outerSeg = buildTexturedSegment(outerW, elbowU, 1, dir, mat);
+            elbow.add(outerSeg);
+            shoulder.add(elbow);
+
+            return { shoulder, elbow };
+          };
+
+          const left = buildBlazingPairSide(1);
+          const right = buildBlazingPairSide(-1);
+          leftWingPivot = left.shoulder;
+          rightWingPivot = right.shoulder;
+          leftWingOuterPivot = left.elbow;
+          rightWingOuterPivot = right.elbow;
+          bodyGroup.add(leftWingPivot, rightWingPivot);
+
+          // Spanning twin-bull + golden-sun Red Bull back emblem bridging both wing shoulders!
+          if (wType === 'bp_energy') {
+            const embTex = new THREE.CanvasTexture(renderRedBullEmblemCanvas());
+            embTex.magFilter = THREE.NearestFilter;
+            embTex.minFilter = THREE.NearestFilter;
+            embTex.colorSpace = THREE.SRGBColorSpace;
+            embTex.generateMipmaps = false;
+            currentTextures.push(embTex);
+
+            const embMat = new THREE.MeshStandardMaterial({
+              map: embTex,
+              emissive: new THREE.Color('#facc15'),
+              emissiveMap: embTex,
+              emissiveIntensity: 0.14,
+              transparent: true,
+              alphaTest: 0.25,
+              roughness: 0.42,
+              metalness: 0.08,
+              side: THREE.DoubleSide,
+            });
+            const embW = 14.4 * scale;
+            const embH = 6.0 * scale;
+            const embGeo = new THREE.PlaneGeometry(embW, embH);
+            const embZ = capeTex ? -3.45 * scale : -2.62 * scale;
+            currentMats.push(embMat);
+            currentGeos.push(embGeo);
+
+            const embBack = new THREE.Mesh(embGeo, embMat);
+            embBack.position.set(0, 16.0 * scale, embZ - 0.10 * scale);
+            embBack.rotation.y = Math.PI;
+            const embFront = new THREE.Mesh(embGeo, embMat);
+            embFront.position.set(0, 16.0 * scale, embZ + 0.10 * scale);
+            embFront.rotation.y = Math.PI;
+            bodyGroup.add(embBack, embFront);
+          }
+        } else {
+          const isIce = wType === 'ice_wings';
+          const wingMat = new THREE.MeshStandardMaterial({
+            color: isIce ? '#bae6fd' : '#111827',
+            emissive: isIce ? '#38bdf8' : '#312e81',
+            emissiveIntensity: isIce ? 0.65 : 0.45,
+            roughness: isIce ? 0.18 : 0.42,
+            metalness: 0.82,
+            transparent: true,
+            opacity: isIce ? 0.85 : 0.94,
+          });
+          const wingTrimMat = new THREE.MeshStandardMaterial({
+            color: isIce ? '#f0f9ff' : '#7dd3fc',
+            emissive: isIce ? '#7dd3fc' : '#6366f1',
+            emissiveIntensity: 1.0,
+            roughness: 0.2,
+            metalness: 0.9,
+          });
+          currentMats.push(wingMat, wingTrimMat);
+
+          const buildWingSide = (dir: 1 | -1) => {
+            const pivot = new THREE.Group();
+            pivot.position.set(dir * 2.2 * scale, 21.5 * scale, -2.5 * scale);
+            const featherSpecs = [
+              { x: 4.5, y: 1.8, w: 9, h: 2.2, zRot: dir * 0.28 },
+              { x: 5.5, y: -0.6, w: 11, h: 2.0, zRot: dir * 0.12 },
+              { x: 4.6, y: -3.0, w: 9, h: 1.9, zRot: dir * -0.06 },
+              { x: 3.4, y: -5.2, w: 6.5, h: 1.7, zRot: dir * -0.22 },
+            ];
+            featherSpecs.forEach((f, idx) => {
+              const g = new THREE.BoxGeometry(f.w * scale, f.h * scale, 0.55 * scale);
+              currentGeos.push(g);
+              const m = new THREE.Mesh(g, idx === 0 ? wingTrimMat : wingMat);
+              m.position.set(dir * f.x * scale, f.y * scale, -0.4 * scale);
+              m.rotation.z = f.zRot;
+              pivot.add(m);
+            });
+            return pivot;
+          };
+
+          leftWingPivot = buildWingSide(1);
+          rightWingPivot = buildWingSide(-1);
+          bodyGroup.add(leftWingPivot, rightWingPivot);
+        }
       }
     };
 
@@ -858,9 +1012,16 @@ export function SkinViewer3D({
       }
 
       if (leftWingPivot && rightWingPivot) {
-        const flap = 0.34 + Math.sin(t * (poseRef.current === 'walk' ? 5.6 : 2.6)) * 0.22;
-        leftWingPivot.rotation.y = flap;
-        rightWingPivot.rotation.y = -flap;
+        const wingSpeed = poseRef.current === 'walk' ? 5.2 : 2.3;
+        const innerFlap = 0.42 + Math.sin(t * wingSpeed) * 0.24;
+        leftWingPivot.rotation.y = innerFlap;
+        rightWingPivot.rotation.y = -innerFlap;
+        if (leftWingOuterPivot && rightWingOuterPivot) {
+          // Authentic BlazingPack secondary elbow joint bend (phase lag!)
+          const elbowBend = 0.18 + Math.sin(t * wingSpeed - 0.65) * 0.28;
+          leftWingOuterPivot.rotation.y = elbowBend;
+          rightWingOuterPivot.rotation.y = -elbowBend;
+        }
       }
 
       const currentPose = poseRef.current;
