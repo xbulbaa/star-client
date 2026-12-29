@@ -134,19 +134,26 @@ export function PlayTab({
 
   return (
     <>
-      <div className="w-full h-full overflow-y-auto px-4 md:px-8 py-3 md:py-5 flex flex-col items-center">
-        <div className="w-full max-w-[780px] my-auto obsidian-panel rounded-2xl relative overflow-hidden">
+      <div className="boot-scroll-stage w-full h-full overflow-y-auto px-4 md:px-8 py-3 md:py-5 flex flex-col items-center">
+        <div className="boot-chassis w-full max-w-[780px] my-auto obsidian-panel rounded-2xl relative overflow-hidden">
           {/* Subtle Ambient Accent Glow */}
           <div
-            className="absolute inset-0 pointer-events-none transition-all duration-300"
+            className="absolute inset-0 rounded-2xl pointer-events-none transition-all duration-300"
             style={{ background: selectedAccent.glowStyle }}
             aria-hidden="true"
           />
+          <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none" aria-hidden="true">
+            <div className="boot-sheen-layer boot-sheen-chassis absolute inset-0" />
+          </div>
+          <span className="boot-corner-bracket boot-cb-tl" aria-hidden="true" />
+          <span className="boot-corner-bracket boot-cb-tr" aria-hidden="true" />
+          <span className="boot-corner-bracket boot-cb-bl" aria-hidden="true" />
+          <span className="boot-corner-bracket boot-cb-br" aria-hidden="true" />
 
           <div className="relative p-5 sm:p-6 space-y-4">
             {/* TOP: Kicker + Account Widget, then Active Profile Identity */}
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="boot-from-top flex flex-wrap items-center justify-between gap-2.5">
                 <p className="text-xs font-medium text-sky-300/90 tracking-wide">
                   Minecraft: Java Edition
                   <span aria-hidden="true"> · </span>
@@ -211,7 +218,7 @@ export function PlayTab({
                 )}
               </div>
 
-              <div className="flex items-center gap-3.5 min-w-0">
+              <div className="boot-from-left flex items-center gap-3.5 min-w-0">
                 <div
                   className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border flex items-center justify-center shrink-0 ${selectedAccent.tileClass}`}
                 >
@@ -254,7 +261,7 @@ export function PlayTab({
 
             {/* MIDDLE: Centered Profiles Section */}
             <div className="pt-4 border-t border-sky-200/10 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="boot-from-right flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-baseline gap-2">
                   <span className="text-xs font-semibold text-slate-200">Profile</span>
                   <span className="text-xs text-slate-400 tabular-nums">
@@ -322,7 +329,7 @@ export function PlayTab({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[146px] overflow-y-auto pr-0.5 overscroll-contain">
+              <div className="boot-profiles-grid grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[146px] overflow-y-auto pr-0.5 overscroll-contain">
                 {filteredProfiles.length === 0 ? (
                   <div className="sm:col-span-2 py-4 text-center space-y-1">
                     <p className="text-xs text-slate-400">
@@ -337,12 +344,14 @@ export function PlayTab({
                     </button>
                   </div>
                 ) : (
-                  filteredProfiles.map((profile) => {
+                  filteredProfiles.map((profile, idx) => {
                     const active = profile.id === selectedProfile.id;
                     const styleFallback = getDefaultProfileStyle(profile.id, profile.loader);
                     const accent = getProfileAccent(profile.accent ?? styleFallback.accent);
                     const Icon = getProfileIcon(profile.icon ?? styleFallback.icon);
                     const profRam = profile.ramGb ?? settings.ramGb;
+                    const bootDirClass = idx % 2 === 0 ? 'boot-card-l' : 'boot-card-r';
+                    const bootDelayMs = 340 + Math.min(idx, 6) * 58;
 
                     return (
                       <button
@@ -350,7 +359,8 @@ export function PlayTab({
                         type="button"
                         disabled={isLaunching || isRunning}
                         onClick={() => onSelectProfile(profile)}
-                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                        style={{ animationDelay: `${bootDelayMs}ms` }}
+                        className={`${bootDirClass} w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
                           active
                             ? `${accent.bgActiveClass} ${accent.borderActiveClass}`
                             : 'bg-white/[0.025] border-sky-200/[0.08] hover:bg-white/[0.06] hover:border-sky-200/20'
@@ -385,7 +395,7 @@ export function PlayTab({
             </div>
 
             {/* Version & Loader Picker */}
-            <div className="pt-4 border-t border-sky-200/10">
+            <div className="boot-from-br pt-4 border-t border-sky-200/10">
               <VersionPicker
                 version={selectedProfile.version}
                 versionType={selectedProfile.versionType}
@@ -433,7 +443,10 @@ export function PlayTab({
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="boot-launch relative flex flex-wrap items-center gap-2.5">
+                <div className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none z-10" aria-hidden="true">
+                  <div className="boot-sheen-layer boot-sheen-launch absolute inset-0" />
+                </div>
                 {account ? (
                   isRunning ? (
                     <button
@@ -480,7 +493,7 @@ export function PlayTab({
               </div>
 
               {/* Quick links row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <div className="boot-links flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
                 {isDesktop ? (
                   <button
                     type="button"

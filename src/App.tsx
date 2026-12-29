@@ -15,6 +15,7 @@ import { LogsTab } from './components/LogsTab';
 import { SettingsTab } from './components/SettingsTab';
 import { MicrosoftLoginModal } from './components/MicrosoftLoginModal';
 import { DockNav } from './components/DockNav';
+import { StartupSplash } from './components/StartupSplash';
 import singularityLogo from './assets/images/singularity_logo_1798233020105.jpg';
 import { DEFAULT_COSMETICS } from './utils/cosmetics';
 import { createFallbackSkinCanvas, extractHeadAvatarDataUrl } from './utils/skinTexture';
@@ -73,6 +74,24 @@ function loadJson<T>(key: string, fallback: T): T {
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('play');
   const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const [bootPhase, setBootPhase] = useState<'loading' | 'exiting' | 'assembling' | 'done'>(
+    'loading',
+  );
+
+  useEffect(() => {
+    if (bootPhase === 'exiting') {
+      const exitTimer = window.setTimeout(() => setBootPhase('assembling'), 650);
+      return () => window.clearTimeout(exitTimer);
+    }
+    if (bootPhase === 'assembling') {
+      const doneTimer = window.setTimeout(() => setBootPhase('done'), 1150);
+      return () => window.clearTimeout(doneTimer);
+    }
+  }, [bootPhase]);
+
+  const handleSplashReady = useCallback(() => {
+    setBootPhase((prev) => (prev === 'loading' ? 'exiting' : prev));
+  }, []);
 
   const [account, setAccount] = useState<MinecraftAccount | null>(() =>
     loadJson<MinecraftAccount | null>(STORAGE_KEYS.account, null),
@@ -678,13 +697,29 @@ export default function App() {
     return idx < activeIdx ? 'tab-plane tab-plane-left' : 'tab-plane tab-plane-right';
   };
 
+  const bootRootClass =
+    bootPhase === 'loading'
+      ? 'launcher-awaiting'
+      : bootPhase === 'exiting' || bootPhase === 'assembling'
+        ? settings.enable3DTransitions
+          ? 'launcher-assembling'
+          : ''
+        : '';
+
   return (
-    <div className="relative w-screen h-screen overflow-hidden flex bg-[#03050a]">
+    <div className={`relative w-screen h-screen overflow-hidden flex bg-[#03050a] ${bootRootClass}`}>
+      {(bootPhase === 'loading' || bootPhase === 'exiting') && (
+        <StartupSplash
+          phase={bootPhase}
+          reducedMotion={!settings.enable3DTransitions}
+          onReady={handleSplashReady}
+        />
+      )}
       {/* Live 3D Cold Quasar Black Hole Background */}
       <BlackHoleCanvas
         activeTab={activeTab}
         intensity={settings.blackHoleIntensity}
-        isLaunching={isLaunching}
+        isLaunching={isLaunching || bootPhase === 'exiting' || bootPhase === 'assembling'}
       />
 
       {/* Subtle vignette for legibility */}
@@ -696,7 +731,7 @@ export default function App() {
       {/* Desktop LEFT-Side Floating 3D Navigation Rail */}
       <aside
         aria-label="Główna nawigacja"
-        className="hidden md:flex relative z-30 shrink-0 w-[212px] h-full p-4 pr-0 items-center cosmic-stage"
+        className="boot-rail hidden md:flex relative z-30 shrink-0 w-[212px] h-full p-4 pr-0 items-center cosmic-stage"
       >
         <div
           className="obsidian-rail w-full h-[calc(100%-24px)] max-h-[700px] rounded-2xl p-3 flex flex-col justify-between transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
@@ -711,7 +746,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('play')}
-              className="w-full flex items-center gap-2.5 px-2 py-1 text-left text-white hover:text-sky-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer group"
+              className="boot-brand w-full flex items-center gap-2.5 px-2 py-1 text-left text-white hover:text-sky-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer group"
             >
               <img
                 src={singularityLogo}
@@ -732,15 +767,17 @@ export default function App() {
               </span>
             </button>
 
-            <DockNav
-              items={NAV_ITEMS}
-              activeTab={activeTab}
-              onSelect={setActiveTab}
-            />
+            <div className="boot-dock-wrap">
+              <DockNav
+                items={NAV_ITEMS}
+                activeTab={activeTab}
+                onSelect={setActiveTab}
+              />
+            </div>
           </div>
 
           {/* Account Trigger at bottom of left rail */}
-          <div className="pt-3 border-t border-sky-200/10">
+          <div className="boot-account pt-3 border-t border-sky-200/10">
             {account ? (
               <button
                 type="button"
@@ -782,7 +819,7 @@ export default function App() {
       {/* Main Content Stage Column */}
       <div className="relative z-10 flex-1 min-w-0 h-full flex flex-col">
         {/* Compact mobile header */}
-        <header className="md:hidden relative z-20 shrink-0 h-14 px-4 flex items-center justify-between">
+        <header className="boot-mobile-top md:hidden relative z-20 shrink-0 h-14 px-4 flex items-center justify-between">
           <button
             type="button"
             onClick={() => setActiveTab('play')}
@@ -839,7 +876,7 @@ export default function App() {
         </header>
 
         {/* Main 3D Floating Cosmic Stage */}
-        <main className="relative z-10 flex-1 overflow-hidden cosmic-stage py-2 md:py-5">
+        <main className="boot-stage-recoil relative z-10 flex-1 overflow-hidden cosmic-stage py-2 md:py-5">
           <section className={getTabPlaneClass('play')} aria-hidden={activeTab !== 'play'}>
             <PlayTab
               account={account}
@@ -962,7 +999,7 @@ export default function App() {
         {/* Compact Mobile Bottom Navigation */}
         <nav
           aria-label="Nawigacja mobilna"
-          className="md:hidden relative z-20 shrink-0 h-14 px-1 flex items-center justify-around bg-[#040710]/95 border-t border-sky-200/12"
+          className="boot-mobile-bottom md:hidden relative z-20 shrink-0 h-14 px-1 flex items-center justify-around bg-[#040710]/95 border-t border-sky-200/12"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;

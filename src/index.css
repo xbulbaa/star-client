@@ -261,12 +261,857 @@
   transform: translate3d(0, 3px, 0) !important;
 }
 
+/* ==========================================================================
+   Cinematic Startup Splash Screen & True-3D GUI Assembly Sequence
+   Uses independent translate/rotate/scale properties so inline transforms
+   (obsidian-rail tilt, DockNav magnification) are never clobbered.
+   ========================================================================== */
+
+/* Hide shell UI cleanly while splash is loading so zero flash leaks through */
+.launcher-awaiting .boot-rail,
+.launcher-awaiting .boot-chassis,
+.launcher-awaiting .boot-mobile-top,
+.launcher-awaiting .boot-mobile-bottom {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* Splash background perspective grid */
+.splash-grid {
+  background-image:
+    linear-gradient(rgba(56, 189, 248, 0.24) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56, 189, 248, 0.24) 1px, transparent 1px);
+  background-size: 48px 48px;
+  transform: perspective(520px) rotateX(68deg);
+  transform-origin: center bottom;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, transparent 92%);
+  animation: splashGridDrift 2.8s linear infinite;
+}
+
+@keyframes splashGridDrift {
+  from { background-position: 0 0; }
+  to { background-position: 0 48px; }
+}
+
+@keyframes splashSpinSlow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes splashSpinCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes splashSpinCCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes splashPulseGlow {
+  0%, 100% { opacity: 0.45; transform: scale(0.92); }
+  50% { opacity: 0.95; transform: scale(1.12); }
+}
+
+@keyframes splashParticleIn {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--p-angle)) translateX(var(--p-dist)) scale(1.2);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--p-angle) + 38deg)) translateX(24px) scale(0.2);
+  }
+}
+
+@keyframes splashLogoEntrance {
+  0% { opacity: 0; transform: scale(0.42) rotate(-22deg); filter: blur(8px); }
+  65% { opacity: 1; transform: scale(1.09) rotate(3deg); filter: blur(0px); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px); }
+}
+
+@keyframes splashSheen {
+  0% { transform: translateX(-140%) skewX(-24deg); opacity: 0; }
+  30% { opacity: 0.9; }
+  70%, 100% { transform: translateX(180%) skewX(-24deg); opacity: 0; }
+}
+
+@keyframes splashWordIn {
+  0% { opacity: 0; transform: translateY(16px) scale(0.94); letter-spacing: 0.52em; filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px); }
+}
+
+@keyframes splashBarIn {
+  0% { opacity: 0; transform: translateY(12px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes splashExit {
+  0% { opacity: 1; transform: scale(1); }
+  32% { opacity: 1; transform: scale(1.035); }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+
+@keyframes splashCoreExit {
+  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+  38% { opacity: 1; transform: scale(1.14); filter: brightness(1.65); }
+  100% { opacity: 0; transform: scale(0.62); filter: brightness(2.2) blur(8px); }
+}
+
+@keyframes splashShockwave {
+  0% {
+    opacity: 0.95;
+    transform: translate(-50%, -50%) scale(0.14);
+    border-width: 5px;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3.2);
+    border-width: 1px;
+  }
+}
+
+@keyframes splashFlareLine {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(0.08) scaleY(2.4);
+  }
+  28% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleX(1.1) scaleY(1.2);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(1.6) scaleY(0.2);
+  }
+}
+
+@keyframes splashBurstRay {
+  0% {
+    opacity: 0.95;
+    transform: rotate(var(--ray-angle)) translateX(28px) scaleX(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--ray-angle)) translateX(52vmin) scaleX(1.35);
+  }
+}
+
+.splash-ring-slow {
+  animation: splashSpinSlow 14s linear infinite;
+}
+
+.splash-ring-cw {
+  animation: splashSpinCW 4.8s linear infinite;
+}
+
+.splash-ring-ccw {
+  animation: splashSpinCCW 3.4s linear infinite;
+}
+
+.splash-pulse-glow {
+  animation: splashPulseGlow 2.1s ease-in-out infinite;
+}
+
+.splash-particle {
+  animation: splashParticleIn 1.3s ease-in infinite;
+}
+
+.splash-logo-tile {
+  animation: splashLogoEntrance 680ms cubic-bezier(0.2, 1.32, 0.34, 1) both;
+}
+
+.splash-sheen {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(224, 242, 254, 0.65) 50%,
+    transparent 100%
+  );
+  animation: splashSheen 1.45s ease-in-out 260ms infinite;
+}
+
+.splash-wordmark {
+  animation: splashWordIn 660ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+.splash-bar-wrap {
+  animation: splashBarIn 540ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+}
+
+.splash-exit {
+  animation: splashExit 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-exit .splash-core {
+  animation: splashCoreExit 480ms cubic-bezier(0.32, 0, 0.24, 1) forwards;
+}
+
+.splash-shockwave {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56vmin;
+  height: 56vmin;
+  border-radius: 9999px;
+  border: 4px solid rgba(186, 230, 253, 0.95);
+  box-shadow:
+    0 0 54px rgba(56, 189, 248, 0.85),
+    inset 0 0 32px rgba(224, 242, 254, 0.5);
+  pointer-events: none;
+  animation: splashShockwave 760ms cubic-bezier(0.12, 0.85, 0.24, 1) forwards;
+}
+
+.splash-shockwave-2 {
+  border-color: rgba(56, 189, 248, 0.72);
+  animation-delay: 110ms;
+  animation-duration: 900ms;
+}
+
+.splash-flare-line {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120vw;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(56, 189, 248, 0.45) 22%,
+    #ffffff 50%,
+    rgba(56, 189, 248, 0.45) 78%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 28px rgba(56, 189, 248, 0.95),
+    0 0 60px rgba(125, 211, 252, 0.65);
+  pointer-events: none;
+  animation: splashFlareLine 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.splash-burst-ray {
+  height: 2px;
+  top: -1px;
+  left: 0;
+  box-shadow: 0 0 12px rgba(125, 211, 252, 0.9);
+  animation: splashBurstRay 620ms cubic-bezier(0.12, 0.85, 0.24, 1) forwards;
+}
+
+/* --- Subtle tactile micro-recoil when main GUI & Play bar slam home --- */
+@keyframes bootStageImpact {
+  0%, 58% { translate: 0 0 0; }
+  64% { translate: 0 3px 0; }
+  69% { translate: 0 -1.5px 0; }
+  74% { translate: 0 1px 0; }
+  80%, 100% { translate: 0 0 0; }
+}
+
+.launcher-assembling .boot-stage-recoil {
+  animation: bootStageImpact 1250ms ease-out both;
+}
+
+/* Diagonal holographic lock-in sheen sweep on panels & Play button */
+@keyframes bootLockSheen {
+  0%, 48% {
+    opacity: 0;
+    translate: -135% 0 0;
+  }
+  62% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    translate: 155% 0 0;
+  }
+}
+
+.boot-sheen-layer {
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(125, 211, 252, 0.14) 44%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(56, 189, 248, 0.12) 56%,
+    transparent 76%
+  );
+}
+
+.launcher-assembling .boot-sheen-chassis {
+  animation: bootLockSheen 1050ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+}
+
+.launcher-assembling .boot-sheen-launch {
+  animation: bootLockSheen 820ms cubic-bezier(0.16, 1, 0.3, 1) 760ms both;
+}
+
+/* --- True-3D Z-Depth + Optical Blur Pull Fly-In Keyframes --- */
+@keyframes bootRailIn {
+  0% {
+    opacity: 0;
+    translate: -380px 30px -260px;
+    rotate: y -46deg;
+    scale: 0.72;
+    filter: blur(10px);
+  }
+  58% {
+    opacity: 1;
+    translate: 14px -2px 18px;
+    rotate: y 5deg;
+    scale: 1.025;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: y 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootBrandIn {
+  0% {
+    opacity: 0;
+    translate: -180px -200px -180px;
+    rotate: -24deg;
+    scale: 0.45;
+    filter: blur(8px);
+  }
+  68% {
+    opacity: 1;
+    translate: 3px 4px 12px;
+    rotate: 4deg;
+    scale: 1.09;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootNavBtnIn {
+  0% {
+    opacity: 0;
+    translate: -270px 32px -160px;
+    rotate: y -38deg;
+    scale: 0.64;
+    filter: blur(7px);
+  }
+  68% {
+    opacity: 1;
+    translate: 10px 0 12px;
+    rotate: y 5deg;
+    scale: 1.04;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: y 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootAccountIn {
+  0% {
+    opacity: 0;
+    translate: -220px 210px -160px;
+    rotate: 18deg;
+    scale: 0.6;
+    filter: blur(8px);
+  }
+  70% {
+    opacity: 1;
+    translate: 6px -6px 10px;
+    rotate: -2.5deg;
+    scale: 1.04;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootChassisIn {
+  0% {
+    opacity: 0;
+    translate: 0 120px -420px;
+    rotate: x 30deg;
+    scale: 0.62;
+    filter: blur(12px);
+    box-shadow: 0 0 0 rgba(56, 189, 248, 0);
+  }
+  58% {
+    opacity: 1;
+    translate: 0 -10px 24px;
+    rotate: x -2.5deg;
+    scale: 1.024;
+    filter: blur(0px);
+    box-shadow:
+      0 34px 85px rgba(0, 0, 0, 0.78),
+      0 0 64px rgba(56, 189, 248, 0.45),
+      0 0 0 1px rgba(186, 230, 253, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: x 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootFromTop {
+  0% {
+    opacity: 0;
+    translate: 0 -260px -140px;
+    rotate: x 34deg;
+    scale: 0.72;
+    filter: blur(8px);
+  }
+  70% {
+    opacity: 1;
+    translate: 0 8px 12px;
+    rotate: x -3.5deg;
+    scale: 1.025;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: x 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootFromLeft {
+  0% {
+    opacity: 0;
+    translate: -350px -30px -160px;
+    rotate: y 34deg;
+    scale: 0.72;
+    filter: blur(9px);
+  }
+  70% {
+    opacity: 1;
+    translate: 12px 0 12px;
+    rotate: y -3.5deg;
+    scale: 1.025;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: y 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootFromRight {
+  0% {
+    opacity: 0;
+    translate: 350px -30px -160px;
+    rotate: y -34deg;
+    scale: 0.72;
+    filter: blur(9px);
+  }
+  70% {
+    opacity: 1;
+    translate: -12px 0 12px;
+    rotate: y 3.5deg;
+    scale: 1.025;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: y 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootCardLeft {
+  0% {
+    opacity: 0;
+    translate: -320px 90px -190px;
+    rotate: -16deg;
+    scale: 0.56;
+    filter: blur(9px);
+  }
+  70% {
+    opacity: 1;
+    translate: 9px -5px 14px;
+    rotate: 2deg;
+    scale: 1.045;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootCardRight {
+  0% {
+    opacity: 0;
+    translate: 320px 90px -190px;
+    rotate: 16deg;
+    scale: 0.56;
+    filter: blur(9px);
+  }
+  70% {
+    opacity: 1;
+    translate: -9px -5px 14px;
+    rotate: -2deg;
+    scale: 1.045;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootFromBR {
+  0% {
+    opacity: 0;
+    translate: 290px 180px -200px;
+    rotate: x -28deg;
+    scale: 0.72;
+    filter: blur(9px);
+  }
+  70% {
+    opacity: 1;
+    translate: -8px -6px 12px;
+    rotate: x 2.5deg;
+    scale: 1.025;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: x 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootLaunchSlam {
+  0% {
+    opacity: 0;
+    translate: 0 240px 260px;
+    rotate: x -34deg;
+    scale: 0.84;
+    filter: blur(8px) brightness(1.45);
+  }
+  62% {
+    opacity: 1;
+    translate: 0 -10px 18px;
+    rotate: x 3.5deg;
+    scale: 1.045;
+    filter: blur(0px) brightness(1.25) drop-shadow(0 0 34px rgba(56, 189, 248, 0.7));
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: x 0deg;
+    scale: 1;
+    filter: blur(0px) brightness(1);
+  }
+}
+
+@keyframes bootLinksIn {
+  0% {
+    opacity: 0;
+    translate: 0 110px -80px;
+    scale: 0.9;
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootMobileTop {
+  0% {
+    opacity: 0;
+    translate: 0 -120px 0;
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    filter: blur(0px);
+  }
+}
+
+@keyframes bootMobileBottom {
+  0% {
+    opacity: 0;
+    translate: 0 120px 0;
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    filter: blur(0px);
+  }
+}
+
+.launcher-assembling .boot-rail {
+  animation: bootRailIn 780ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
+}
+
+.launcher-assembling .boot-brand {
+  animation: bootBrandIn 700ms cubic-bezier(0.2, 1.24, 0.34, 1) 180ms both;
+}
+
+.launcher-assembling .boot-dock-wrap nav button {
+  animation: bootNavBtnIn 640ms cubic-bezier(0.2, 1.22, 0.34, 1) both;
+}
+.launcher-assembling .boot-dock-wrap nav button:nth-child(1) { animation-delay: 230ms; }
+.launcher-assembling .boot-dock-wrap nav button:nth-child(2) { animation-delay: 295ms; }
+.launcher-assembling .boot-dock-wrap nav button:nth-child(3) { animation-delay: 360ms; }
+.launcher-assembling .boot-dock-wrap nav button:nth-child(4) { animation-delay: 425ms; }
+.launcher-assembling .boot-dock-wrap nav button:nth-child(5) { animation-delay: 490ms; }
+
+.launcher-assembling .boot-account {
+  animation: bootAccountIn 700ms cubic-bezier(0.2, 1.2, 0.34, 1) 510ms both;
+}
+
+.launcher-assembling .boot-mobile-top {
+  animation: bootMobileTop 580ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.launcher-assembling .boot-mobile-bottom {
+  animation: bootMobileBottom 580ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
+}
+
+.launcher-assembling .boot-chassis {
+  animation: bootChassisIn 780ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+  perspective: 1400px;
+  transform-style: preserve-3d;
+  overflow: visible;
+}
+
+.launcher-assembling .boot-scroll-stage,
+.launcher-assembling .boot-profiles-grid {
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+.launcher-assembling .boot-from-top {
+  animation: bootFromTop 680ms cubic-bezier(0.2, 1.2, 0.34, 1) 230ms both;
+}
+
+.launcher-assembling .boot-from-left {
+  animation: bootFromLeft 720ms cubic-bezier(0.2, 1.18, 0.34, 1) 300ms both;
+}
+
+.launcher-assembling .boot-from-right {
+  animation: bootFromRight 700ms cubic-bezier(0.2, 1.18, 0.34, 1) 370ms both;
+}
+
+.launcher-assembling .boot-card-l {
+  animation: bootCardLeft 680ms cubic-bezier(0.2, 1.22, 0.34, 1) both;
+}
+
+.launcher-assembling .boot-card-r {
+  animation: bootCardRight 680ms cubic-bezier(0.2, 1.22, 0.34, 1) both;
+}
+
+.launcher-assembling .boot-from-br {
+  animation: bootFromBR 720ms cubic-bezier(0.2, 1.18, 0.34, 1) 540ms both;
+}
+
+.launcher-assembling .boot-launch {
+  animation: bootLaunchSlam 760ms cubic-bezier(0.18, 1.24, 0.3, 1) 640ms both;
+}
+
+.launcher-assembling .boot-links {
+  animation: bootLinksIn 600ms cubic-bezier(0.16, 1, 0.3, 1) 790ms both;
+}
+
+/* --- Splash tactical lock-on brackets & split-letter reveal --- */
+.splash-bracket {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: rgba(125, 211, 252, 0.65);
+  border-style: solid;
+  pointer-events: none;
+  transition: transform 320ms cubic-bezier(0.18, 1.32, 0.32, 1), border-color 260ms ease, filter 260ms ease;
+}
+.splash-bracket-tl { top: -8px; left: -8px; border-width: 2px 0 0 2px; border-top-left-radius: 5px; }
+.splash-bracket-tr { top: -8px; right: -8px; border-width: 2px 2px 0 0; border-top-right-radius: 5px; }
+.splash-bracket-bl { bottom: -8px; left: -8px; border-width: 0 0 2px 2px; border-bottom-left-radius: 5px; }
+.splash-bracket-br { bottom: -8px; right: -8px; border-width: 0 2px 2px 0; border-bottom-right-radius: 5px; }
+
+.splash-bracket-locked {
+  border-color: #ffffff;
+  filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.95));
+}
+.splash-bracket-tl.splash-bracket-locked { transform: translate(10px, 10px); }
+.splash-bracket-tr.splash-bracket-locked { transform: translate(-10px, 10px); }
+.splash-bracket-bl.splash-bracket-locked { transform: translate(10px, -10px); }
+.splash-bracket-br.splash-bracket-locked { transform: translate(-10px, -10px); }
+
+@keyframes splashLetterIn {
+  0% {
+    opacity: 0;
+    translate: 0 22px -120px;
+    rotate: x 42deg;
+    scale: 0.62;
+    filter: blur(8px);
+  }
+  70% {
+    opacity: 1;
+    translate: 0 -3px 8px;
+    rotate: x -4deg;
+    scale: 1.06;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0 0;
+    rotate: x 0deg;
+    scale: 1;
+    filter: blur(0px);
+  }
+}
+
+.splash-letter {
+  animation: splashLetterIn 640ms cubic-bezier(0.2, 1.24, 0.34, 1) both;
+}
+
+.splash-subword {
+  animation: splashBarIn 580ms cubic-bezier(0.16, 1, 0.3, 1) 360ms both;
+}
+
+/* --- Main panel holographic corner lock-on brackets during assembly --- */
+.boot-corner-bracket {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: rgba(186, 230, 253, 0.95);
+  border-style: solid;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 20;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.9));
+}
+.boot-cb-tl { top: -2px; left: -2px; border-width: 2.5px 0 0 2.5px; border-top-left-radius: 16px; }
+.boot-cb-tr { top: -2px; right: -2px; border-width: 2.5px 2.5px 0 0; border-top-right-radius: 16px; }
+.boot-cb-bl { bottom: -2px; left: -2px; border-width: 0 0 2.5px 2.5px; border-bottom-left-radius: 16px; }
+.boot-cb-br { bottom: -2px; right: -2px; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 16px; }
+
+@keyframes bootCornerTL {
+  0% { opacity: 0; translate: -26px -26px 0; }
+  36% { opacity: 1; translate: 2px 2px 0; }
+  62% { opacity: 0.95; translate: 0 0 0; }
+  100% { opacity: 0; translate: 0 0 0; }
+}
+@keyframes bootCornerTR {
+  0% { opacity: 0; translate: 26px -26px 0; }
+  36% { opacity: 1; translate: -2px 2px 0; }
+  62% { opacity: 0.95; translate: 0 0 0; }
+  100% { opacity: 0; translate: 0 0 0; }
+}
+@keyframes bootCornerBL {
+  0% { opacity: 0; translate: -26px 26px 0; }
+  36% { opacity: 1; translate: 2px -2px 0; }
+  62% { opacity: 0.95; translate: 0 0 0; }
+  100% { opacity: 0; translate: 0 0 0; }
+}
+@keyframes bootCornerBR {
+  0% { opacity: 0; translate: 26px 26px 0; }
+  36% { opacity: 1; translate: -2px -2px 0; }
+  62% { opacity: 0.95; translate: 0 0 0; }
+  100% { opacity: 0; translate: 0 0 0; }
+}
+
+.launcher-assembling .boot-cb-tl { animation: bootCornerTL 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
+.launcher-assembling .boot-cb-tr { animation: bootCornerTR 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
+.launcher-assembling .boot-cb-bl { animation: bootCornerBL 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
+.launcher-assembling .boot-cb-br { animation: bootCornerBR 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
+
 @media (prefers-reduced-motion: reduce) {
   .float-a,
   .float-b,
   .void-float-1,
   .void-float-2,
-  .void-float-3 {
+  .void-float-3,
+  .splash-grid,
+  .splash-ring-slow,
+  .splash-ring-cw,
+  .splash-ring-ccw,
+  .splash-pulse-glow,
+  .splash-particle,
+  .splash-logo-tile,
+  .splash-sheen,
+  .splash-wordmark,
+  .splash-letter,
+  .splash-subword,
+  .splash-bar-wrap,
+  .splash-exit,
+  .splash-exit .splash-core,
+  .splash-shockwave,
+  .splash-flare-line,
+  .splash-burst-ray,
+  .launcher-assembling .boot-stage-recoil,
+  .launcher-assembling .boot-sheen-chassis,
+  .launcher-assembling .boot-sheen-launch,
+  .launcher-assembling .boot-cb-tl,
+  .launcher-assembling .boot-cb-tr,
+  .launcher-assembling .boot-cb-bl,
+  .launcher-assembling .boot-cb-br,
+  .launcher-assembling .boot-rail,
+  .launcher-assembling .boot-brand,
+  .launcher-assembling .boot-dock-wrap nav button,
+  .launcher-assembling .boot-account,
+  .launcher-assembling .boot-mobile-top,
+  .launcher-assembling .boot-mobile-bottom,
+  .launcher-assembling .boot-chassis,
+  .launcher-assembling .boot-from-top,
+  .launcher-assembling .boot-from-left,
+  .launcher-assembling .boot-from-right,
+  .launcher-assembling .boot-card-l,
+  .launcher-assembling .boot-card-r,
+  .launcher-assembling .boot-from-br,
+  .launcher-assembling .boot-launch,
+  .launcher-assembling .boot-links {
     animation: none !important;
   }
 
