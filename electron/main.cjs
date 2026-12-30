@@ -168,6 +168,225 @@ function requiredJavaForVersion(mcVersion) {
   return 8;
 }
 
+function getJavaMajorAtPath(javaBin) {
+  return new Promise((resolve) => {
+    execFile(javaBin, ['-version'], { timeout: 6000 }, (_err, stdout, stderr) => {
+      const output = `${stdout || ''}\n${stderr || ''}`;
+      const m = output.match(/version "(\d+)(?:\.(\d+))?/i);
+      if (!m) {
+        resolve(null);
+        return;
+      }
+      const first = Number(m[1]);
+      const major = first === 1 && m[2] ? Number(m[2]) : first;
+      resolve(Number.isFinite(major) ? major : null);
+    });
+  });
+}
+
+function findJavaExecutable(dir, depth = 0) {
+  if (depth > 4 || !fs.existsSync(dir)) return null;
+  const binName = process.platform === 'win32' ? 'java.exe' : 'java';
+  const direct = path.join(dir, 'bin', binName);
+  if (fs.existsSync(direct)) return direct;
+  try {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const found = findJavaExecutable(path.join(dir, entry.name), depth + 1);
+      if (found) return found;
+    }
+  } catch {
+    // ignore unreadable dirs
+  }
+  return null;
+}
+
+function downloadFileWithRedirects(url, destPath, allowedHosts, onProgress, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 6) {
+      reject(new Error('Zbyt wiele przekierowań podczas pobierania Java.'));
+      return;
+    }
+    if (!isAllowedHost(url, allowedHosts)) {
+      reject(new Error('Zablokowano pobieranie Java z nieznanego hosta.'));
+      return;
+    }
+    const tmpPath = `${destPath}.part`;
+    const file = fs.createWriteStream(tmpPath);
+    const req = https.get(
+      url,
+      {
+        timeout: 60000,
+        headers: { 'User-Agent': 'AmetystLauncher/1.0 (desktop)' },
+      },
+      (res) => {
+        if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          file.close();
+          fs.unlink(tmpPath, () => {});
+          downloadFileWithRedirects(res.headers.location, destPath, allowedHosts, onProgress, redirects + 1).then(resolve, reject);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          file.close();
+          fs.unlink(tmpPath, () => {});
+          reject(new Error(`Nie udało się pobrać Java (HTTP ${res.statusCode}).`));
+          return;
+        }
+        const total = Number(res.headers['content-length'] || 0);
+        let received = 0;
+        let lastPct = -1;
+        res.on('data', (chunk) => {
+          received += chunk.length;
+          if (total > 0 && typeof onProgress === 'function') {
+            const pct = Math.min(100, Math.round((received / total) * 100));
+            if (pct !== lastPct && (pct % 5 === 0 || pct === 100)) {
+              lastPct = pct;
+              onProgress(pct, received, total);
+            }
+          }
+        });
+        res.pipe(file);
+        file.on('finish', () => {
+          file.close(() => {
+            fs.rename(tmpPath, destPath, (err) => {
+              if (err) reject(err);
+              else resolve(destPath);
+            });
+          });
+        });
+      },
+    );
+    req.on('timeout', () => {
+      file.close();
+      fs.unlink(tmpPath, () => {});
+      req.destroy(new Error('Przekroczono czas pobierania Java.'));
+    });
+    req.on('error', (err) => {
+      file.close();
+      fs.unlink(tmpPath, () => {});
+      reject(err);
+    });
+  });
+}
+
+function extractJavaArchive(archivePath, targetDir) {
+  return new Promise((resolve, reject) => {
+    fs.mkdirSync(targetDir, { recursive: true });
+    if (process.platform === 'win32') {
+      execFile(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${targetDir.replace(/'/g, "''")}' -Force`,
+        ],
+        { timeout: 180000 },
+        (err) => {
+          if (err) reject(err);
+          else resolve();
+        },
+      );
+    } else {
+      execFile('tar', ['-xzf', archivePath, '-C', targetDir], { timeout: 180000 }, (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    }
+  });
+}
+
+async function ensureJavaForVersion(minJava, root, send) {
+  const sysMajor = await detectJavaMajor();
+  if (sysMajor && sysMajor >= minJava) {
+    return { javaPath: null, major: sysMajor, managed: false };
+  }
+
+  const runtimeDir = path.join(root, 'runtime', `java-${minJava}`);
+  const existing = findJavaExecutable(runtimeDir);
+  if (existing) {
+    const existingMajor = await getJavaMajorAtPath(existing);
+    if (existingMajor && existingMajor >= minJava) {
+      return { javaPath: existing, major: existingMajor, managed: true };
+    }
+  }
+
+  const platform =
+    process.platform === 'win32'
+      ? 'windows'
+      : process.platform === 'darwin'
+        ? 'mac'
+        : 'linux';
+  const arch = process.arch === 'arm64' ? 'aarch64' : 'x64';
+  const ext = platform === 'windows' ? 'zip' : 'tar.gz';
+  const url = `https://api.adoptium.net/v3/binary/latest/${minJava}/ga/${platform}/${arch}/jre/hotspot/normal/eclipse`;
+
+  send('singularity:log', {
+    level: 'INFO',
+    source: 'Java',
+    message: sysMajor
+      ? `Systemowa Java ${sysMajor} jest za stara — pobieram automatycznie Eclipse Temurin Java ${minJava}...`
+      : `Brak Java w systemie — pobieram automatycznie Eclipse Temurin Java ${minJava}...`,
+  });
+  send('singularity:progress', {
+    stage: `Pobieranie Java ${minJava} (Eclipse Temurin)...`,
+    percent: 20,
+    running: false,
+  });
+
+  const archivePath = path.join(root, 'runtime', `temurin-jre-${minJava}-${platform}-${arch}.${ext}`);
+  fs.mkdirSync(path.dirname(archivePath), { recursive: true });
+  const allowedHosts = [
+    'api.adoptium.net',
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+  ];
+
+  try {
+    await downloadFileWithRedirects(url, archivePath, allowedHosts, (pct) => {
+      send('singularity:progress', {
+        stage: `Pobieranie Java ${minJava}: ${pct}%`,
+        percent: 20 + Math.round(pct * 0.14),
+        running: false,
+      });
+    });
+
+    send('singularity:progress', {
+      stage: `Rozpakowywanie Java ${minJava}...`,
+      percent: 35,
+      running: false,
+    });
+    fs.rmSync(runtimeDir, { recursive: true, force: true });
+    await extractJavaArchive(archivePath, runtimeDir);
+
+    const installedBin = findJavaExecutable(runtimeDir);
+    if (!installedBin) {
+      throw new Error(`Nie znaleziono pliku wykonywalnego Java po rozpakowaniu w ${runtimeDir}.`);
+    }
+    if (process.platform !== 'win32') {
+      try {
+        fs.chmodSync(installedBin, 0o755);
+      } catch {
+        // ignore chmod errors
+      }
+    }
+    const installedMajor = (await getJavaMajorAtPath(installedBin)) || minJava;
+    send('singularity:log', {
+      level: 'INFO',
+      source: 'Java',
+      message: `Pobrano i zainstalowano lokalnie Java ${installedMajor} (${installedBin}).`,
+    });
+    return { javaPath: installedBin, major: installedMajor, managed: true };
+  } finally {
+    try {
+      if (fs.existsSync(archivePath)) fs.unlinkSync(archivePath);
+    } catch {
+      // ignore cleanup error
+    }
+  }
+}
+
 function stripLegacyVoidPackFromOptions(instanceDir) {
   const optionsPath = path.join(instanceDir, 'options.txt');
   if (!fs.existsSync(optionsPath)) return;
@@ -438,15 +657,50 @@ function applySodiumFpsConfig(instanceDir) {
   }
 }
 
-function syncVoidClientBoostFlag(instanceDir, fpsBoostEnabled) {
+function syncVoidClientBoostFlag(
+  instanceDir,
+  fpsBoostEnabled,
+  classicEscGui = false,
+  auroraSky = true,
+  killAnimation = 'amethyst_burst',
+  genieAnimations = true,
+) {
   try {
     const cfgDir = path.join(instanceDir, 'config');
+    fs.mkdirSync(cfgDir, { recursive: true });
     const cfgPath = path.join(cfgDir, 'void-client.json');
-    if (!fs.existsSync(cfgPath)) return;
-    const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-    if (raw && typeof raw === 'object' && raw.fpsBoostEnabled !== Boolean(fpsBoostEnabled)) {
-      raw.fpsBoostEnabled = Boolean(fpsBoostEnabled);
-      fs.writeFileSync(cfgPath, JSON.stringify(raw, null, 2), 'utf8');
+    const raw = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, 'utf8')) : {};
+    if (raw && typeof raw === 'object') {
+      const nextBoost = Boolean(fpsBoostEnabled);
+      const nextReplaceEsc = !Boolean(classicEscGui);
+      const nextAurora = Boolean(auroraSky);
+      const nextGenie = Boolean(genieAnimations);
+      const validKill = new Set(['none', 'amethyst_burst', 'lightning', 'particles', 'shockwave', 'dissolve']);
+      const nextKill = typeof killAnimation === 'string' && validKill.has(killAnimation) ? killAnimation : 'amethyst_burst';
+      let changed = false;
+      if (raw.fpsBoostEnabled !== nextBoost) {
+        raw.fpsBoostEnabled = nextBoost;
+        changed = true;
+      }
+      if (raw.replaceEscMenu !== nextReplaceEsc) {
+        raw.replaceEscMenu = nextReplaceEsc;
+        changed = true;
+      }
+      if (raw.auroraSky !== nextAurora) {
+        raw.auroraSky = nextAurora;
+        changed = true;
+      }
+      if (raw.killAnimation !== nextKill) {
+        raw.killAnimation = nextKill;
+        changed = true;
+      }
+      if (raw.genieAnimations !== nextGenie) {
+        raw.genieAnimations = nextGenie;
+        changed = true;
+      }
+      if (changed || !fs.existsSync(cfgPath)) {
+        fs.writeFileSync(cfgPath, JSON.stringify(raw, null, 2), 'utf8');
+      }
     }
   } catch {
     // ignore json sync issues
@@ -862,11 +1116,13 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       profileId,
       enableVoidGui,
       enableFpsBoost,
+      classicEscGui,
       cosmetics,
       voidModBundleBase64,
     } = payload || {};
 
     const fpsBoostActive = enableFpsBoost !== false;
+    const useClassicEsc = classicEscGui === true;
     const safeVersion =
       typeof version === 'string' && /^[0-9a-zA-Z._-]{2,24}$/.test(version) ? version : '1.21.4';
     const safeVersionType = versionType === 'snapshot' ? 'snapshot' : 'release';
@@ -936,22 +1192,17 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
           ? ensureQuiltProfile(safeVersion, root)
           : Promise.resolve(null);
 
-    const [javaMajor, customVersionId] = await Promise.all([detectJavaMajor(), loaderPromise]);
     const minJava = requiredJavaForVersion(safeVersion);
-    if (!javaMajor) {
-      throw new Error(
-        `Nie wykryto Java w systemie. Zainstaluj Java ${minJava} (Adoptium Temurin), aby uruchomić Minecraft ${safeVersion}.`,
-      );
-    }
-    if (javaMajor < minJava) {
-      throw new Error(
-        `Wykryto Java ${javaMajor}, a Minecraft ${safeVersion} wymaga co najmniej Java ${minJava}.`,
-      );
-    }
+    const [javaInfo, customVersionId] = await Promise.all([
+      ensureJavaForVersion(minJava, root, send),
+      loaderPromise,
+    ]);
     send('singularity:log', {
       level: 'INFO',
       source: 'Java',
-      message: `Wykryto Java ${javaMajor} (wymagane >= ${minJava} dla ${safeVersion}).`,
+      message: javaInfo.managed
+        ? `Używam automatycznie pobranej Java ${javaInfo.major} (wymagane >= ${minJava} dla ${safeVersion}).`
+        : `Wykryto Java ${javaInfo.major} (wymagane >= ${minJava} dla ${safeVersion}).`,
     });
     if (safeLoader === 'forge' || safeLoader === 'neoforge') {
       send('singularity:log', {
@@ -1350,8 +1601,15 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       });
     }
 
-    // Keep in-game VOID CLIENT badge & cosmetics synced with the launcher
-    syncVoidClientBoostFlag(instanceDir, fpsBoostActive);
+    // Keep in-game VOID CLIENT badge, aurora sky, kill animation, genie animations & cosmetics synced with the launcher
+    syncVoidClientBoostFlag(
+      instanceDir,
+      fpsBoostActive,
+      useClassicEsc,
+      payload?.auroraSky !== false,
+      payload?.killAnimation || 'amethyst_burst',
+      payload?.genieAnimations !== false,
+    );
     if (syncVoidCosmetics(instanceDir, cosmetics)) {
       send('singularity:log', {
         level: 'INFO',
@@ -1375,6 +1633,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
         max: `${safeRam}G`,
         min: `${Math.min(1, safeRam)}G`,
       },
+      ...(javaInfo.javaPath ? { javaPath: javaInfo.javaPath } : {}),
     };
 
     const userTokens =
@@ -1393,16 +1652,24 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
           '-XX:+UnlockExperimentalVMOptions',
           '-XX:+UseG1GC',
           '-XX:+ParallelRefProcEnabled',
-          '-XX:MaxGCPauseMillis=100',
+          '-XX:MaxGCPauseMillis=50',
           '-XX:+DisableExplicitGC',
-          '-XX:G1NewSizePercent=20',
-          '-XX:G1MaxNewSizePercent=35',
+          '-XX:+UseStringDeduplication',
+          '-XX:G1NewSizePercent=25',
+          '-XX:G1MaxNewSizePercent=40',
           '-XX:G1HeapRegionSize=8M',
           '-XX:G1ReservePercent=15',
+          '-XX:G1HeapWastePercent=5',
           '-XX:G1MixedGCCountTarget=4',
-          '-XX:InitiatingHeapOccupancyPercent=20',
+          '-XX:InitiatingHeapOccupancyPercent=15',
+          '-XX:SurvivorRatio=32',
           '-XX:+PerfDisableSharedMem',
-          ...(safeLoader === 'fabric' ? ['-Dmodernfix.mixin.perf.dynamic_resources=true'] : []),
+          ...(safeLoader === 'fabric'
+            ? [
+                '-Dmodernfix.mixin.perf.dynamic_resources=true',
+                '-Dsodium.checks.issue2561=false',
+              ]
+            : []),
         ]
       : [];
     // Deduplicate flags cleanly so user defaults don't duplicate our tuned flags

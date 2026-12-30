@@ -55,7 +55,7 @@ public final class VoidModsScreen extends Screen {
     ) {}
 
     public VoidModsScreen(Screen parent) {
-        super(Text.literal("VOID · Mody"));
+        super(Text.literal("AMETYST · Mod Menu"));
         this.parent = parent;
         this.modMenuLoaded = FabricLoader.getInstance().isModLoaded("modmenu");
         loadMods();
@@ -130,6 +130,7 @@ public final class VoidModsScreen extends Screen {
     @Override
     protected void init() {
         this.clearChildren();
+        VoidWidgets.markScreenOpen();
         int pad = Math.max(14, Math.min(26, this.width / 24));
         int panelW = Math.min(620, this.width - pad * 2);
         int startX = (this.width - panelW) / 2;
@@ -310,7 +311,7 @@ public final class VoidModsScreen extends Screen {
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
-        ctx.fillGradient(0, 0, this.width, this.height, 0x72020612, 0xB402050D);
+        ctx.fillGradient(0, 0, this.width, this.height, 0x720B0714, 0xB406030D);
     }
 
     @Override
@@ -318,7 +319,7 @@ public final class VoidModsScreen extends Screen {
         super.render(ctx, mouseX, mouseY, delta);
 
         // Header
-        String title = "VOID  ·  Mody";
+        String title = "AMETYST  ·  Mod Menu";
         int titleW = Math.round(this.textRenderer.getWidth(title) * 1.25f);
         String badgeTxt = filtered.size() + (showApiMods ? " z API" : " modów");
         int badgeW = this.textRenderer.getWidth(badgeTxt) + 12;
@@ -326,12 +327,12 @@ public final class VoidModsScreen extends Screen {
         int hx = (this.width - totalHW) / 2;
         int hy = 12 + VoidWidgets.floatOffset(0.2f, 0.8f);
         VoidWidgets.drawScaledText(ctx, this.textRenderer, title, hx, hy, 1.25f, 0xFFFFFFFF, true);
-        VoidWidgets.drawGlassPanelAlpha(ctx, hx + titleW + 8, hy - 1, badgeW, 13, 0xCC0E223D, 0xDC040914, VoidWidgets.VOID_EXTRUDE, 0x9938BDF8, 0x2038BDF8, 1, false, VoidClientMod.CONFIG.guiOpacity);
-        ctx.drawText(this.textRenderer, badgeTxt, hx + titleW + 14, hy + 2, 0xFF7DD3FC, false);
+        VoidWidgets.drawGlassPanelAlpha(ctx, hx + titleW + 8, hy - 1, badgeW, 13, 0xCC1B122B, 0xDC0C0815, VoidWidgets.VOID_EXTRUDE, 0x99C4B5FD, 0x20C4B5FD, 1, false, VoidClientMod.CONFIG.guiOpacity);
+        ctx.drawText(this.textRenderer, badgeTxt, hx + titleW + 14, hy + 2, 0xFFD8CBFF, false);
 
         // Obsidian glass search bar
-        int sRim = searchFocused ? 0xCC7DD3FC : 0x6638BDF8;
-        VoidWidgets.drawGlassPanelAlpha(ctx, searchX, searchY, searchW, searchH, 0xD80A1729, 0xE6040914, VoidWidgets.VOID_EXTRUDE, sRim, 0x1A38BDF8, 2, true, VoidClientMod.CONFIG.guiOpacity);
+        int sRim = searchFocused ? 0xCCC4B5FD : 0x66C4B5FD;
+        VoidWidgets.drawGlassPanelAlpha(ctx, searchX, searchY, searchW, searchH, 0xD8140D22, 0xE60B0714, VoidWidgets.VOID_EXTRUDE, sRim, 0x1AC4B5FD, 2, true, VoidClientMod.CONFIG.guiOpacity);
         boolean blink = searchFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L);
         String displayQuery = query.isEmpty()
             ? (searchFocused && blink ? "|" : "Szukaj moda...")
@@ -347,19 +348,19 @@ public final class VoidModsScreen extends Screen {
             ModEntry m = filtered.get(i);
             boolean sel = i == selectedIdx;
             boolean hov = mouseX >= listX && mouseX <= listX + listW && mouseY >= Math.max(listY, ry) && mouseY <= Math.min(listY + listH, ry + ROW_H);
-            int top = sel ? 0xEE133054 : (hov ? VoidWidgets.VOID_TOP_HOVER : VoidWidgets.VOID_TOP);
-            int bot = sel ? 0xF2061124 : (hov ? VoidWidgets.VOID_BOT_HOVER : VoidWidgets.VOID_BOT);
-            int rim = sel ? 0xFFE0F2FE : (hov ? 0xBB38BDF8 : 0x5538BDF8);
-            int halo = sel ? 0x3838BDF8 : 0x1238BDF8;
+            int top = sel ? 0xEE2A1B44 : (hov ? VoidWidgets.VOID_TOP_HOVER : VoidWidgets.VOID_TOP);
+            int bot = sel ? 0xF2150E24 : (hov ? VoidWidgets.VOID_BOT_HOVER : VoidWidgets.VOID_BOT);
+            int rim = sel ? 0xFFEDE9FE : (hov ? 0xBBC4B5FD : 0x58A78BFA);
+            int halo = sel ? 0x38C4B5FD : 0x12C4B5FD;
             VoidWidgets.drawGlassPanelAlpha(ctx, listX, ry, listW - 6, ROW_H, top, bot, VoidWidgets.VOID_EXTRUDE, rim, halo, 1, sel || hov, VoidClientMod.CONFIG.guiOpacity);
 
             int maxNameW = Math.max(40, listW - 76);
             String shortName = clipText(m.name, maxNameW);
-            ctx.drawTextWithShadow(this.textRenderer, shortName, listX + 8, ry + 5, m.id.equals("void_client") ? 0xFF7DD3FC : 0xFFFFFFFF);
+            ctx.drawTextWithShadow(this.textRenderer, shortName, listX + 8, ry + 5, m.id.equals("void_client") ? 0xFFD8CBFF : 0xFFFFFFFF);
 
             String verTxt = clipText(m.version, 52);
             int vw = this.textRenderer.getWidth(verTxt);
-            ctx.drawText(this.textRenderer, verTxt, listX + listW - 14 - vw, ry + 5, 0xFF7DD3FC, false);
+            ctx.drawText(this.textRenderer, verTxt, listX + listW - 14 - vw, ry + 5, 0xFFD8CBFF, false);
 
             String sub = !m.description.isEmpty() ? m.description : m.id;
             ctx.drawText(this.textRenderer, clipText(sub, listW - 24), listX + 8, ry + 17, 0xFF94A3B8, false);
@@ -374,12 +375,12 @@ public final class VoidModsScreen extends Screen {
             int thumbH = Math.max(18, Math.round(listH * (listH / (float) contentH)));
             int maxScroll = Math.max(1, contentH - listH);
             int thumbY = listY + Math.round((listH - thumbH) * (scrollPx / (float) maxScroll));
-            ctx.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xAA7DD3FC);
+            ctx.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0xAAD8CBFF);
         }
 
         // Right glass detail panel
         if (detailW > 0) {
-            VoidWidgets.drawGlassPanelAlpha(ctx, detailX, detailY, detailW, detailH, 0xD80A1729, 0xEC040914, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1E38BDF8, 2, true, VoidClientMod.CONFIG.guiOpacity);
+            VoidWidgets.drawGlassPanelAlpha(ctx, detailX, detailY, detailW, detailH, 0xD8140D22, 0xEC0B0714, VoidWidgets.VOID_EXTRUDE, 0x88C4B5FD, 0x1EA78BFA, 2, true, VoidClientMod.CONFIG.guiOpacity);
             if (!filtered.isEmpty() && selectedIdx >= 0 && selectedIdx < filtered.size()) {
                 ModEntry sel = filtered.get(selectedIdx);
                 int tx = detailX + 12;
@@ -388,7 +389,7 @@ public final class VoidModsScreen extends Screen {
 
                 ctx.drawTextWithShadow(this.textRenderer, clipText(sel.name, tw), tx, ty, 0xFFFFFFFF);
                 ty += 12;
-                ctx.drawText(this.textRenderer, "v" + clipText(sel.version, tw - 8), tx, ty, 0xFF7DD3FC, false);
+                ctx.drawText(this.textRenderer, "v" + clipText(sel.version, tw - 8), tx, ty, 0xFFD8CBFF, false);
                 ty += 11;
                 ctx.drawText(this.textRenderer, "ID: " + clipText(sel.id, tw - 20), tx, ty, 0xFF64748B, false);
                 ty += 13;
@@ -402,7 +403,7 @@ public final class VoidModsScreen extends Screen {
                     ty += 12;
                 }
 
-                ctx.fill(tx, ty + 2, tx + tw, ty + 3, 0x3338BDF8);
+                ctx.fill(tx, ty + 2, tx + tw, ty + 3, 0x33C4B5FD);
                 ty += 9;
 
                 String desc = sel.description.isEmpty() ? "Brak opisu w pliku moda." : sel.description;

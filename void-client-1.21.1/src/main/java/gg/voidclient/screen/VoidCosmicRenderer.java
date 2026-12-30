@@ -1,5 +1,6 @@
 package gg.voidclient.screen;
 
+import gg.voidclient.VoidClientMod;
 import net.minecraft.client.gui.DrawContext;
 
 import java.util.Random;
@@ -40,13 +41,26 @@ public final class VoidCosmicRenderer {
         float py = ((mouseY / (float) Math.max(1, height)) - 0.5f) * 10f;
 
         // Deep void background gradient
-        ctx.fillGradient(0, 0, width, height, 0xFF010308, 0xFF030B17);
+        ctx.fillGradient(0, 0, width, height, 0xFF07050C, 0xFF120B21);
+        // Violet + soft emerald aurora borealis sky curtains
+        if (VoidClientMod.CONFIG.auroraSky) {
+            int bands = 14;
+            for (int i = 0; i < bands; i++) {
+                double phase = t * 0.42 + i * 0.65;
+                int bx = (int) ((i / (double) bands) * width + Math.sin(phase) * 24 - px * 0.08f);
+                int bw = Math.max(24, width / 8);
+                int bh = (int) (height * (0.42 + 0.16 * Math.sin(phase * 1.3)));
+                int col = (i % 3 == 0) ? 0x1634D399 : (i % 3 == 1 ? 0x1DA78BFA : 0x19C084FC);
+                ctx.fillGradient(bx - bw / 2, 0, bx + bw / 2, bh, col, 0x00000000);
+            }
+        }
+
 
         // Smooth layered diagonal teal/cyan nebula clouds matching the preview
-        drawGlowDisc(ctx, (int) (width * 0.16f - px * 0.12f), (int) (height * 0.74f), Math.max(110, width / 3), 0x1E0D9488);
-        drawGlowDisc(ctx, (int) (width * 0.30f - px * 0.10f), (int) (height * 0.62f), Math.max(85, width / 4), 0x1414B8A6);
-        drawGlowDisc(ctx, (int) (width * 0.80f - px * 0.16f), (int) (height * 0.36f), Math.max(115, width / 3), 0x220284C7);
-        drawGlowDisc(ctx, (int) (width * 0.68f - px * 0.14f), (int) (height * 0.52f), Math.max(90, width / 4), 0x160EA5E9);
+        drawGlowDisc(ctx, (int) (width * 0.16f - px * 0.12f), (int) (height * 0.74f), Math.max(110, width / 3), 0x207C3AED);
+        drawGlowDisc(ctx, (int) (width * 0.30f - px * 0.10f), (int) (height * 0.62f), Math.max(85, width / 4), 0x18A855F7);
+        drawGlowDisc(ctx, (int) (width * 0.80f - px * 0.16f), (int) (height * 0.36f), Math.max(115, width / 3), 0x24C084FC);
+        drawGlowDisc(ctx, (int) (width * 0.68f - px * 0.14f), (int) (height * 0.52f), Math.max(90, width / 4), 0x1A8B5CF6);
 
         // Twinkling parallax stars & crisp 4-point cross sparkles
         for (int i = 0; i < STAR_COUNT; i++) {
@@ -54,14 +68,14 @@ public final class VoidCosmicRenderer {
             float sy = (STAR_Y[i] * height - py * STAR_DEPTH[i] + height) % height;
             double twinkle = 0.38 + 0.62 * Math.sin(t * (0.95 + STAR_DEPTH[i] * 1.65) + STAR_PHASE[i]);
             int alpha = Math.max(26, Math.min(255, (int) (twinkle * 240 * STAR_DEPTH[i])));
-            int rgb = STAR_CYAN[i] ? 0xBAE6FD : 0xFFFFFF;
+            int rgb = STAR_CYAN[i] ? 0xE9D5FF : 0xFFFFFF;
             int col = (alpha << 24) | rgb;
             int ix = (int) sx;
             int iy = (int) sy;
             int sz = STAR_SIZE[i];
             ctx.fill(ix, iy, ix + sz, iy + sz, col);
             if (STAR_SPARKLE[i]) {
-                int spCol = ((alpha / 2) << 24) | 0x7DD3FC;
+                int spCol = ((alpha / 2) << 24) | 0xC4B5FD;
                 ctx.fill(ix - 2, iy, ix + sz + 2, iy + 1, spCol);
                 ctx.fill(ix, iy - 2, ix + 1, iy + sz + 2, spCol);
             }
@@ -72,20 +86,20 @@ public final class VoidCosmicRenderer {
         int cy = (int) (height * 0.25f - py * 0.22f);
         int baseR = Math.max(22, Math.min(36, Math.min(width, height) / 9));
 
-        drawGlowDisc(ctx, cx, cy, baseR + 36, 0x2238BDF8);
-        drawGlowDisc(ctx, cx, cy, baseR + 18, 0x3C7DD3FC);
-        drawGlowDisc(ctx, cx, cy, baseR + 8, 0x62BAE6FD);
+        drawGlowDisc(ctx, cx, cy, baseR + 36, 0x24A78BFA);
+        drawGlowDisc(ctx, cx, cy, baseR + 18, 0x3EC4B5FD);
+        drawGlowDisc(ctx, cx, cy, baseR + 8, 0x62E9D5FF);
 
         // Swirling dual glowing luminous accretion arcs
         double rot = t * 0.85;
-        drawArcRing(ctx, cx, cy, baseR + 3, 2, 0xD838BDF8, rot);
-        drawArcRing(ctx, cx, cy, baseR + 1, 2, 0xF0BAE6FD, -rot * 0.72);
+        drawArcRing(ctx, cx, cy, baseR + 3, 2, 0xD8A78BFA, rot);
+        drawArcRing(ctx, cx, cy, baseR + 1, 2, 0xF0E9D5FF, -rot * 0.72);
         drawArcRing(ctx, cx, cy, baseR, 2, 0xFFFFFFFF, rot * 0.40);
         // Subtle inner crescent swirl matching the preview icon
-        drawArcRing(ctx, cx + 1, cy, baseR - 1, 1, 0xCC7DD3FC, -rot * 0.5 + 1.6);
+        drawArcRing(ctx, cx + 1, cy, baseR - 1, 1, 0xCCC4B5FD, -rot * 0.5 + 1.6);
 
         // Pure pitch-black event horizon center
-        fillCircle(ctx, cx, cy, baseR - 2, 0xFF010206);
+        fillCircle(ctx, cx, cy, baseR - 2, 0xFF0A0612);
     }
 
     private static void drawGlowDisc(DrawContext ctx, int cx, int cy, int r, int color) {

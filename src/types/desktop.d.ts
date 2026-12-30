@@ -13,6 +13,10 @@ export interface DesktopLaunchPayload {
   profileId?: string;
   enableVoidGui?: boolean;
   enableFpsBoost?: boolean;
+  classicEscGui?: boolean;
+  auroraSky?: boolean;
+  killAnimation?: string;
+  genieAnimations?: boolean;
   cosmetics?: {
     capeId: string;
     customCapeDataUrl: string | null;

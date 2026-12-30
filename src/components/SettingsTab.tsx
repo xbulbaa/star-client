@@ -1,18 +1,37 @@
 import { useState } from 'react';
 import { RotateCcw, Save, Check } from 'lucide-react';
-import { FloatingCard3D } from './FloatingCard3D';
 import { VoidGuiPreviewCard } from './VoidGuiPreviewCard';
 import {
   DEFAULT_SETTINGS,
+  KILL_ANIMATION_PRESETS,
+  type CosmeticState,
+  type GameProfile,
   type LauncherSettings,
   type LoaderType,
+  type MinecraftAccount,
 } from '../types/launcher';
 
 interface SettingsTabProps {
   settings: LauncherSettings;
   onChange: (next: LauncherSettings) => void;
-  onLog: (level: 'INFO', source: string, message: string) => void;
+  onLog: (level: 'INFO' | 'WARN', source: string, message: string) => void;
+  account: MinecraftAccount | null;
+  cosmetics: CosmeticState;
+  profiles: GameProfile[];
+  selectedProfile: GameProfile;
+  onChangeCosmetics: (next: CosmeticState) => void;
+  onSelectProfile: (profile: GameProfile) => void;
+  onOpenLogin: () => void;
 }
+
+type SettingsSection = 'general' | 'appearance' | 'jvm' | 'client';
+
+const SECTIONS: Array<{ id: SettingsSection; label: string }> = [
+  { id: 'general', label: 'Ogólne' },
+  { id: 'appearance', label: 'Wygląd i animacje' },
+  { id: 'jvm', label: 'JVM i katalog' },
+  { id: 'client', label: 'Mod kliencki' },
+];
 
 const RESOLUTIONS: Array<{ id: LauncherSettings['resolution']; label: string }> = [
   { id: '1280x720', label: '1280×720' },
@@ -30,12 +49,24 @@ const LOADERS: Array<{ id: LoaderType; label: string }> = [
 ];
 
 const INTENSITIES: Array<{ id: LauncherSettings['blackHoleIntensity']; label: string }> = [
-  { id: 'low', label: 'Oszczędny' },
-  { id: 'balanced', label: 'Zrównoważony' },
-  { id: 'ultra', label: 'Pełny' },
+  { id: 'low', label: 'Minimalne' },
+  { id: 'balanced', label: 'Standard' },
+  { id: 'ultra', label: 'Pełne' },
 ];
 
-export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
+export function SettingsTab({
+  settings,
+  onChange,
+  onLog,
+  account,
+  cosmetics,
+  profiles,
+  selectedProfile,
+  onChangeCosmetics,
+  onSelectProfile,
+  onOpenLogin,
+}: SettingsTabProps) {
+  const [section, setSection] = useState<SettingsSection>('general');
   const [savedNotice, setSavedNotice] = useState(false);
 
   const update = <K extends keyof LauncherSettings>(key: K, value: LauncherSettings[K]) => {
@@ -47,7 +78,7 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
     onLog(
       'INFO',
       'Settings',
-      `Zapisano ustawienia (RAM: ${settings.ramGb} GB, Loader: ${settings.defaultLoader}, FPS Boost: ${settings.enableFpsBoost ? 'ON' : 'OFF'}, Czarna dziura: ${settings.blackHoleIntensity}).`,
+      `Zapisano ustawienia (RAM: ${settings.ramGb} GB, Loader: ${settings.defaultLoader}, FPS Boost: ${settings.enableFpsBoost ? 'ON' : 'OFF'}, Tło: ${settings.blackHoleIntensity}).`,
     );
     window.setTimeout(() => setSavedNotice(false), 2000);
   };
@@ -60,88 +91,114 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
   };
 
   return (
-    <div className="w-full h-full flex justify-center px-5 md:px-10 py-4 overflow-y-auto">
-      <div className="w-full max-w-[1160px] my-auto preserve-3d">
-        <FloatingCard3D
-          enable3D={settings.enable3DTransitions}
-          floatVariant="a"
-          maxTilt={2.0}
-          className="p-6 md:p-8"
-        >
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 border-b border-white/10">
-            <div>
-              <h1
-                className="text-2xl font-bold text-white tracking-tight"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Ustawienia
-              </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Parametry środowiska JVM, instancji oraz efektów 3D czarnej dziury
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleReset}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-300 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                Domyślne
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#030712] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {savedNotice ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
-                {savedNotice ? 'Zapisano' : 'Zapisz'}
-              </button>
-            </div>
-          </div>
+    <div className="w-full h-full flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
+      {/* Left Section Navigation Column (Frosted Glass) */}
+      <aside className="md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-white/[0.08] glass-drawer px-5 py-6 flex flex-col justify-between gap-6">
+        <div className="space-y-5">
+          <h1
+            className="text-xl font-semibold text-[#f7f5fa] px-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Ustawienia
+          </h1>
+          <nav aria-label="Sekcje ustawień" className="flex md:flex-col gap-1 overflow-x-auto">
+            {SECTIONS.map((s) => {
+              const active = section === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSection(s.id)}
+                  className={`relative px-3 py-2 rounded-lg text-left text-[13px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    active
+                      ? 'text-[#f7f5fa] bg-white/[0.04]'
+                      : 'text-[#8e859f] hover:text-[#dfd8ec] hover:bg-white/[0.02]'
+                  }`}
+                >
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="hidden md:block absolute left-0 top-2 bottom-2 w-[2px] rounded-full bg-[#c4b5fd] shadow-[0_0_8px_rgba(196,181,253,0.85)]"
+                    />
+                  )}
+                  {s.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-6">
-            {/* Left Column: Performance & Game */}
-            <div className="space-y-5">
-              <div>
-                <div className="flex items-center justify-between mb-2">
-                  <label htmlFor="ram-slider" className="text-sm font-medium text-white">
-                    Alokacja pamięci RAM
-                  </label>
-                  <span className="text-sm font-mono tabular-nums text-sky-200">
+        <div className="hidden md:flex flex-col gap-2 pt-4 border-t border-white/[0.06]">
+          <button
+            type="button"
+            onClick={handleSave}
+            className="btn-amethyst w-full h-9 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            {savedNotice ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+            {savedNotice ? 'Zapisano' : 'Zapisz zmiany'}
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="w-full h-9 rounded-lg border border-white/[0.1] hover:bg-white/[0.05] text-[#b4abc6] hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Przywróć domyślne
+          </button>
+        </div>
+      </aside>
+
+      {/* Right Frosted Hairline Setting Rows */}
+      <section className="flex-1 md:overflow-y-auto px-6 md:px-12 py-8 bg-[#090710]/46 backdrop-blur-xl">
+        <div key={section} className={`soft-view-in ${section === 'client' ? 'max-w-5xl' : 'max-w-2xl'}`}>
+          {section === 'general' && (
+            <div className="divide-y divide-white/[0.06]">
+              <div className="pb-5">
+                <h2 className="text-lg font-semibold text-[#f7f5fa]" style={{ fontFamily: 'var(--font-display)' }}>
+                  Ogólne
+                </h2>
+                <p className="text-xs text-[#786f88] mt-1">
+                  Podstawowe parametry pamięci, obrazu i domyślnego loadera.
+                </p>
+              </div>
+
+              <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Alokacja RAM</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Zalecane: 4 GB dla płynnego audio.</div>
+                </div>
+                <div className="flex items-center gap-4 sm:w-64 shrink-0">
+                  <input
+                    id="ram-slider"
+                    type="range"
+                    min={2}
+                    max={16}
+                    step={1}
+                    value={settings.ramGb}
+                    onChange={(e) => update('ramGb', Number(e.target.value))}
+                    className="cosmic-slider flex-1"
+                  />
+                  <span className="font-mono text-sm text-[#c4b5fd] w-12 text-right tabular-nums">
                     {settings.ramGb} GB
                   </span>
                 </div>
-                <input
-                  id="ram-slider"
-                  type="range"
-                  min={2}
-                  max={16}
-                  step={1}
-                  value={settings.ramGb}
-                  onChange={(e) => update('ramGb', Number(e.target.value))}
-                  className="cosmic-slider"
-                />
-                <div className="flex justify-between text-[11px] text-slate-500 mt-1 tabular-nums">
-                  <span>2 GB</span>
-                  <span className="text-sky-300/80">Zalecane: 4 GB (płynne audio)</span>
-                  <span>16 GB</span>
-                </div>
               </div>
 
-              <div>
-                <span className="block text-sm font-medium text-white mb-2">Rozdzielczość okna</span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Rozdzielczość okna</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Domyślny rozmiar okna gry.</div>
+                </div>
+                <div className="flex flex-wrap gap-4">
                   {RESOLUTIONS.map((r) => (
                     <button
                       key={r.id}
                       type="button"
                       onClick={() => update('resolution', r.id)}
-                      className={`px-2.5 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`pb-0.5 text-xs border-b transition-colors cursor-pointer whitespace-nowrap ${
                         settings.resolution === r.id
-                          ? 'bg-sky-400/18 border-sky-300/50 text-sky-100'
-                          : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white'
+                          ? 'text-[#f7f5fa] border-[#c4b5fd] font-medium'
+                          : 'border-transparent text-[#8e859f] hover:text-white'
                       }`}
                     >
                       {r.label}
@@ -150,18 +207,21 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
                 </div>
               </div>
 
-              <div>
-                <span className="block text-sm font-medium text-white mb-2">Domyślny loader modów</span>
-                <div className="flex flex-wrap gap-1.5">
+              <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Domyślny loader</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Używany przy tworzeniu nowych profili.</div>
+                </div>
+                <div className="flex flex-wrap gap-4">
                   {LOADERS.map((l) => (
                     <button
                       key={l.id}
                       type="button"
                       onClick={() => update('defaultLoader', l.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`pb-0.5 text-xs border-b transition-colors cursor-pointer whitespace-nowrap ${
                         settings.defaultLoader === l.id
-                          ? 'bg-sky-400/18 border-sky-300/50 text-sky-100'
-                          : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white'
+                          ? 'text-[#f7f5fa] border-[#c4b5fd] font-medium'
+                          : 'border-transparent text-[#8e859f] hover:text-white'
                       }`}
                     >
                       {l.label}
@@ -169,24 +229,88 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
                   ))}
                 </div>
               </div>
-            </div>
 
-            {/* Right Column: Visuals & Paths */}
-            <div className="space-y-5">
-              <div>
-                <span className="block text-sm font-medium text-white mb-2">
-                  Intensywność czarnej dziury
-                </span>
-                <div className="grid grid-cols-3 gap-1.5">
+              <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa] flex items-center gap-2">
+                    FPS Boost &amp; szybki start
+                    <span className="font-mono text-[10px] text-[#c4b5fd]">
+                      {settings.enableFpsBoost ? 'ON' : 'OFF'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#786f88] mt-0.5 max-w-md">
+                    14 modów FPS (Sodium, Extra, Reese&apos;s, Lithium, FerriteCore, ModernFix, EntityCulling, MoreCulling, BadOptimizations, ImmediatelyFast, Krypton, Dynamic FPS, Cloth Config) + fabryczne Mod Menu i In-Game Account Switcher + flagi G1GC.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.enableFpsBoost}
+                  onChange={(e) => update('enableFpsBoost', e.target.checked)}
+                  className="w-4 h-4 accent-[#c4b5fd] cursor-pointer shrink-0"
+                />
+              </label>
+
+              <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa] flex items-center gap-2">
+                    Styl menu ESC
+                    <span className="font-mono text-[10px] text-[#c4b5fd]">
+                      {settings.classicEscGui ? 'KLASYCZNE' : 'AMETYST'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#786f88] mt-0.5">
+                    Przełączaj między kompaktowym ESC Ametyst (3 przyciski) a klasycznym Minecrafta.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.classicEscGui}
+                  onChange={(e) => update('classicEscGui', e.target.checked)}
+                  className="w-4 h-4 accent-[#c4b5fd] cursor-pointer shrink-0"
+                />
+              </label>
+
+              <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Auto-przejście do logów</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Otwórz konsolę od razu po kliknięciu Graj.</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.autoSwitchLogs}
+                  onChange={(e) => update('autoSwitchLogs', e.target.checked)}
+                  className="w-4 h-4 accent-[#c4b5fd] cursor-pointer shrink-0"
+                />
+              </label>
+            </div>
+          )}
+
+          {section === 'appearance' && (
+            <div className="divide-y divide-white/[0.06]">
+              <div className="pb-5">
+                <h2 className="text-lg font-semibold text-[#f7f5fa]" style={{ fontFamily: 'var(--font-display)' }}>
+                  Wygląd i animacje
+                </h2>
+                <p className="text-xs text-[#786f88] mt-1">
+                  Kontrola oświetlenia tła oraz animacji interfejsu Ametyst.
+                </p>
+              </div>
+
+              <div className="py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Poświata tła</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Natężenie ametystowego światła za panelem.</div>
+                </div>
+                <div className="flex gap-4">
                   {INTENSITIES.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => update('blackHoleIntensity', item.id)}
-                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`pb-0.5 text-xs border-b transition-colors cursor-pointer whitespace-nowrap ${
                         settings.blackHoleIntensity === item.id
-                          ? 'bg-sky-400/18 border-sky-300/50 text-sky-100'
-                          : 'bg-white/[0.03] border-white/10 text-slate-400 hover:text-white'
+                          ? 'text-[#f7f5fa] border-[#c4b5fd] font-medium'
+                          : 'border-transparent text-[#8e859f] hover:text-white'
                       }`}
                     >
                       {item.label}
@@ -195,102 +319,137 @@ export function SettingsTab({ settings, onChange, onLog }: SettingsTabProps) {
                 </div>
               </div>
 
-              <div className="space-y-2.5">
-                <label className="flex items-center justify-between gap-3 obsidian-sub rounded-xl px-4 py-3 cursor-pointer border border-sky-300/20">
-                  <div>
-                    <div className="text-sm font-medium text-white flex items-center gap-2">
-                      <span>FPS Boost &amp; szybki start</span>
-                      <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md ${
-                          settings.enableFpsBoost
-                            ? 'bg-sky-400/20 text-sky-200'
-                            : 'bg-white/10 text-slate-400'
-                        }`}
-                      >
-                        {settings.enableFpsBoost ? 'ON' : 'OFF'}
-                      </span>
-                    </div>
-                    <div className="text-xs text-slate-400">
-                      14 modów FPS (Sodium, Extra, Reese&apos;s, Lithium, FerriteCore, ModernFix, C2ME, EntityCulling, MoreCulling, BadOptimizations, ImmediatelyFast, Krypton, Dynamic FPS, Cloth Config) + auto Mod Menu + fix audio
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.enableFpsBoost}
-                    onChange={(e) => update('enableFpsBoost', e.target.checked)}
-                    className="w-4 h-4 accent-sky-400 cursor-pointer shrink-0"
-                  />
-                </label>
+              <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Niebo zorzy (fioletowo-zielone)</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Delikatna zorza polarna nad launcherem i w menu gry.</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.auroraSky}
+                  onChange={(e) => update('auroraSky', e.target.checked)}
+                  className="w-4 h-4 accent-[#6ee7b7] cursor-pointer shrink-0"
+                />
+              </label>
 
-                <label className="flex items-center justify-between gap-3 obsidian-sub rounded-xl px-4 py-3 cursor-pointer">
-                  <div>
-                    <div className="text-sm font-medium text-white">Animacje 3D zakładek</div>
-                    <div className="text-xs text-slate-400">
-                      Pływające panele i przestrzenne przejścia
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.enable3DTransitions}
-                    onChange={(e) => update('enable3DTransitions', e.target.checked)}
-                    className="w-4 h-4 accent-sky-400 cursor-pointer shrink-0"
-                  />
-                </label>
+              <div className="py-5 flex flex-col gap-3">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Animacja zabójstwa</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Efekt wyświetlany po eliminacji celu (również w menu Ametyst).</div>
+                </div>
+                <div className="flex flex-wrap gap-4">
+                  {KILL_ANIMATION_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => update('killAnimation', preset.id)}
+                      className={`pb-0.5 text-xs border-b transition-colors cursor-pointer whitespace-nowrap ${
+                        settings.killAnimation === preset.id
+                          ? 'text-[#f7f5fa] border-[#6ee7b7] font-medium'
+                          : 'border-transparent text-[#8e859f] hover:text-white'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                <label className="flex items-center justify-between gap-3 obsidian-sub rounded-xl px-4 py-3 cursor-pointer">
-                  <div>
-                    <div className="text-sm font-medium text-white">Auto-przejście do logów</div>
-                    <div className="text-xs text-slate-400">
-                      Otwórz konsolę po kliknięciu Graj
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={settings.autoSwitchLogs}
-                    onChange={(e) => update('autoSwitchLogs', e.target.checked)}
-                    className="w-4 h-4 accent-sky-400 cursor-pointer shrink-0"
-                  />
+              <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Animacje okien (macOS Genie)</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Efekt zasysania i wysuwania przy wchodzeniu do każdego GUI oraz na starcie.</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.enable3DTransitions}
+                  onChange={(e) => update('enable3DTransitions', e.target.checked)}
+                  className="w-4 h-4 accent-[#c4b5fd] cursor-pointer shrink-0"
+                />
+              </label>
+            </div>
+          )}
+
+          {section === 'jvm' && (
+            <div className="divide-y divide-white/[0.06]">
+              <div className="pb-5">
+                <h2 className="text-lg font-semibold text-[#f7f5fa]" style={{ fontFamily: 'var(--font-display)' }}>
+                  JVM i katalog
+                </h2>
+                <p className="text-xs text-[#786f88] mt-1">
+                  Argumenty maszyny wirtualnej Java i ścieżka zapisu instancji.
+                </p>
+              </div>
+
+              <div className="py-5 space-y-2">
+                <label htmlFor="jvm-args" className="block text-sm font-medium text-[#f7f5fa]">
+                  Argumenty JVM
                 </label>
+                <input
+                  id="jvm-args"
+                  type="text"
+                  value={settings.jvmArgs}
+                  onChange={(e) => update('jvmArgs', e.target.value)}
+                  className="w-full px-0 py-2 bg-transparent border-0 border-b border-white/[0.12] text-xs text-[#f7f5fa] font-mono focus:outline-none focus:border-[#c4b5fd] transition-colors"
+                />
+              </div>
+
+              <div className="py-5 space-y-2">
+                <label htmlFor="game-dir" className="block text-sm font-medium text-[#f7f5fa]">
+                  Katalog instancji
+                </label>
+                <input
+                  id="game-dir"
+                  type="text"
+                  value={settings.gameDir}
+                  onChange={(e) => update('gameDir', e.target.value)}
+                  className="w-full px-0 py-2 bg-transparent border-0 border-b border-white/[0.12] text-xs text-[#f7f5fa] font-mono focus:outline-none focus:border-[#c4b5fd] transition-colors"
+                />
               </div>
             </div>
+          )}
+
+          {section === 'client' && (
+            <VoidGuiPreviewCard
+              enabled={settings.enableVoidGui}
+              classicEscGui={settings.classicEscGui}
+              fpsBoostEnabled={settings.enableFpsBoost}
+              onToggle={(next) => update('enableVoidGui', next)}
+              onToggleClassicEscGui={(next) => update('classicEscGui', next)}
+              onToggleFpsBoost={(next) => update('enableFpsBoost', next)}
+              onLog={onLog}
+              account={account}
+              cosmetics={cosmetics}
+              settings={settings}
+              profiles={profiles}
+              selectedProfile={selectedProfile}
+              onChangeCosmetics={onChangeCosmetics}
+              onChangeSettings={onChange}
+              onSelectProfile={onSelectProfile}
+              onOpenLogin={onOpenLogin}
+            />
+          )}
+
+          {/* Mobile save/reset footer */}
+          <div className="flex md:hidden items-center gap-2 pt-8">
+            <button
+              type="button"
+              onClick={handleSave}
+              className="btn-amethyst flex-1 h-10 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5"
+            >
+              {savedNotice ? <Check className="w-3.5 h-3.5" /> : <Save className="w-3.5 h-3.5" />}
+              {savedNotice ? 'Zapisano' : 'Zapisz'}
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="h-10 px-4 rounded-lg border border-white/[0.1] text-[#9c94ab] text-xs font-medium"
+            >
+              Domyślne
+            </button>
           </div>
-
-          {/* Bottom Full-Width Inputs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6 mt-6 border-t border-white/10">
-            <div>
-              <label htmlFor="jvm-args" className="block text-xs font-medium text-slate-300 mb-1.5">
-                Argumenty JVM
-              </label>
-              <input
-                id="jvm-args"
-                type="text"
-                value={settings.jvmArgs}
-                onChange={(e) => update('jvmArgs', e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/12 text-xs text-slate-100 font-mono focus:outline-none focus:border-sky-300/65"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="game-dir" className="block text-xs font-medium text-slate-300 mb-1.5">
-                Katalog instancji
-              </label>
-              <input
-                id="game-dir"
-                type="text"
-                value={settings.gameDir}
-                onChange={(e) => update('gameDir', e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-black/45 border border-white/12 text-xs text-slate-100 font-mono focus:outline-none focus:border-sky-300/65"
-              />
-            </div>
-          </div>
-
-          <VoidGuiPreviewCard
-            enabled={settings.enableVoidGui}
-            onToggle={(next) => update('enableVoidGui', next)}
-            onLog={onLog}
-          />
-        </FloatingCard3D>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

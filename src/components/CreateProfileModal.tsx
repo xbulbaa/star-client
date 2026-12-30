@@ -45,7 +45,7 @@ export function CreateProfileModal({
   const [versionType, setVersionType] = useState<'release' | 'snapshot'>('release');
   const [loader, setLoader] = useState<LoaderType>('fabric');
   const [icon, setIcon] = useState<ProfileIconId>('sparkles');
-  const [accent, setAccent] = useState<ProfileAccentId>('sky');
+  const [accent, setAccent] = useState<ProfileAccentId>('violet');
   const [useCustomRam, setUseCustomRam] = useState(false);
   const [ramGb, setRamGb] = useState(globalRamGb);
 
@@ -56,7 +56,6 @@ export function CreateProfileModal({
   const [loadingVersions, setLoadingVersions] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync form state whenever opened or switching between create / edit
   useEffect(() => {
     if (!isOpen) return;
     if (editingProfile) {
@@ -76,7 +75,7 @@ export function CreateProfileModal({
       setVersionType('release');
       setLoader('fabric');
       setIcon('sparkles');
-      setAccent('sky');
+      setAccent('violet');
       setUseCustomRam(false);
       setRamGb(globalRamGb);
       setVersionFilter('popular');
@@ -151,8 +150,10 @@ export function CreateProfileModal({
   const PreviewIcon = getProfileIcon(icon);
   const effectiveRam = useCustomRam ? ramGb : globalRamGb;
   const reqJava = requiredJavaVersion(version);
-  const displayName = name.trim() || 'Nowa instancja';
-  const isBuiltInEdit = Boolean(editingProfile && !editingProfile.isCustom && !editingProfile.id.startsWith('custom-'));
+  const displayName = name.trim() || 'Nowy profil';
+  const isBuiltInEdit = Boolean(
+    editingProfile && !editingProfile.isCustom && !editingProfile.id.startsWith('custom-'),
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -196,85 +197,61 @@ export function CreateProfileModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/82"
+      className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#05030a]/74 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-modal-title"
       onClick={onClose}
     >
       <div
-        className="obsidian-panel w-full max-w-2xl max-h-[90vh] rounded-2xl flex flex-col overflow-hidden relative"
+        className="soft-view-in obsidian-panel w-full max-w-xl max-h-[88vh] rounded-2xl flex flex-col overflow-hidden relative"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Accent Glow */}
-        <div
-          className="absolute inset-x-0 top-0 h-36 pointer-events-none"
-          style={{ background: accentMeta.glowStyle }}
-          aria-hidden="true"
-        />
-
-        {/* Header */}
-        <div className="relative px-6 pt-5 pb-4 border-b border-sky-200/12 flex items-center justify-between gap-4 shrink-0">
-          <div>
-            <h2
-              id="profile-modal-title"
-              className="text-xl font-bold text-white"
-              style={{ fontFamily: 'var(--font-display)' }}
+        {/* Minimal single-row header with live preview */}
+        <div className="px-6 py-4 border-b border-white/[0.07] flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div
+              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${accentMeta.tileClass}`}
             >
-              {isEdit ? 'Edytuj profil' : 'Nowy profil'}
-            </h2>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {isEdit
-                ? 'Dostosuj nazwę, ikonę, wersję Java Edition, loader oraz pamięć RAM.'
-                : 'Skonfiguruj osobną instancję Minecraft: Java Edition.'}
-            </p>
+              <PreviewIcon className={`w-4 h-4 ${accentMeta.iconColorClass}`} />
+            </div>
+            <div className="min-w-0">
+              <h2
+                id="profile-modal-title"
+                className="text-[17px] font-semibold text-[#f8f5ff] leading-tight truncate"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                {displayName}
+              </h2>
+              <div className="text-[11px] font-mono text-[#9c90b5] mt-0.5 tabular-nums truncate">
+                {version} · {loader} · Java {reqJava} · {effectiveRam} GB
+              </div>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
-            className="w-9 h-9 inline-flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+            className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#b9add1] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c59bf0]"
             aria-label="Zamknij okno profilu"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6 overscroll-contain">
-            {/* Live Preview Banner */}
-            <div className="flex items-center gap-4 pb-5 border-b border-sky-200/10">
-              <div
-                className={`w-14 h-14 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${accentMeta.tileClass}`}
-              >
-                <PreviewIcon className={`w-6 h-6 ${accentMeta.iconColorClass}`} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div
-                  className="text-2xl font-bold text-white truncate"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {displayName}
-                </div>
-                <div className="text-xs text-slate-400 mt-0.5 tabular-nums flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="font-mono text-slate-200">{version}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="capitalize">{loader}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Java {reqJava}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{effectiveRam} GB RAM</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Name & Style Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              <label className="block space-y-2 md:col-span-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-slate-300">Nazwa profilu</span>
-                  <span className="font-mono text-slate-500 tabular-nums">{name.length}/32</span>
+        <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto px-6 divide-y divide-white/[0.07] overscroll-contain">
+            {/* Name + Icon & Color dots */}
+            <div className="py-5 space-y-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <label htmlFor="profile-name-input" className="text-[#a89cc0] font-medium">
+                    Nazwa
+                  </label>
+                  <span className="font-mono text-[#736789] tabular-nums">{name.length}/32</span>
                 </div>
                 <input
+                  id="profile-name-input"
                   type="text"
                   value={name}
                   disabled={isBuiltInEdit}
@@ -282,22 +259,20 @@ export function CreateProfileModal({
                     setName(e.target.value);
                     if (error) setError(null);
                   }}
-                  placeholder="np. Survival 1.21, PvP 1.8.9, Modpack..."
+                  placeholder="np. Survival 1.21, PvP..."
                   maxLength={32}
                   autoFocus={!isBuiltInEdit}
-                  className="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-sky-200/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-300/65 disabled:opacity-60"
+                  className="w-full px-0 py-2 bg-transparent border-0 border-b border-white/[0.14] text-sm text-[#f7f5fa] placeholder:text-[#6f6387] focus:outline-none focus:border-[#c4b5fd] transition-colors disabled:opacity-55"
                 />
                 {isBuiltInEdit && (
-                  <p className="text-[11px] text-slate-500">
-                    Nazwa wbudowanego profilu jest stała. Możesz zmienić jego ikonę, kolor, wersję, loader oraz RAM lub zduplikować go jako własny.
+                  <p className="text-[11px] text-[#7d7196] pt-0.5">
+                    Nazwa wbudowanego profilu jest stała.
                   </p>
                 )}
-              </label>
+              </div>
 
-              {/* Icon Selector */}
-              <div className="space-y-2">
-                <span className="text-xs font-medium text-slate-300 block">Ikona</span>
-                <div className="grid grid-cols-6 gap-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {PROFILE_ICONS.map((item) => {
                     const ItemIcon = item.Icon;
                     const active = item.id === icon;
@@ -308,23 +283,19 @@ export function CreateProfileModal({
                         onClick={() => setIcon(item.id)}
                         title={item.label}
                         aria-label={item.label}
-                        className={`h-10 rounded-xl border flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer ${
                           active
-                            ? `${accentMeta.tileClass} ${accentMeta.iconColorClass}`
-                            : 'bg-white/[0.03] border-sky-200/10 text-slate-400 hover:text-white hover:bg-white/[0.07]'
+                            ? `${accentMeta.tileClass} ${accentMeta.iconColorClass} border`
+                            : 'text-[#8e82a6] hover:text-white hover:bg-white/[0.06] border border-transparent'
                         }`}
                       >
-                        <ItemIcon className="w-4 h-4" />
+                        <ItemIcon className="w-3.5 h-3.5" />
                       </button>
                     );
                   })}
                 </div>
-              </div>
 
-              {/* Accent Swatch Selector */}
-              <div className="space-y-2">
-                <span className="text-xs font-medium text-slate-300 block">Kolor akcentu</span>
-                <div className="grid grid-cols-6 gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {PROFILE_ACCENTS.map((sw) => {
                     const active = sw.id === accent;
                     return (
@@ -334,13 +305,11 @@ export function CreateProfileModal({
                         onClick={() => setAccent(sw.id)}
                         title={sw.label}
                         aria-label={sw.label}
-                        className={`h-10 rounded-xl border flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
-                          active
-                            ? 'bg-white/[0.09] border-white/55'
-                            : 'bg-white/[0.03] border-sky-200/10 hover:bg-white/[0.07]'
+                        className={`w-5 h-5 rounded-full flex items-center justify-center transition-transform cursor-pointer ${
+                          active ? 'scale-125 ring-2 ring-white/50 ring-offset-2 ring-offset-[#120c1c]' : 'opacity-70 hover:opacity-100'
                         }`}
                       >
-                        <span className={`w-4 h-4 rounded-full ${sw.swatchClass}`} />
+                        <span className={`w-3.5 h-3.5 rounded-full ${sw.swatchClass}`} />
                       </button>
                     );
                   })}
@@ -348,10 +317,10 @@ export function CreateProfileModal({
               </div>
             </div>
 
-            {/* Loader Picker */}
-            <div className="space-y-2">
-              <span className="text-xs font-medium text-slate-300 block">Loader</span>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            {/* Flat underline loader switcher */}
+            <div className="py-4 space-y-2.5">
+              <span className="text-[11px] font-medium text-[#a89cc0] block">Loader</span>
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 border-b border-white/[0.07]">
                 {LOADER_CARDS.map((item) => {
                   const active = item.id === loader;
                   return (
@@ -359,43 +328,38 @@ export function CreateProfileModal({
                       key={item.id}
                       type="button"
                       onClick={() => setLoader(item.id)}
-                      className={`px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
-                        active
-                          ? 'bg-sky-400/18 border-sky-300/60 text-white'
-                          : 'bg-white/[0.03] border-sky-200/10 text-slate-300 hover:bg-white/[0.07]'
+                      className={`relative px-3 pb-2.5 pt-1 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                        active ? 'text-white' : 'text-[#8d82a3] hover:text-[#dfd7f0]'
                       }`}
                     >
-                      <div className="text-xs font-semibold truncate">{item.label}</div>
-                      <div className="text-[11px] text-slate-400 truncate mt-0.5">{item.note}</div>
+                      {item.label}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute inset-x-1 bottom-0 h-[2px] rounded-t-full bg-[#c4b5fd] transition-all duration-200 ${
+                          active ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'
+                        }`}
+                      />
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Searchable Version List */}
-            <div className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-300">
-                  Wersja Java Edition
-                </span>
-                <span className="text-xs text-slate-400 font-mono tabular-nums">
-                  Wybrana: {version} · Java {reqJava}
-                </span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row gap-2">
+            {/* Minimal searchable version list */}
+            <div className="py-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-3.5 h-3.5 text-[#7d7196] absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={versionQuery}
                     onChange={(e) => setVersionQuery(e.target.value)}
-                    placeholder="Szukaj np. 1.21.4, 1.20.1, 1.8.9..."
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-black/50 border border-sky-200/15 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-300/65"
+                    placeholder="Szukaj wersji (np. 1.21.4)..."
+                    className="w-full pl-5 pr-2 py-1 bg-transparent border-0 border-b border-white/[0.1] text-xs text-[#f3effa] placeholder:text-[#6f6387] focus:outline-none focus:border-[#c4b5fd] transition-colors"
                   />
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-sky-200/[0.08] shrink-0">
+
+                <div className="flex items-center gap-3 text-[11px] shrink-0">
                   {(
                     [
                       { id: 'popular', label: 'Popularne' },
@@ -407,10 +371,10 @@ export function CreateProfileModal({
                       key={tab.id}
                       type="button"
                       onClick={() => setVersionFilter(tab.id)}
-                      className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`pb-0.5 transition-colors cursor-pointer border-b ${
                         versionFilter === tab.id
-                          ? 'bg-sky-400/20 text-sky-100'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'text-white border-[#c4b5fd] font-medium'
+                          : 'text-[#8d82a3] border-transparent hover:text-[#dfd7f0]'
                       }`}
                     >
                       {tab.label}
@@ -419,14 +383,14 @@ export function CreateProfileModal({
                 </div>
               </div>
 
-              <div className="max-h-44 overflow-y-auto pr-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 overscroll-contain">
+              <div className="max-h-44 overflow-y-auto -mx-2 px-2 divide-y divide-white/[0.045] overscroll-contain">
                 {loadingVersions && filteredVersions.length === 0 ? (
-                  <div className="sm:col-span-2 py-6 text-center text-xs text-slate-400">
-                    Ładowanie listy wydań Mojang...
+                  <div className="py-6 text-center text-xs text-[#9c90b5]">
+                    Ładowanie listy wydań...
                   </div>
                 ) : filteredVersions.length === 0 ? (
-                  <div className="sm:col-span-2 py-6 text-center text-xs text-slate-400">
-                    Brak wersji pasujących do „{versionQuery}”.
+                  <div className="py-6 text-center text-xs text-[#9c90b5]">
+                    Brak wersji dla „{versionQuery}”.
                   </div>
                 ) : (
                   filteredVersions.map((entry) => {
@@ -440,26 +404,25 @@ export function CreateProfileModal({
                           setVersion(entry.id);
                           setVersionType(entry.type);
                         }}
-                        className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 transition-colors cursor-pointer text-left ${
+                        className={`w-full px-2.5 py-2 flex items-center justify-between gap-3 rounded-lg transition-colors cursor-pointer text-left ${
                           active
-                            ? 'bg-sky-400/18 border-sky-300/60 text-white'
-                            : 'bg-white/[0.025] border-sky-200/[0.08] text-slate-200 hover:bg-white/[0.07]'
+                            ? 'bg-[#a875f5]/[0.15] text-white'
+                            : 'text-[#ddd6ee] hover:bg-white/[0.04]'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="font-mono text-xs font-semibold tabular-nums">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="font-mono text-xs font-semibold tabular-nums">
                             {entry.id}
-                          </div>
-                          <div className="text-[11px] text-slate-400 truncate">
-                            {entry.type === 'snapshot' ? 'Snapshot' : 'Wydanie'}
-                            {dateLabel ? ` · ${dateLabel}` : ''}
-                          </div>
+                          </span>
+                          {dateLabel && (
+                            <span className="text-[11px] text-[#7f7396] truncate">{dateLabel}</span>
+                          )}
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[11px] font-mono text-sky-200/80 tabular-nums">
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-[10px] font-mono text-[#a89cc0] tabular-nums">
                             J{requiredJavaVersion(entry.id)}
                           </span>
-                          {active && <Check className="w-3.5 h-3.5 text-sky-300" />}
+                          {active && <Check className="w-3.5 h-3.5 text-[#c4b5fd]" />}
                         </div>
                       </button>
                     );
@@ -468,23 +431,24 @@ export function CreateProfileModal({
               </div>
             </div>
 
-            {/* Per-profile RAM Override */}
-            <div className="space-y-3 pt-4 border-t border-sky-200/10">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Minimal inline RAM override */}
+            <div className="py-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-medium text-slate-300">Pamięć RAM dla profilu</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                    {useCustomRam
-                      ? `Niestandardowo: ${ramGb} GB tylko dla tego profilu`
-                      : `Używa ustawienia globalnego (${globalRamGb} GB)`}
+                  <div className="text-xs font-medium text-[#e4dbf4]">Pamięć RAM</div>
+                  <div className="text-[11px] text-[#7d7196] tabular-nums">
+                    {useCustomRam ? `${ramGb} GB dla tego profilu` : `Globalna (${globalRamGb} GB)`}
                   </div>
                 </div>
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-sky-200/[0.08]">
+
+                <div className="flex items-center gap-3 text-[11px]">
                   <button
                     type="button"
                     onClick={() => setUseCustomRam(false)}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                      !useCustomRam ? 'bg-sky-400/20 text-sky-100' : 'text-slate-400 hover:text-white'
+                    className={`pb-0.5 cursor-pointer border-b transition-colors ${
+                      !useCustomRam
+                        ? 'text-white border-[#c4b5fd] font-medium'
+                        : 'text-[#8d82a3] border-transparent hover:text-white'
                     }`}
                   >
                     Globalna
@@ -492,8 +456,10 @@ export function CreateProfileModal({
                   <button
                     type="button"
                     onClick={() => setUseCustomRam(true)}
-                    className={`px-3 py-1 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                      useCustomRam ? 'bg-sky-400/20 text-sky-100' : 'text-slate-400 hover:text-white'
+                    className={`pb-0.5 cursor-pointer border-b transition-colors ${
+                      useCustomRam
+                        ? 'text-white border-[#c4b5fd] font-medium'
+                        : 'text-[#8d82a3] border-transparent hover:text-white'
                     }`}
                   >
                     Własna
@@ -502,7 +468,7 @@ export function CreateProfileModal({
               </div>
 
               {useCustomRam && (
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 pt-1">
                   <input
                     type="range"
                     min={2}
@@ -513,7 +479,7 @@ export function CreateProfileModal({
                     className="cosmic-slider flex-1"
                     aria-label="Przydział pamięci RAM dla profilu"
                   />
-                  <span className="font-mono text-sm font-semibold text-sky-200 w-14 text-right tabular-nums">
+                  <span className="font-mono text-xs font-semibold text-[#d8b4fe] w-11 text-right tabular-nums">
                     {ramGb} GB
                   </span>
                 </div>
@@ -521,27 +487,29 @@ export function CreateProfileModal({
             </div>
 
             {error && (
-              <div className="text-xs text-red-100 bg-red-950/50 border border-red-500/35 rounded-xl px-4 py-2.5">
-                {error}
+              <div className="py-3">
+                <div className="text-xs text-red-100 bg-red-950/45 border border-red-500/30 rounded-lg px-3.5 py-2">
+                  {error}
+                </div>
               </div>
             )}
           </div>
 
-          {/* Sticky Footer */}
-          <div className="px-6 py-4 border-t border-sky-200/12 bg-black/25 flex items-center justify-end gap-2.5 shrink-0">
+          {/* Minimal Footer */}
+          <div className="px-6 py-3.5 border-t border-white/[0.07] bg-[#0a0712]/55 backdrop-blur-xl flex items-center justify-end gap-2 shrink-0">
             <button
               type="button"
               onClick={onClose}
-              className="h-10 px-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-sky-200/12 text-xs font-medium text-slate-300 transition-colors cursor-pointer"
+              className="h-9 px-4 rounded-xl text-xs font-medium text-[#b9add1] hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
             >
               Anuluj
             </button>
             <button
               type="submit"
-              className="h-10 inline-flex items-center gap-1.5 px-5 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#030712] text-xs font-bold transition-colors cursor-pointer shadow-[0_8px_24px_rgba(56,189,248,0.24)]"
+              className="btn-amethyst h-9 inline-flex items-center gap-1.5 px-5 rounded-xl text-xs font-semibold cursor-pointer"
             >
               {isEdit ? <Save className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />}
-              {isEdit ? 'Zapisz zmiany' : 'Utwórz profil'}
+              {isEdit ? 'Zapisz' : 'Utwórz'}
             </button>
           </div>
         </form>

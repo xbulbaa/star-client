@@ -1,35 +1,20 @@
 package gg.voidclient.screen;
 
 import gg.voidclient.VoidClientMod;
-import gg.voidclient.config.VoidClientConfig;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.OpenToLanScreen;
-import net.minecraft.client.gui.screen.StatsScreen;
-import net.minecraft.client.gui.screen.advancement.AdvancementsScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
-import net.minecraft.client.gui.screen.pack.PackScreen;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 
 /**
- * Frameless 3D floating Void Client ESC pause menu matching the Settings preview:
- * blurred world behind, zero outer box, bold scaled VOID CLIENT + avatar badge,
- * cyan Wróć do gry, 2x3 obsidian glass buttons, crimson Wyjdź do menu, and corner HUD chips.
+ * Compact minimalist Ametyst ESC pause menu:
+ * Wróć do gry, Ustawienia, Mod Menu, muted-red Wyjdź + small bottom-right
+ * button to switch live back to classic Minecraft ESC GUI.
  */
 public final class VoidPauseScreen extends GameMenuScreen {
-    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
-    private int centerX;
-    private int topY;
-
     public VoidPauseScreen() {
         super(true);
     }
@@ -37,16 +22,17 @@ public final class VoidPauseScreen extends GameMenuScreen {
     @Override
     protected void init() {
         this.clearChildren();
-        centerX = this.width / 2;
-        topY = Math.max(22, (this.height - 216) / 2);
-
-        int fullW = 264;
-        int halfW = (fullW - 10) / 2;
-        int x0 = centerX - fullW / 2;
-        int y = topY + 46;
+        VoidWidgets.markScreenOpen();
+        int btnW = 148;
+        int primaryH = 22;
+        int secondaryH = 20;
+        int gap = 6;
+        int totalH = primaryH + gap + (secondaryH + gap) * 3 + secondaryH;
+        int x = (this.width - btnW) / 2;
+        int y = (this.height - totalH) / 2;
 
         addDrawableChild(new Void3DButton(
-            x0, y, fullW, 26,
+            x, y, btnW, primaryH,
             Text.literal("Wróć do gry"),
             Style.PRIMARY, 0.0f, VoidWidgets.ICON_PLAY,
             () -> {
@@ -56,74 +42,54 @@ public final class VoidPauseScreen extends GameMenuScreen {
                 }
             }
         ));
-        y += 38;
+        y += primaryH + gap;
 
         addDrawableChild(new Void3DButton(
-            x0, y, halfW, 24, Text.literal("Ustawienia"), Style.GLASS, 0.5f,
+            x, y, btnW, secondaryH,
+            Text.literal("Ametyst"),
+            Style.GLASS, 0.2f, VoidWidgets.ICON_POTIONS,
+            () -> { if (this.client != null) this.client.setScreen(new VoidAmetystScreen(this)); }
+        ));
+        y += secondaryH + gap;
+
+        addDrawableChild(new Void3DButton(
+            x, y, btnW, secondaryH,
+            Text.literal("Ustawienia"),
+            Style.GLASS, 0.35f,
             () -> { if (this.client != null) this.client.setScreen(new OptionsScreen(this, this.client.options)); }
         ));
-        addDrawableChild(new Void3DButton(
-            x0 + halfW + 10, y, halfW, 24, Text.literal("Moduły HUD"), Style.GLASS, 1.0f,
-            () -> { if (this.client != null) this.client.setScreen(new VoidHudModulesScreen(this)); }
-        ));
-        y += 33;
+        y += secondaryH + gap;
 
         addDrawableChild(new Void3DButton(
-            x0, y, halfW, 24, Text.literal("Postępy"), Style.GLASS, 1.5f,
-            () -> {
-                if (this.client != null && this.client.player != null) {
-                    this.client.setScreen(new AdvancementsScreen(this.client.player.networkHandler.getAdvancementHandler(), this));
-                }
-            }
-        ));
-        addDrawableChild(new Void3DButton(
-            x0 + halfW + 10, y, halfW, 24, Text.literal("Statystyki"), Style.GLASS, 2.0f,
-            () -> {
-                if (this.client != null && this.client.player != null) {
-                    this.client.setScreen(new StatsScreen(this, this.client.player.getStatHandler()));
-                }
-            }
-        ));
-        y += 33;
-
-        addDrawableChild(new Void3DButton(
-            x0, y, halfW, 24, Text.literal("Paczki zasobów"), Style.GLASS, 2.5f,
-            () -> {
-                if (this.client != null) {
-                    this.client.setScreen(new PackScreen(
-                        this.client.getResourcePackManager(),
-                        manager -> {
-                            this.client.options.refreshResourcePacks(manager);
-                            this.client.setScreen(this);
-                        },
-                        this.client.getResourcePackDir(),
-                        Text.literal("Paczki zasobów")
-                    ));
-                }
-            }
-        ));
-        addDrawableChild(new Void3DButton(
-            x0 + halfW + 10, y, halfW, 24, Text.literal("Open to LAN"), Style.GLASS, 3.0f,
-            () -> {
-                if (this.client != null && this.client.isIntegratedServerRunning()) {
-                    this.client.setScreen(new OpenToLanScreen(this));
-                }
-            }
-        ));
-        y += 38;
-
-        int modCount = VoidModsScreen.countVisibleMods();
-        addDrawableChild(new Void3DButton(
-            x0, y, halfW, 23,
-            Text.literal("Mody (" + modCount + ")"),
-            Style.GLASS, 3.3f, VoidWidgets.ICON_GRID,
+            x, y, btnW, secondaryH,
+            Text.literal("Mod Menu"),
+            Style.GLASS, 0.7f, VoidWidgets.ICON_GRID,
             () -> { if (this.client != null) this.client.setScreen(new VoidModsScreen(this)); }
         ));
+        y += secondaryH + gap;
+
         addDrawableChild(new Void3DButton(
-            x0 + halfW + 10, y, halfW, 23,
-            Text.literal("Wyjdź do menu"),
-            Style.DANGER, 3.7f,
+            x, y, btnW, secondaryH,
+            Text.literal("Wyjdź"),
+            Style.DANGER, 1.05f,
             this::disconnectToMenu
+        ));
+
+        int toggleW = 88;
+        int toggleH = 18;
+        addDrawableChild(new Void3DButton(
+            this.width - toggleW - 10,
+            this.height - toggleH - 10,
+            toggleW, toggleH,
+            Text.literal("Klasyczne GUI"),
+            Style.GLASS, 1.4f,
+            () -> {
+                VoidClientMod.CONFIG.replaceEscMenu = false;
+                VoidClientMod.CONFIG.save();
+                if (this.client != null) {
+                    this.client.setScreen(new GameMenuScreen(true));
+                }
+            }
         ));
     }
 
@@ -139,57 +105,17 @@ public final class VoidPauseScreen extends GameMenuScreen {
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
-        // Subtle dark cold-quasar tint over blurred world — ZERO outer box/border frame
-        ctx.fillGradient(0, 0, this.width, this.height, 0x6E020612, 0xA802050D);
+        ctx.fillGradient(0, 0, this.width, this.height, 0x620B0714, 0x9A06030D);
     }
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
 
-        int hy = topY + VoidWidgets.floatOffset(0.2f, 1.1f);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID", centerX - 18, hy, 2.3f, 0xFFFFFFFF, true);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "CLIENT", centerX - 18, hy + 22, 0.9f, 0xFF7DD3FC, true);
-
-        if (this.client != null) {
-            VoidWidgets.drawPlayerBadge(ctx, this.textRenderer, centerX + 34, hy + 4, this.client.getSession().getUsername());
-            renderCornerChips(ctx);
-        }
-    }
-
-    private void renderCornerChips(DrawContext ctx) {
-        if (this.client == null) return;
-        VoidClientConfig cfg = VoidClientMod.CONFIG;
-        int cy = 8;
-        if (cfg.showFps) {
-            VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, cy, "FPS", String.valueOf(this.client.getCurrentFps()));
-            cy += 20;
-        }
-        if (cfg.showCoords && this.client.player != null) {
-            BlockPos p = this.client.player.getBlockPos();
-            VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, cy, "XYZ", p.getX() + " " + p.getY() + " " + p.getZ());
-            cy += 20;
-        }
-        if (cfg.showClock) {
-            String t = LocalTime.now().format(CLOCK_FMT);
-            VoidWidgets.drawChip3D(ctx, this.textRenderer, this.width - (12 + this.textRenderer.getWidth(t)) - 8, 8, "", t);
-        }
-        if (cfg.showArmor && this.client.player != null) {
-            EquipmentSlot[] armorSlots = { EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD };
-            for (EquipmentSlot slot : armorSlots) {
-                ItemStack stack = this.client.player.getEquippedStack(slot);
-                if (!stack.isEmpty() && stack.isDamageable()) {
-                    int pct = Math.round(100f * (stack.getMaxDamage() - stack.getDamage()) / stack.getMaxDamage());
-                    VoidWidgets.drawChip3D(ctx, this.textRenderer, 8, this.height - 23, "ARM", pct + "%");
-                    break;
-                }
-            }
-        }
-        if (cfg.fpsBoostEnabled) {
-            String label = "ON";
-            int bx = this.width - (12 + this.textRenderer.getWidth("FPS BOOST") + 4 + this.textRenderer.getWidth(label)) - 8;
-            VoidWidgets.drawChip3D(ctx, this.textRenderer, bx, this.height - 23, "FPS BOOST", label);
-        }
+        String brandTop = "Ametyst";
+        String brandSub = "client";
+        ctx.drawTextWithShadow(this.textRenderer, brandTop, this.width - this.textRenderer.getWidth(brandTop) - 10, 9, 0xEEF7F5FA);
+        ctx.drawText(this.textRenderer, brandSub, this.width - this.textRenderer.getWidth(brandSub) - 10, 19, 0xB8C4B5FD, false);
     }
 
     @Override

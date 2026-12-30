@@ -145,6 +145,7 @@ public final class VoidHudModulesScreen extends Screen {
     @Override
     protected void init() {
         this.clearChildren();
+        VoidWidgets.markScreenOpen();
         buildModuleDefs();
         VoidClientConfig cfg = VoidClientMod.CONFIG;
 
@@ -760,9 +761,9 @@ public final class VoidHudModulesScreen extends Screen {
             boolean hov = mouseX >= cx && mouseX <= cx + gridCardW
                 && mouseY >= Math.max(contentY, cy) && mouseY <= Math.min(contentY + contentH, cy + gridCardH);
 
-            int top = hov ? VoidWidgets.VOID_TOP_HOVER : (on ? 0xDE0E223D : 0xC808111F);
-            int bot = hov ? VoidWidgets.VOID_BOT_HOVER : (on ? 0xEB040A16 : 0xD803060E);
-            int cRim = on ? (hov ? 0xFFE0F2FE : ((0xCC << 24) | (accent & 0x00FFFFFF))) : (hov ? 0x9994A3B8 : 0x44FFFFFF);
+            int top = hov ? VoidWidgets.VOID_TOP_HOVER : (on ? 0xDE221638 : 0xC8110C1B);
+            int bot = hov ? VoidWidgets.VOID_BOT_HOVER : (on ? 0xEB0E091A : 0xD809060F);
+            int cRim = on ? (hov ? 0xFFEDE9FE : ((0xCC << 24) | (accent & 0x00FFFFFF))) : (hov ? 0x9994A3B8 : 0x44FFFFFF);
             int halo = on ? ((0x2E << 24) | (accent & 0x00FFFFFF)) : 0x10000000;
             VoidWidgets.drawGlassPanelAlpha(ctx, cx, cy, gridCardW, gridCardH, top, bot, VoidWidgets.VOID_EXTRUDE, cRim, halo, 2, true, cfg.guiOpacity);
 
@@ -773,7 +774,7 @@ public final class VoidHudModulesScreen extends Screen {
             int sh = 10;
             int sx = cx + gridCardW - sw - 6;
             int sy = cy + (gridCardH - sh) / 2;
-            int pFill = on ? accent : 0xFF1E293B;
+            int pFill = on ? accent : 0xFF281F3A;
             int pRim = on ? cfg.getAccentLightColor() : 0x5564748B;
             ctx.fill(sx + 2, sy, sx + sw - 2, sy + sh, pRim);
             ctx.fill(sx + 1, sy + 1, sx + sw - 1, sy + sh - 1, pFill);
@@ -823,7 +824,7 @@ public final class VoidHudModulesScreen extends Screen {
         int ph = Math.min(contentH - 4, 146);
 
         VoidWidgets.drawGlassPanelAlpha(ctx, px, py, pw, ph, 0xB8060E1B, 0xD002050D, VoidWidgets.VOID_EXTRUDE, 0x4438BDF8, 0x10000000, 1, false, cfg.guiOpacity);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "Podgląd na żywo", px + pw / 2, py + 5, 0.85f, 0xFF7DD3FC, false);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "Podgląd na żywo", px + pw / 2, py + 5, 0.85f, 0xFFD8CBFF, false);
 
         // Render sample ANARCHIA.GG scoreboard at clean 1.0x (or scaled to fit) inside preview card
         Float prevScale = cfg.hudScales.get("scoreboard");
@@ -849,7 +850,7 @@ public final class VoidHudModulesScreen extends Screen {
         int bh = 28;
         int by = contentY + contentH - bh - 4;
         if (by < contentY + 86) return;
-        VoidWidgets.drawGlassPanelAlpha(ctx, bx, by, bw, bh, 0xB8081628, 0xD0030812, VoidWidgets.VOID_EXTRUDE, 0x5538BDF8, 0x10000000, 1, false, cfg.guiOpacity);
+        VoidWidgets.drawGlassPanelAlpha(ctx, bx, by, bw, bh, 0xB8081628, 0xD0030812, VoidWidgets.VOID_EXTRUDE, 0x58A78BFA, 0x10000000, 1, false, cfg.guiOpacity);
         String line = "Pelerynka, czapka, skrzydła i aura synchronizują się z launcherem i działają od razu w grze (sprawdź F5)!";
         int rawW = this.textRenderer.getWidth(line);
         float sc = rawW > bw - 16 ? Math.max(0.68f, (bw - 16f) / rawW) : 0.9f;
@@ -862,7 +863,7 @@ public final class VoidHudModulesScreen extends Screen {
         int px = contentX + contentW - prevW;
         int py = contentY + 4;
         int ph = Math.min(118, contentH - 8);
-        VoidWidgets.drawGlassPanelAlpha(ctx, px, py, prevW, ph, 0xC8071526, 0xDF030711, VoidWidgets.VOID_EXTRUDE, 0x6638BDF8, 0x1838BDF8, 2, true, cfg.guiOpacity);
+        VoidWidgets.drawGlassPanelAlpha(ctx, px, py, prevW, ph, 0xC8071526, 0xDF030711, VoidWidgets.VOID_EXTRUDE, 0x6638BDF8, 0x1AA78BFA, 2, true, cfg.guiOpacity);
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "Celownik", px + prevW / 2, py + 7, 0.85f, cfg.getAccentLightColor(), false);
         VoidHudRenderer.drawCustomCrosshair(ctx, px + prevW / 2, py + ph / 2 + 4, cfg.crosshairStyle, cfg.getCrosshairColorHex());
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, CH_STYLES[cfg.crosshairStyle % CH_STYLES.length], px + prevW / 2, py + ph - 14, 0.8f, 0xFFCBD5E1, false);
@@ -873,7 +874,7 @@ public final class VoidHudModulesScreen extends Screen {
         int by = contentY + 1 + step * 5 + 2;
         int bh = Math.max(22, contentY + contentH - by - 2);
         if (by + 16 > contentY + contentH) return;
-        VoidWidgets.drawGlassPanelAlpha(ctx, contentX, by, contentW, bh, 0xB8071526, 0xD0030711, VoidWidgets.VOID_EXTRUDE, 0x5538BDF8, 0x12000000, 1, false, cfg.guiOpacity);
+        VoidWidgets.drawGlassPanelAlpha(ctx, contentX, by, contentW, bh, 0xB8071526, 0xD0030711, VoidWidgets.VOID_EXTRUDE, 0x58A78BFA, 0x12000000, 1, false, cfg.guiOpacity);
         String line = listeningBind != 0
             ? "Naciśnij dowolny klawisz (lub M4/M5)  ·  ESC: anuluj  ·  Backspace: domyślny"
             : "Kliknij Zoom / Sprint / Menu powyżej, aby zmienić klawisz  ·  ESC: anuluj  ·  Backspace: reset";

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Search, ChevronDown, Check, X, Sparkles, Box, Layers, Wrench } from 'lucide-react';
+import { Search, ChevronDown, Check, X, Sparkles } from 'lucide-react';
 import type { LoaderType } from '../types/launcher';
 
 export interface JavaVersionEntry {
@@ -165,10 +165,9 @@ export function VersionPicker({
   const reqJava = requiredJavaVersion(version);
   const activeLoaderMeta = LOADER_CARDS.find((l) => l.id === loader) ?? LOADER_CARDS[0];
 
-  const renderLoaderGrid = () => (
-    <div className="space-y-1.5">
-      <div className="text-[11px] font-medium text-slate-400">Loader</div>
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+  const renderLoaderStrip = () => (
+    <div className="space-y-2">
+      <div className="flex items-center gap-1 overflow-x-auto border-b border-white/[0.08]">
         {LOADER_CARDS.map((item) => {
           const active = item.id === loader;
           return (
@@ -177,33 +176,26 @@ export function VersionPicker({
               type="button"
               disabled={disabled}
               onClick={() => onSelectLoader(item.id)}
-              className={`px-2.5 py-2 rounded-xl border text-left transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
-                active
-                  ? 'bg-sky-400/18 border-sky-300/60 text-white shadow-[0_4px_16px_rgba(56,189,248,0.14)]'
-                  : 'bg-white/[0.03] border-sky-200/[0.09] text-slate-300 hover:bg-white/[0.07] hover:border-sky-200/24'
+              className={`relative px-3 pb-2.5 pt-1 text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:text-white ${
+                active ? 'text-[#faf8ff]' : 'text-[#8e82a6] hover:text-[#dfd7f0]'
               }`}
             >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs font-semibold truncate">{item.label}</span>
-                {item.id === 'vanilla' ? (
-                  <Box className="w-3 h-3 text-slate-400 shrink-0" />
-                ) : item.autoInstall ? (
-                  <Layers className="w-3 h-3 text-sky-300 shrink-0" />
-                ) : (
-                  <Wrench className="w-3 h-3 text-slate-400 shrink-0" />
-                )}
-              </div>
-              <div className="text-[10px] text-slate-400 truncate mt-0.5">{item.note}</div>
+              {item.label}
+              <span
+                aria-hidden="true"
+                className={`absolute inset-x-1.5 bottom-0 h-[2px] rounded-t-full bg-[#c4b5fd] shadow-[0_0_10px_rgba(196,181,253,0.75)] transition-all duration-200 ${
+                  active ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'
+                }`}
+              />
             </button>
           );
         })}
       </div>
 
       {!activeLoaderMeta.autoInstall && (
-        <p className="text-[11px] text-slate-400 leading-snug">
-          Auto-instalacja: <span className="text-sky-200">Vanilla, Fabric, Quilt</span>. Dla{' '}
-          <span className="text-slate-200">{activeLoaderMeta.label}</span> wymagany jest lokalny
-          profil w katalogu gry.
+        <p className="text-[11px] text-[#8d81a4] leading-snug">
+          Auto-instalacja działa dla <span className="text-[#d8cbff]">Vanilla, Fabric, Quilt</span>.{' '}
+          <span className="text-[#e6dff5]">{activeLoaderMeta.label}</span> wymaga lokalnego profilu w katalogu gry.
         </p>
       )}
     </div>
@@ -217,42 +209,28 @@ export function VersionPicker({
           type="button"
           disabled={disabled}
           onClick={() => setModalOpen(true)}
-          className="w-full h-12 px-4 rounded-xl bg-white/[0.035] hover:bg-white/[0.07] border border-sky-200/12 hover:border-sky-300/35 flex items-center justify-between gap-3 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+          className="h-9 px-3.5 rounded-xl bg-white/[0.045] border border-white/[0.12] hover:border-[#c4b5fd]/55 hover:bg-white/[0.09] inline-flex items-center gap-2 text-xs font-medium text-[#f3effc] transition-all cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4b5fd]"
         >
-          <div className="flex items-center gap-2.5 min-w-0 text-left">
-            <Sparkles className="w-4 h-4 text-sky-300 shrink-0" />
-            <span className="text-sm font-semibold text-white font-mono tabular-nums shrink-0">
-              {version}
-            </span>
-            <span className="text-xs text-slate-400 truncate tabular-nums">
-              {activeLoaderMeta.label}
-              <span aria-hidden="true"> · </span>
-              Java {reqJava}
-              {versionType === 'snapshot' ? ' · Snapshot' : ''}
-            </span>
-          </div>
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-sky-200 whitespace-nowrap shrink-0">
-            Zmień wersję
-            <ChevronDown className="w-3.5 h-3.5 text-sky-300" />
-          </span>
+          <span>Zmień wersję</span>
+          <ChevronDown className="w-3.5 h-3.5 text-[#d8cbff]" />
         </button>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
-              <div className="text-[11px] font-medium text-slate-400">Wersja Java Edition</div>
+              <div className="text-[11px] font-medium text-[#9c90b5]">Wersja Java Edition</div>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 mt-0.5">
                 <span
-                  className="text-xl xl:text-2xl font-bold text-white font-mono tracking-tight tabular-nums"
+                  className="text-xl xl:text-2xl font-bold text-[#f8f5ff] font-mono tracking-tight tabular-nums"
                   style={{ fontFamily: 'var(--font-mono)' }}
                 >
                   {version}
                 </span>
-                <span className="text-xs text-slate-400 tabular-nums">
+                <span className="text-xs text-[#9c90b5] tabular-nums">
                   {versionType === 'snapshot'
                     ? 'Snapshot'
                     : version === latestRelease
-                      ? 'Najnowsze wydanie'
+                      ? 'Najnowsza'
                       : 'Wydanie'}
                   <span aria-hidden="true"> · </span>
                   Java {reqJava}
@@ -270,75 +248,75 @@ export function VersionPicker({
               type="button"
               disabled={disabled}
               onClick={() => setModalOpen(true)}
-              className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-sky-400/14 hover:bg-sky-400/24 border border-sky-300/40 text-xs font-semibold text-sky-100 transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+              className="inline-flex items-center justify-center gap-2 h-9 px-3.5 rounded-xl bg-[#a875f5]/14 hover:bg-[#a875f5]/22 border border-[#c59bf0]/35 text-xs font-semibold text-[#f3eaff] transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c59bf0]"
             >
-              <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+              <Sparkles className="w-3.5 h-3.5 text-[#c59bf0]" />
               Zmień wersję
-              <ChevronDown className="w-3.5 h-3.5 text-sky-300" />
+              <ChevronDown className="w-3.5 h-3.5 text-[#c59bf0]" />
             </button>
           </div>
-          {renderLoaderGrid()}
+          {renderLoaderStrip()}
         </>
       )}
 
-      {/* Searchable Floating Version Picker Modal */}
+      {/* Minimalist Frosted Version & Loader Modal */}
       {modalOpen &&
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/80"
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-[#05030a]/74 backdrop-blur-md"
             role="dialog"
             aria-modal="true"
             aria-label="Wybór wersji Minecraft: Java Edition"
             onClick={() => setModalOpen(false)}
           >
             <div
-              className="obsidian-panel w-full max-w-xl max-h-[84vh] rounded-2xl flex flex-col overflow-hidden"
+              className="soft-view-in obsidian-panel w-full max-w-lg max-h-[82vh] rounded-2xl flex flex-col overflow-hidden"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header */}
-              <div className="px-6 pt-5 pb-4 border-b border-sky-200/12 flex items-center justify-between gap-3 shrink-0">
-                <div>
+              {/* Single-row minimal header */}
+              <div className="px-6 py-4 border-b border-white/[0.07] flex items-center justify-between gap-3 shrink-0">
+                <div className="min-w-0">
                   <h2
-                    className="text-lg font-bold text-white"
+                    className="text-[17px] font-semibold text-[#faf8ff] leading-tight"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
                     Wersja i loader
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                    Oficjalna lista wydań Mojang · najnowsza: {latestRelease}
+                  <p className="text-[11px] font-mono text-[#9488ab] mt-0.5 tabular-nums truncate">
+                    {version} · {activeLoaderMeta.label} · Java {reqJava}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="w-9 h-9 inline-flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+                  className="w-8 h-8 inline-flex items-center justify-center rounded-full text-[#b4a7cd] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c4b5fd]"
                   aria-label="Zamknij wybór wersji"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* Loader Grid inside modal when compact */}
+              {/* Flat underline loader tabs */}
               {compact && (
-                <div className="px-6 pt-4 pb-1 shrink-0">{renderLoaderGrid()}</div>
+                <div className="px-6 pt-4 shrink-0">{renderLoaderStrip()}</div>
               )}
 
-              {/* Search & Filter Controls */}
-              <div className="px-6 pt-4 pb-3 space-y-3 shrink-0">
-                <div className="relative">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              {/* Combined hairline search + filter row */}
+              <div className="px-6 pt-4 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-[#7d7196] absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Szukaj wersji np. 1.21.4, 1.20.1, 1.8.9..."
+                    placeholder="Szukaj np. 1.21.4, 1.8.9..."
                     autoFocus
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/50 border border-sky-200/15 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-300/65"
+                    className="w-full pl-5 pr-2 py-1.5 bg-transparent border-0 border-b border-white/[0.12] text-xs text-[#f7f5fa] placeholder:text-[#6f6387] focus:outline-none focus:border-[#c4b5fd] transition-colors"
                   />
                 </div>
 
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-sky-200/[0.08]">
+                <div className="flex items-center gap-3.5 text-[11px] shrink-0">
                   {(
                     [
                       { id: 'popular', label: 'Popularne' },
@@ -350,10 +328,10 @@ export function VersionPicker({
                       key={tab.id}
                       type="button"
                       onClick={() => setFilterMode(tab.id)}
-                      className={`flex-1 px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`pb-0.5 border-b transition-colors cursor-pointer whitespace-nowrap ${
                         filterMode === tab.id
-                          ? 'bg-sky-400/20 text-sky-100'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'text-white border-[#c4b5fd] font-medium'
+                          : 'text-[#8d82a3] border-transparent hover:text-[#dfd7f0]'
                       }`}
                     >
                       {tab.label}
@@ -362,14 +340,14 @@ export function VersionPicker({
                 </div>
               </div>
 
-              {/* Scrollable Version List */}
-              <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6 space-y-1.5 overscroll-contain">
+              {/* Borderless hairline version list */}
+              <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4 divide-y divide-white/[0.045] overscroll-contain">
                 {loading && filteredVersions.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">
-                    Ładowanie wersji z serwerów Mojang...
+                  <div className="py-12 text-center text-xs text-[#9c90b5]">
+                    Ładowanie listy wydań...
                   </div>
                 ) : filteredVersions.length === 0 ? (
-                  <div className="py-10 text-center text-xs text-slate-400">
+                  <div className="py-12 text-center text-xs text-[#9c90b5]">
                     Brak wersji pasujących do „{query}”.
                   </div>
                 ) : (
@@ -386,36 +364,41 @@ export function VersionPicker({
                           setModalOpen(false);
                           setQuery('');
                         }}
-                        className={`w-full px-4 py-2.5 rounded-xl border flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                        className={`w-full px-3 py-2.5 flex items-center justify-between gap-3 rounded-lg transition-colors cursor-pointer text-left ${
                           isSelected
-                            ? 'bg-sky-400/16 border-sky-300/60 text-white'
-                            : 'bg-white/[0.025] border-sky-200/[0.08] text-slate-200 hover:bg-white/[0.07] hover:border-sky-200/22'
+                            ? 'bg-[#a875f5]/[0.16] text-white'
+                            : 'text-[#e3dcf2] hover:bg-white/[0.045]'
                         }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="font-mono text-sm font-semibold text-white shrink-0 tabular-nums">
+                          <span className="font-mono text-[13px] font-semibold tabular-nums shrink-0">
                             {entry.id}
                           </span>
-                          <span className="text-xs text-slate-400 truncate">
+                          <span className="text-[11px] text-[#85799c] truncate">
                             {entry.id === latestRelease
                               ? 'Najnowsza'
                               : entry.type === 'snapshot'
                                 ? 'Snapshot'
-                                : 'Wydanie'}
-                            {dateLabel ? ` · ${dateLabel}` : ''}
+                                : dateLabel || 'Wydanie'}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-2.5 shrink-0">
-                          <span className="text-xs font-mono text-sky-200/85 tabular-nums">
-                            Java {javaReq}
+                          <span className="text-[11px] font-mono text-[#a698bf] tabular-nums">
+                            J{javaReq}
                           </span>
-                          {isSelected && <Check className="w-4 h-4 text-sky-300" />}
+                          {isSelected && <Check className="w-3.5 h-3.5 text-[#c4b5fd]" />}
                         </div>
                       </button>
                     );
                   })
                 )}
+              </div>
+
+              {/* Quiet minimal footer */}
+              <div className="px-6 py-3 border-t border-white/[0.07] bg-[#090611]/55 flex items-center justify-between text-[11px] text-[#7f7396] shrink-0">
+                <span className="tabular-nums">Najnowsza Mojang: {latestRelease}</span>
+                <span className="font-mono tabular-nums">{filteredVersions.length} poz.</span>
               </div>
             </div>
           </div>,

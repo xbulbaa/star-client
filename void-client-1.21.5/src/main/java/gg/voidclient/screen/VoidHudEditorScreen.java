@@ -424,14 +424,14 @@ public final class VoidHudEditorScreen extends Screen {
             ctx.fill(0, (this.height * 2) / 3, this.width, (this.height * 2) / 3 + 1, grid);
             ctx.fill(this.width / 2, 0, this.width / 2 + 1, this.height, 0x2C7DD3FC);
             ctx.fill(0, this.height / 2, this.width, this.height / 2 + 1, 0x2C7DD3FC);
-            if (snapGuideX >= 0) ctx.fill(snapGuideX, 0, snapGuideX + 1, this.height, 0xCC7DD3FC);
-            if (snapGuideY >= 0) ctx.fill(0, snapGuideY, this.width, snapGuideY + 1, 0xCC7DD3FC);
+            if (snapGuideX >= 0) ctx.fill(snapGuideX, 0, snapGuideX + 1, this.height, 0xCCC4B5FD);
+            if (snapGuideY >= 0) ctx.fill(0, snapGuideY, this.width, snapGuideY + 1, 0xCCC4B5FD);
         }
 
         String hint = "Przeciągnij  ·  Scroll: rozmiar  ·  PPM / T / Shift+Scroll: przezroczystość  ·  R: reset";
         int hw = this.textRenderer.getWidth(hint) + 18;
-        VoidWidgets.drawGlassPanelAlpha(ctx, (this.width - hw) / 2, 8, hw, 17, VoidWidgets.VOID_TOP, VoidWidgets.VOID_BOT, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1838BDF8, 2, true, cfg.guiOpacity);
-        ctx.drawTextWithShadow(this.textRenderer, hint, (this.width - this.textRenderer.getWidth(hint)) / 2, 13, 0xFFE0F2FE);
+        VoidWidgets.drawGlassPanelAlpha(ctx, (this.width - hw) / 2, 8, hw, 17, VoidWidgets.VOID_TOP, VoidWidgets.VOID_BOT, VoidWidgets.VOID_EXTRUDE, 0x8838BDF8, 0x1AA78BFA, 2, true, cfg.guiOpacity);
+        ctx.drawTextWithShadow(this.textRenderer, hint, (this.width - this.textRenderer.getWidth(hint)) / 2, 13, 0xFFEDE9FE);
 
         if (cfg.showCrosshair) {
             VoidHudRenderer.drawCustomCrosshair(ctx, this.width / 2, this.height / 2, cfg.crosshairStyle, cfg.getCrosshairColorHex());
@@ -467,7 +467,7 @@ public final class VoidHudEditorScreen extends Screen {
             }
 
             int tint = isActive ? 0x2038BDF8 : 0x0A38BDF8;
-            int bracket = item == dragging ? 0xFFFFFFFF : (isActive ? 0xFF7DD3FC : 0x6638BDF8);
+            int bracket = item == dragging ? 0xFFFFFFFF : (isActive ? 0xFFD8CBFF : 0x6638BDF8);
             ctx.fill(item.x - 2, item.y - 2, item.x + iw + 2, item.y + ih + 2, tint);
             drawCornerBrackets(ctx, item.x - 2, item.y - 2, iw + 4, ih + 4, 5, bracket);
         }
@@ -481,7 +481,7 @@ public final class VoidHudEditorScreen extends Screen {
             int tx = Math.max(4, Math.min(this.width - tw - 4, focus.x + focus.w() / 2 - tw / 2));
             int ty = focus.y + focus.h() + 6;
             if (ty + 16 > this.height - 40) ty = Math.max(28, focus.y - 20);
-            VoidWidgets.drawGlassPanelAlpha(ctx, tx, ty, tw, 15, 0xE60B1D36, 0xF0040914, VoidWidgets.VOID_EXTRUDE, 0xCC7DD3FC, 0x2238BDF8, 1, false, Math.max(0.4f, cfg.guiOpacity));
+            VoidWidgets.drawGlassPanelAlpha(ctx, tx, ty, tw, 15, 0xE60B1D36, 0xF0040914, VoidWidgets.VOID_EXTRUDE, 0xCCC4B5FD, 0x24A78BFA, 1, false, Math.max(0.4f, cfg.guiOpacity));
             ctx.drawTextWithShadow(this.textRenderer, info, tx + 6, ty + 4, 0xFFF8FAFC);
         }
     }

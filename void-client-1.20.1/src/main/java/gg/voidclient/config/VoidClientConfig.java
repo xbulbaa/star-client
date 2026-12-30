@@ -83,6 +83,9 @@ public final class VoidClientConfig {
     public boolean replaceTitleScreen = true;
     public boolean replaceEscMenu = true;
     public boolean fpsBoostEnabled = true;
+    public boolean auroraSky = true;
+    public boolean genieAnimations = true;
+    public String killAnimation = "amethyst_burst";
     public boolean snapEnabled = true;
 
     // Rebindable keybinds (editable right inside the Right Shift GUI)
@@ -145,6 +148,7 @@ public final class VoidClientConfig {
         if (headAccessory == null || headAccessory.isEmpty()) headAccessory = "none";
         if (wings == null || wings.isEmpty()) wings = "none";
         if (aura == null || aura.isEmpty()) aura = "none";
+        if (killAnimation == null || killAnimation.isEmpty()) killAnimation = "amethyst_burst";
         if (menuKeyCode <= 0) menuKeyCode = 344;
         if (zoomKeyCode < 0) { zoomKeyCode = 67; zoomKeyMouse = false; }
         if (sprintKeyCode < 0) { sprintKeyCode = 71; sprintKeyMouse = false; }

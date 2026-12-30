@@ -35,6 +35,8 @@ public final class VoidClientMod implements ClientModInitializer {
     private static int savedFovBeforeZoom = -1;
     private static int auraParticleTick = 0;
     private static boolean appliedNightVision = false;
+    private static net.minecraft.entity.LivingEntity lastAttackedEntity = null;
+    private static long lastAttackedEntityAt = 0L;
 
     private static KeyBinding openHudMenuKey;
     private static KeyBinding zoomKey;
@@ -86,6 +88,10 @@ public final class VoidClientMod implements ClientModInitializer {
                     comboCount = 1;
                 }
                 lastHitAt = now;
+                if (entity instanceof net.minecraft.entity.LivingEntity living) {
+                    lastAttackedEntity = living;
+                    lastAttackedEntityAt = now;
+                }
             }
             return ActionResult.PASS;
         });
@@ -155,6 +161,15 @@ public final class VoidClientMod implements ClientModInitializer {
                 zooming = false;
             }
 
+                            // Trigger selected kill animation when recently hit entity is defeated
+                if (lastAttackedEntity != null && client.world != null) {
+                    if (System.currentTimeMillis() - lastAttackedEntityAt > 4000L) {
+                        lastAttackedEntity = null;
+                    } else if (lastAttackedEntity.isDead() || lastAttackedEntity.getHealth() <= 0.0f) {
+                        spawnKillAnimation(client, lastAttackedEntity.getX(), lastAttackedEntity.getY() + 1.0, lastAttackedEntity.getZ());
+                        lastAttackedEntity = null;
+                    }
+                }
             VoidHudRenderer.tickClickCounters(client);
         });
     }
@@ -216,5 +231,41 @@ public final class VoidClientMod implements ClientModInitializer {
                 yield (name != null && !name.isEmpty()) ? name.toUpperCase() : ("K" + code);
             }
         };
+    }
+
+    private static void spawnKillAnimation(MinecraftClient client, double x, double y, double z) {
+        if (client.world == null || CONFIG.killAnimation == null || CONFIG.killAnimation.equals("none")) return;
+        String anim = CONFIG.killAnimation;
+        switch (anim) {
+            case "amethyst_burst" -> {
+                for (int i = 0; i < 18; i++) {
+                    double a = (i / 18.0) * Math.PI * 2.0;
+                    client.world.addParticle(ParticleTypes.WITCH, x, y, z, Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22);
+                }
+            }
+            case "lightning" -> {
+                for (int i = 0; i < 16; i++) {
+                    client.world.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y + i * 0.45, z, 0.0, 0.05, 0.0);
+                }
+            }
+            case "particles" -> {
+                for (int i = 0; i < 20; i++) {
+                    double a = (i / 20.0) * Math.PI * 2.0;
+                    client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, x + Math.cos(a) * 0.4, y, z + Math.sin(a) * 0.4, Math.cos(a) * 0.1, 0.18, Math.sin(a) * 0.1);
+                }
+            }
+            case "shockwave" -> {
+                for (int i = 0; i < 24; i++) {
+                    double a = (i / 24.0) * Math.PI * 2.0;
+                    client.world.addParticle(ParticleTypes.END_ROD, x + Math.cos(a) * 0.2, y - 0.3, z + Math.sin(a) * 0.2, Math.cos(a) * 0.28, 0.01, Math.sin(a) * 0.28);
+                }
+            }
+            case "dissolve" -> {
+                for (int i = 0; i < 16; i++) {
+                    client.world.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (Math.random() - 0.5) * 0.8, y + (Math.random() - 0.5) * 0.8, z + (Math.random() - 0.5) * 0.8, 0.0, 0.08, 0.0);
+                }
+            }
+            default -> {}
+        }
     }
 }

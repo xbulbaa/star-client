@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Oxanium", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-sans: "Instrument Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
@@ -10,1117 +10,565 @@
   html,
   body,
   #root {
+    position: fixed;
+    inset: 0;
     width: 100%;
     height: 100%;
     margin: 0;
     padding: 0;
-    background-color: #03050a;
-    color: #eef3fa;
+    background-color: #0b0910;
+    color: #f7f5fa;
     font-family: var(--font-sans);
-    overflow: hidden;
+    overflow: clip;
+    overscroll-behavior: none;
   }
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(125, 211, 252, 0.28) rgba(255, 255, 255, 0.03);
+    scrollbar-color: rgba(196, 181, 253, 0.2) transparent;
   }
 
   *::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
   }
 
   *::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 999px;
+    background: transparent;
   }
 
   *::-webkit-scrollbar-thumb {
-    background: rgba(125, 211, 252, 0.28);
+    background: rgba(196, 181, 253, 0.2);
     border-radius: 999px;
   }
 
   *::-webkit-scrollbar-thumb:hover {
-    background: rgba(125, 211, 252, 0.52);
+    background: rgba(196, 181, 253, 0.38);
   }
 }
 
-/* 3D Spatial Perspective Stage */
-.cosmic-stage {
-  perspective: 1400px;
-  perspective-origin: 48% 50%;
-  transform-style: preserve-3d;
-}
-
-.preserve-3d {
-  transform-style: preserve-3d;
-}
-
-/* Smoked Glacial-Obsidian Glass Surfaces (no backdrop-filter over active WebGL canvas) */
+/* Frosted Amethyst Glass Surface Helpers */
 .obsidian-panel {
-  background: linear-gradient(
-    148deg,
-    rgba(9, 13, 24, 0.86) 0%,
-    rgba(5, 8, 16, 0.8) 100%
-  );
-  border: 1px solid rgba(186, 230, 253, 0.13);
+  background: rgba(14, 10, 22, 0.88);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow:
-    0 30px 75px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(56, 189, 248, 0.07),
-    inset 0 1px 0 rgba(224, 242, 254, 0.12);
-}
-
-.obsidian-rail {
-  background: linear-gradient(
-    180deg,
-    rgba(8, 12, 22, 0.86) 0%,
-    rgba(4, 7, 14, 0.82) 100%
-  );
-  border: 1px solid rgba(186, 230, 253, 0.12);
-  box-shadow:
-    12px 24px 60px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(224, 242, 254, 0.1);
+    0 28px 80px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .obsidian-sub {
-  background: rgba(186, 230, 253, 0.035);
-  border: 1px solid rgba(186, 230, 253, 0.09);
+  background: rgba(255, 255, 255, 0.032);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* 3D Tab Spatial Transition (vertical + depth orbital drift matching right rail) */
-.tab-plane {
+.glass-bar {
+  background: rgba(9, 7, 15, 0.56);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(196, 181, 253, 0.04);
+}
+
+.glass-dock {
+  background: linear-gradient(180deg, rgba(16, 12, 26, 0.62) 0%, rgba(10, 8, 17, 0.54) 100%);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11);
+}
+
+.glass-drawer {
+  background: linear-gradient(180deg, rgba(10, 7, 17, 0.56) 0%, rgba(8, 6, 14, 0.64) 100%);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+}
+
+.glass-stage {
+  background: rgba(9, 7, 15, 0.42);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+}
+
+/* Luminous Amethyst Crystal Primary Action */
+.btn-amethyst {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #d8cbff 0%, #bfa8fd 52%, #a78bfa 100%);
+  color: #110b20;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    0 10px 30px -6px rgba(167, 139, 250, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
+}
+
+.btn-amethyst::after {
+  content: '';
   position: absolute;
   inset: 0;
-  transform-style: preserve-3d;
-  transition:
-    transform 680ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 460ms cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: transform, opacity;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.42) 48%,
+    transparent 76%
+  );
+  transform: translateX(-125%);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.tab-plane-active {
+.btn-amethyst:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+  box-shadow:
+    0 16px 38px -6px rgba(167, 139, 250, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.btn-amethyst:hover:not(:disabled)::after {
+  transform: translateX(125%);
+}
+
+.btn-amethyst:active:not(:disabled) {
+  transform: translateY(1px);
+  filter: brightness(0.98);
+}
+
+/* Slow ambient geode drift */
+@keyframes geodeDrift {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  50% { transform: scale(1.045) translate3d(-0.6%, -0.5%, 0); }
+  100% { transform: scale(1) translate3d(0, 0, 0); }
+}
+
+.geode-drift {
+  animation: geodeDrift 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* macOS Genie / Suction Window Open Animation for Tabs & GUIs */
+@keyframes genieIn {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px) translate3d(0, 32vh, 0) scaleX(0.28) scaleY(0.22) rotateX(14deg);
+    filter: blur(6px);
+    clip-path: polygon(32% 100%, 68% 100%, 82% 0%, 18% 0%);
+  }
+  65% {
+    opacity: 0.98;
+    transform: perspective(1100px) translate3d(0, 0, 0) scaleX(0.98) scaleY(1.01) rotateX(1.5deg);
+    filter: blur(0px);
+    clip-path: polygon(2% 100%, 98% 100%, 100% 0%, 0% 0%);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    clip-path: none;
+  }
+}
+
+@keyframes genieModalIn {
+  0% {
+    opacity: 0;
+    transform-origin: 50% 100%;
+    transform: perspective(950px) translate3d(0, 36vh, 0) scaleX(0.24) scaleY(0.28) rotateX(16deg);
+    filter: blur(5px);
+  }
+  70% {
+    opacity: 1;
+    transform-origin: 50% 70%;
+    transform: perspective(950px) translate3d(0, 0, 0) scaleX(1.01) scaleY(1.01) rotateX(0deg);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform-origin: 50% 50%;
+    transform: none;
+    filter: none;
+  }
+}
+
+.view-plane {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transform-origin: 50% 96%;
+  transition: opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.view-plane-active {
   opacity: 1;
   pointer-events: auto;
-  transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) scale(1);
+  animation: genieIn 380ms cubic-bezier(0.19, 1, 0.22, 1) backwards;
   z-index: 2;
 }
 
-.tab-plane-left {
+.view-plane-hidden {
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(-40px, -110px, -360px) rotateX(16deg) rotateY(10deg) scale(0.84);
+  visibility: hidden;
   z-index: 1;
 }
 
-.tab-plane-right {
-  opacity: 0;
+.soft-view-in {
+  animation: genieModalIn 360ms cubic-bezier(0.19, 1, 0.22, 1) backwards;
+}
+
+.no-genie .view-plane-active,
+.no-genie .soft-view-in {
+  animation: none !important;
+}
+
+/* Smooth Thickening & Magnifying Launcher Menu Item */
+.nav-morph {
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms ease,
+    font-weight 200ms ease,
+    padding 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    text-shadow 220ms ease,
+    background-color 200ms ease;
+}
+
+.nav-morph:hover {
+  transform: scale(1.1) translateY(-1px);
+  font-weight: 600;
+  text-shadow: 0 0 18px rgba(196, 181, 253, 0.55);
+}
+
+/* Aurora-style Ametyst Hub Glass Tiles with smooth magnification on hover */
+.ametyst-tile {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.085) 0%, rgba(16, 12, 26, 0.52) 52%, rgba(8, 6, 14, 0.72) 100%);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 18px 42px -12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 rgba(167, 139, 250, 0.08);
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 240ms ease,
+    box-shadow 260ms ease,
+    background 240ms ease;
+  will-change: transform;
+}
+
+.ametyst-tile::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   pointer-events: none;
-  transform: translate3d(-40px, 110px, -360px) rotateX(-16deg) rotateY(10deg) scale(0.84);
-  z-index: 1;
+  background: radial-gradient(90% 70% at 22% 8%, rgba(233, 213, 255, 0.14) 0%, transparent 55%);
+  opacity: 0.7;
+  transition: opacity 240ms ease;
 }
 
-/* Gentle zero-gravity drift for floating panels */
-@keyframes cosmicFloatA {
-  0%, 100% {
-    transform: translate3d(0, 0px, 0);
-  }
-  50% {
-    transform: translate3d(0, -6px, 0);
-  }
+.ametyst-tile:hover,
+.ametyst-tile:focus-visible {
+  transform: scale(1.12) translateY(-4px);
+  z-index: 10;
+  border-color: rgba(233, 213, 255, 0.52);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(34, 24, 54, 0.62) 52%, rgba(16, 12, 28, 0.78) 100%);
+  box-shadow:
+    0 28px 60px -10px rgba(0, 0, 0, 0.78),
+    0 0 36px rgba(167, 139, 250, 0.24),
+    0 0 64px rgba(52, 211, 153, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-@keyframes cosmicFloatB {
-  0%, 100% {
-    transform: translate3d(0, -3px, 0);
-  }
-  50% {
-    transform: translate3d(0, 4px, 0);
-  }
+.ametyst-tile:hover::before {
+  opacity: 1;
 }
 
-.float-a {
-  animation: cosmicFloatA 7.5s ease-in-out infinite;
+/* Soft Violet + Emerald Aurora Borealis Ribbons */
+@keyframes auroraDrift1 {
+  0%, 100% { transform: translate3d(-8%, -6%, 0) skewX(-16deg) scaleY(1); opacity: 0.52; }
+  50% { transform: translate3d(8%, 4%, 0) skewX(-8deg) scaleY(1.16); opacity: 0.8; }
 }
 
-.float-b {
-  animation: cosmicFloatB 9s ease-in-out infinite;
+@keyframes auroraDrift2 {
+  0%, 100% { transform: translate3d(10%, -2%, 0) skewX(12deg) scaleY(1.08); opacity: 0.4; }
+  50% { transform: translate3d(-9%, 6%, 0) skewX(20deg) scaleY(0.92); opacity: 0.66; }
 }
 
-/* Void Client 3D beveled floating glass textures */
+@keyframes auroraDrift3 {
+  0%, 100% { transform: translate3d(-4%, 2%, 0) skewX(-6deg); opacity: 0.3; }
+  50% { transform: translate3d(6%, -4%, 0) skewX(8deg); opacity: 0.52; }
+}
+
+.aurora-band {
+  position: absolute;
+  top: -22%;
+  left: -18%;
+  width: 136%;
+  height: 110%;
+  filter: blur(52px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.aurora-band-1 {
+  background: radial-gradient(48% 68% at 32% 38%, rgba(167, 139, 250, 0.52) 0%, rgba(139, 92, 246, 0.24) 38%, transparent 72%),
+    radial-gradient(36% 52% at 62% 30%, rgba(52, 211, 153, 0.22) 0%, transparent 68%);
+  animation: auroraDrift1 18s ease-in-out infinite;
+}
+
+.aurora-band-2 {
+  background: radial-gradient(42% 62% at 68% 36%, rgba(192, 132, 252, 0.42) 0%, rgba(110, 231, 183, 0.16) 44%, transparent 72%),
+    radial-gradient(34% 48% at 24% 42%, rgba(74, 222, 128, 0.15) 0%, transparent 70%);
+  animation: auroraDrift2 23s ease-in-out infinite;
+}
+
+.aurora-band-3 {
+  background: linear-gradient(95deg, transparent 8%, rgba(167, 139, 250, 0.22) 28%, rgba(52, 211, 153, 0.18) 52%, rgba(196, 181, 253, 0.28) 74%, transparent 94%);
+  animation: auroraDrift3 15s ease-in-out infinite;
+}
+
+.aurora-rays {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 34px,
+    rgba(196, 181, 253, 0.045) 48px,
+    rgba(110, 231, 183, 0.03) 56px,
+    transparent 74px
+  );
+  filter: blur(10px);
+  opacity: 0.72;
+}
+
+/* Kill Animation Preview Keyframes */
+@keyframes killShockRing {
+  0% { transform: scale(0.15); opacity: 0.95; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes killBoltFlash {
+  0%, 100% { opacity: 0; transform: scaleY(0.1); }
+  20%, 40% { opacity: 1; transform: scaleY(1); }
+  75% { opacity: 0.2; transform: scaleY(1); }
+}
+@keyframes killShardOut {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
+}
+
+/* Subtle floating keyframes for VoidGuiPreviewCard interactive preview */
 @keyframes voidFloat1 {
-  0%, 100% { transform: translate3d(0, 0px, 0) rotateX(1.5deg); }
-  50% { transform: translate3d(0, -5px, 4px) rotateX(-1deg); }
+  0%, 100% { transform: translate3d(0, 0px, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
 }
-
 @keyframes voidFloat2 {
-  0%, 100% { transform: translate3d(0, -4px, 2px) rotateX(-1deg); }
-  50% { transform: translate3d(0, 2px, 0) rotateX(1.5deg); }
+  0%, 100% { transform: translate3d(0, -2px, 0); }
+  50% { transform: translate3d(0, 2px, 0); }
 }
-
 @keyframes voidFloat3 {
-  0%, 100% { transform: translate3d(0, -2px, 3px) rotateY(-1deg); }
-  50% { transform: translate3d(0, -6px, 0) rotateY(1deg); }
+  0%, 100% { transform: translate3d(0, -1px, 0); }
+  50% { transform: translate3d(0, -3px, 0); }
 }
 
-.void-float-1 {
-  animation: voidFloat1 4.8s ease-in-out infinite;
-  will-change: transform;
-}
-
-.void-float-2 {
-  animation: voidFloat2 5.4s ease-in-out infinite;
-  will-change: transform;
-}
-
-.void-float-3 {
-  animation: voidFloat3 6.1s ease-in-out infinite;
-  will-change: transform;
-}
+.void-float-1 { animation: voidFloat1 5.2s ease-in-out infinite; }
+.void-float-2 { animation: voidFloat2 6s ease-in-out infinite; }
+.void-float-3 { animation: voidFloat3 6.8s ease-in-out infinite; }
 
 .void-3d-stage {
   perspective: 1100px;
-  transform-style: preserve-3d;
 }
 
 .void-3d-cyan {
-  background: linear-gradient(180deg, #bae6fd 0%, #7dd3fc 42%, #38bdf8 100%);
-  border: 1px solid rgba(224, 242, 254, 0.9);
-  box-shadow:
-    0 5px 0 #075985,
-    0 14px 28px rgba(0, 0, 0, 0.6),
-    0 0 26px rgba(56, 189, 248, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.78);
-  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+  background: linear-gradient(180deg, #e6dcff 0%, #a78bfa 100%);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 3px 0 #5b319c, 0 12px 28px rgba(167, 139, 250, 0.35);
+  transition: transform 140ms ease, filter 140ms ease, box-shadow 180ms ease;
 }
-
-.void-3d-cyan:hover {
-  filter: brightness(1.06);
-  box-shadow:
-    0 6px 0 #075985,
-    0 18px 34px rgba(0, 0, 0, 0.68),
-    0 0 32px rgba(125, 211, 252, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-}
-
-.void-3d-cyan:active {
-  transform: translate3d(0, 3px, 0) !important;
-  box-shadow:
-    0 2px 0 #075985,
-    0 6px 14px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
-}
+.void-3d-cyan:hover { filter: brightness(1.06); box-shadow: 0 3px 0 #5b319c, 0 14px 34px rgba(196, 181, 253, 0.5); }
+.void-3d-cyan:active { transform: translate3d(0, 2px, 0) !important; }
 
 .void-3d-obsidian {
-  background: linear-gradient(180deg, rgba(22, 34, 58, 0.88) 0%, rgba(9, 15, 28, 0.92) 55%, rgba(5, 9, 18, 0.95) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  box-shadow:
-    0 5px 0 rgba(2, 6, 16, 0.96),
-    0 14px 26px rgba(0, 0, 0, 0.62),
-    inset 0 1px 0 rgba(224, 242, 254, 0.3),
-    inset 0 -1px 0 rgba(56, 189, 248, 0.14);
-  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background 140ms ease;
+  background: rgba(20, 14, 32, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(216, 203, 255, 0.18);
+  box-shadow: 0 3px 0 rgba(9, 6, 15, 0.9), 0 8px 20px rgba(0, 0, 0, 0.42);
+  transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
-
-.void-3d-obsidian:hover {
-  border-color: rgba(186, 230, 253, 0.85);
-  box-shadow:
-    0 6px 0 rgba(2, 6, 16, 0.98),
-    0 18px 32px rgba(0, 0, 0, 0.7),
-    0 0 20px rgba(56, 189, 248, 0.24),
-    inset 0 1px 0 rgba(224, 242, 254, 0.46);
-}
-
-.void-3d-obsidian:active {
-  transform: translate3d(0, 3px, 0) !important;
-  box-shadow:
-    0 2px 0 rgba(2, 6, 16, 0.96),
-    0 6px 14px rgba(0, 0, 0, 0.55),
-    inset 0 1px 0 rgba(224, 242, 254, 0.28);
-}
+.void-3d-obsidian:hover { border-color: rgba(216, 203, 255, 0.5); background: rgba(34, 24, 54, 0.8); }
+.void-3d-obsidian:active { transform: translate3d(0, 2px, 0) !important; }
 
 .void-3d-danger {
-  background: linear-gradient(180deg, rgba(76, 22, 34, 0.85) 0%, rgba(39, 12, 20, 0.92) 100%);
-  border: 1px solid rgba(251, 113, 133, 0.46);
-  box-shadow:
-    0 5px 0 rgba(24, 6, 12, 0.96),
-    0 12px 24px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(254, 205, 211, 0.28);
-  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+  background: rgba(62, 18, 36, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(251, 113, 133, 0.35);
+  box-shadow: 0 3px 0 rgba(20, 6, 12, 0.95), 0 8px 18px rgba(0, 0, 0, 0.42);
+  transition: transform 140ms ease, border-color 140ms ease;
 }
-
-.void-3d-danger:hover {
-  border-color: rgba(253, 164, 175, 0.85);
-  box-shadow:
-    0 6px 0 rgba(24, 6, 12, 0.98),
-    0 16px 28px rgba(0, 0, 0, 0.68),
-    0 0 18px rgba(244, 63, 94, 0.25),
-    inset 0 1px 0 rgba(254, 205, 211, 0.42);
-}
-
-.void-3d-danger:active {
-  transform: translate3d(0, 3px, 0) !important;
-}
+.void-3d-danger:hover { border-color: rgba(253, 164, 175, 0.65); }
+.void-3d-danger:active { transform: translate3d(0, 2px, 0) !important; }
 
 /* ==========================================================================
-   Cinematic Startup Splash Screen & True-3D GUI Assembly Sequence
-   Uses independent translate/rotate/scale properties so inline transforms
-   (obsidian-rail tilt, DockNav magnification) are never clobbered.
+   Ametyst Refined Splash & Choreographed Open-Layout Entrance
    ========================================================================== */
-
-/* Hide shell UI cleanly while splash is loading so zero flash leaks through */
-.launcher-awaiting .boot-rail,
-.launcher-awaiting .boot-chassis,
-.launcher-awaiting .boot-mobile-top,
+.launcher-awaiting .boot-topbar,
+.launcher-awaiting .boot-hero-zone,
+.launcher-awaiting .boot-instances-col,
 .launcher-awaiting .boot-mobile-bottom {
   opacity: 0 !important;
   pointer-events: none !important;
 }
 
-/* Splash background perspective grid */
-.splash-grid {
-  background-image:
-    linear-gradient(rgba(56, 189, 248, 0.24) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(56, 189, 248, 0.24) 1px, transparent 1px);
-  background-size: 48px 48px;
-  transform: perspective(520px) rotateX(68deg);
-  transform-origin: center bottom;
-  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, transparent 92%);
-  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.9) 0%, transparent 92%);
-  animation: splashGridDrift 2.8s linear infinite;
+@keyframes ametystCrystalIn {
+  0% { opacity: 0; transform: scale(0.76) translateY(14px); filter: blur(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0px); filter: blur(0px); }
 }
 
-@keyframes splashGridDrift {
-  from { background-position: 0 0; }
-  to { background-position: 0 48px; }
+@keyframes ametystCrystalRise {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-7px) rotate(1deg); }
 }
 
-@keyframes splashSpinSlow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(-360deg); }
+@keyframes splashRingBreath {
+  0%, 100% { transform: scale(0.94); opacity: 0.25; }
+  50% { transform: scale(1.08); opacity: 0.68; }
 }
 
-@keyframes splashSpinCW {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+@keyframes splashDiamondSpin {
+  0% { transform: rotate(45deg) scale(0.96); opacity: 0.16; }
+  50% { transform: rotate(45deg) scale(1.06); opacity: 0.4; }
+  100% { transform: rotate(45deg) scale(0.96); opacity: 0.16; }
 }
 
-@keyframes splashSpinCCW {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(-360deg); }
+@keyframes ametystTitleIn {
+  0% { opacity: 0; transform: translateY(12px); letter-spacing: 0.12em; filter: blur(4px); }
+  100% { opacity: 1; transform: translateY(0px); letter-spacing: -0.02em; filter: blur(0px); }
 }
 
-@keyframes splashPulseGlow {
-  0%, 100% { opacity: 0.45; transform: scale(0.92); }
-  50% { opacity: 0.95; transform: scale(1.12); }
+@keyframes ametystFadeUp {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0px); }
 }
 
-@keyframes splashParticleIn {
-  0% {
-    opacity: 0;
-    transform: rotate(var(--p-angle)) translateX(var(--p-dist)) scale(1.2);
-  }
-  20% {
-    opacity: 0.95;
-  }
-  85% {
-    opacity: 0.7;
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(calc(var(--p-angle) + 38deg)) translateX(24px) scale(0.2);
-  }
+@keyframes splashBarShimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
 }
 
-@keyframes splashLogoEntrance {
-  0% { opacity: 0; transform: scale(0.42) rotate(-22deg); filter: blur(8px); }
-  65% { opacity: 1; transform: scale(1.09) rotate(3deg); filter: blur(0px); }
-  100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px); }
+@keyframes ametystSplashOut {
+  0% { opacity: 1; transform: scale(1); filter: blur(0px); }
+  100% { opacity: 0; transform: scale(1.055); filter: blur(8px); }
 }
 
-@keyframes splashSheen {
-  0% { transform: translateX(-140%) skewX(-24deg); opacity: 0; }
-  30% { opacity: 0.9; }
-  70%, 100% { transform: translateX(180%) skewX(-24deg); opacity: 0; }
+.splash-crystal-wrap {
+  animation: ametystCrystalIn 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes splashWordIn {
-  0% { opacity: 0; transform: translateY(16px) scale(0.94); letter-spacing: 0.52em; filter: blur(6px); }
-  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0px); }
+.splash-crystal {
+  animation: ametystCrystalRise 3.4s ease-in-out 550ms infinite;
 }
 
-@keyframes splashBarIn {
-  0% { opacity: 0; transform: translateY(12px) scale(0.96); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
+.splash-ring {
+  animation: splashRingBreath 3.4s ease-in-out infinite;
 }
 
-@keyframes splashExit {
-  0% { opacity: 1; transform: scale(1); }
-  32% { opacity: 1; transform: scale(1.035); }
-  100% { opacity: 0; transform: scale(1.22); }
+.splash-diamond {
+  animation: splashDiamondSpin 4.2s ease-in-out infinite;
 }
 
-@keyframes splashCoreExit {
-  0% { opacity: 1; transform: scale(1); filter: brightness(1); }
-  38% { opacity: 1; transform: scale(1.14); filter: brightness(1.65); }
-  100% { opacity: 0; transform: scale(0.62); filter: brightness(2.2) blur(8px); }
+.splash-title {
+  animation: ametystTitleIn 650ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
 }
 
-@keyframes splashShockwave {
-  0% {
-    opacity: 0.95;
-    transform: translate(-50%, -50%) scale(0.14);
-    border-width: 5px;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(3.2);
-    border-width: 1px;
-  }
+.splash-reveal {
+  animation: ametystFadeUp 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes splashFlareLine {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scaleX(0.08) scaleY(2.4);
-  }
-  28% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scaleX(1.1) scaleY(1.2);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scaleX(1.6) scaleY(0.2);
-  }
-}
-
-@keyframes splashBurstRay {
-  0% {
-    opacity: 0.95;
-    transform: rotate(var(--ray-angle)) translateX(28px) scaleX(0.35);
-  }
-  100% {
-    opacity: 0;
-    transform: rotate(var(--ray-angle)) translateX(52vmin) scaleX(1.35);
-  }
-}
-
-.splash-ring-slow {
-  animation: splashSpinSlow 14s linear infinite;
-}
-
-.splash-ring-cw {
-  animation: splashSpinCW 4.8s linear infinite;
-}
-
-.splash-ring-ccw {
-  animation: splashSpinCCW 3.4s linear infinite;
-}
-
-.splash-pulse-glow {
-  animation: splashPulseGlow 2.1s ease-in-out infinite;
-}
-
-.splash-particle {
-  animation: splashParticleIn 1.3s ease-in infinite;
-}
-
-.splash-logo-tile {
-  animation: splashLogoEntrance 680ms cubic-bezier(0.2, 1.32, 0.34, 1) both;
-}
-
-.splash-sheen {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(224, 242, 254, 0.65) 50%,
-    transparent 100%
-  );
-  animation: splashSheen 1.45s ease-in-out 260ms infinite;
-}
-
-.splash-wordmark {
-  animation: splashWordIn 660ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
-}
-
-.splash-bar-wrap {
-  animation: splashBarIn 540ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+.splash-bar-shimmer {
+  animation: splashBarShimmer 1.35s ease-in-out infinite;
 }
 
 .splash-exit {
-  animation: splashExit 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: ametystSplashOut 480ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.splash-exit .splash-core {
-  animation: splashCoreExit 480ms cubic-bezier(0.32, 0, 0.24, 1) forwards;
+/* Open-layout assembly entrance with crisp blur-to-sharp settle */
+@keyframes enterTopbar {
+  0% { opacity: 0; transform: translate3d(0, -20px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-.splash-shockwave {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 56vmin;
-  height: 56vmin;
-  border-radius: 9999px;
-  border: 4px solid rgba(186, 230, 253, 0.95);
-  box-shadow:
-    0 0 54px rgba(56, 189, 248, 0.85),
-    inset 0 0 32px rgba(224, 242, 254, 0.5);
-  pointer-events: none;
-  animation: splashShockwave 760ms cubic-bezier(0.12, 0.85, 0.24, 1) forwards;
+@keyframes enterLeftBlur {
+  0% { opacity: 0; transform: translate3d(-22px, 0, 0); filter: blur(4px); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0px); }
 }
 
-.splash-shockwave-2 {
-  border-color: rgba(56, 189, 248, 0.72);
-  animation-delay: 110ms;
-  animation-duration: 900ms;
+@keyframes enterRight {
+  0% { opacity: 0; transform: translate3d(28px, 0, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-.splash-flare-line {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 120vw;
-  height: 4px;
-  border-radius: 9999px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(56, 189, 248, 0.45) 22%,
-    #ffffff 50%,
-    rgba(56, 189, 248, 0.45) 78%,
-    transparent 100%
-  );
-  box-shadow:
-    0 0 28px rgba(56, 189, 248, 0.95),
-    0 0 60px rgba(125, 211, 252, 0.65);
-  pointer-events: none;
-  animation: splashFlareLine 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+@keyframes enterUpSettle {
+  0% { opacity: 0; transform: translate3d(0, 20px, 0) scale(0.985); filter: blur(3px); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0px); }
 }
 
-.splash-burst-ray {
-  height: 2px;
-  top: -1px;
-  left: 0;
-  box-shadow: 0 0 12px rgba(125, 211, 252, 0.9);
-  animation: splashBurstRay 620ms cubic-bezier(0.12, 0.85, 0.24, 1) forwards;
-}
-
-/* --- Subtle tactile micro-recoil when main GUI & Play bar slam home --- */
-@keyframes bootStageImpact {
-  0%, 58% { translate: 0 0 0; }
-  64% { translate: 0 3px 0; }
-  69% { translate: 0 -1.5px 0; }
-  74% { translate: 0 1px 0; }
-  80%, 100% { translate: 0 0 0; }
-}
-
-.launcher-assembling .boot-stage-recoil {
-  animation: bootStageImpact 1250ms ease-out both;
-}
-
-/* Diagonal holographic lock-in sheen sweep on panels & Play button */
-@keyframes bootLockSheen {
-  0%, 48% {
-    opacity: 0;
-    translate: -135% 0 0;
-  }
-  62% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    translate: 155% 0 0;
-  }
-}
-
-.boot-sheen-layer {
-  opacity: 0;
-  pointer-events: none;
-  background: linear-gradient(
-    112deg,
-    transparent 24%,
-    rgba(125, 211, 252, 0.14) 44%,
-    rgba(255, 255, 255, 0.28) 50%,
-    rgba(56, 189, 248, 0.12) 56%,
-    transparent 76%
-  );
-}
-
-.launcher-assembling .boot-sheen-chassis {
-  animation: bootLockSheen 1050ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
-}
-
-.launcher-assembling .boot-sheen-launch {
-  animation: bootLockSheen 820ms cubic-bezier(0.16, 1, 0.3, 1) 760ms both;
-}
-
-/* --- True-3D Z-Depth + Optical Blur Pull Fly-In Keyframes --- */
-@keyframes bootRailIn {
-  0% {
-    opacity: 0;
-    translate: -380px 30px -260px;
-    rotate: y -46deg;
-    scale: 0.72;
-    filter: blur(10px);
-  }
-  58% {
-    opacity: 1;
-    translate: 14px -2px 18px;
-    rotate: y 5deg;
-    scale: 1.025;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: y 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootBrandIn {
-  0% {
-    opacity: 0;
-    translate: -180px -200px -180px;
-    rotate: -24deg;
-    scale: 0.45;
-    filter: blur(8px);
-  }
-  68% {
-    opacity: 1;
-    translate: 3px 4px 12px;
-    rotate: 4deg;
-    scale: 1.09;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootNavBtnIn {
-  0% {
-    opacity: 0;
-    translate: -270px 32px -160px;
-    rotate: y -38deg;
-    scale: 0.64;
-    filter: blur(7px);
-  }
-  68% {
-    opacity: 1;
-    translate: 10px 0 12px;
-    rotate: y 5deg;
-    scale: 1.04;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: y 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootAccountIn {
-  0% {
-    opacity: 0;
-    translate: -220px 210px -160px;
-    rotate: 18deg;
-    scale: 0.6;
-    filter: blur(8px);
-  }
-  70% {
-    opacity: 1;
-    translate: 6px -6px 10px;
-    rotate: -2.5deg;
-    scale: 1.04;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootChassisIn {
-  0% {
-    opacity: 0;
-    translate: 0 120px -420px;
-    rotate: x 30deg;
-    scale: 0.62;
-    filter: blur(12px);
-    box-shadow: 0 0 0 rgba(56, 189, 248, 0);
-  }
-  58% {
-    opacity: 1;
-    translate: 0 -10px 24px;
-    rotate: x -2.5deg;
-    scale: 1.024;
-    filter: blur(0px);
-    box-shadow:
-      0 34px 85px rgba(0, 0, 0, 0.78),
-      0 0 64px rgba(56, 189, 248, 0.45),
-      0 0 0 1px rgba(186, 230, 253, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: x 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootFromTop {
-  0% {
-    opacity: 0;
-    translate: 0 -260px -140px;
-    rotate: x 34deg;
-    scale: 0.72;
-    filter: blur(8px);
-  }
-  70% {
-    opacity: 1;
-    translate: 0 8px 12px;
-    rotate: x -3.5deg;
-    scale: 1.025;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: x 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootFromLeft {
-  0% {
-    opacity: 0;
-    translate: -350px -30px -160px;
-    rotate: y 34deg;
-    scale: 0.72;
-    filter: blur(9px);
-  }
-  70% {
-    opacity: 1;
-    translate: 12px 0 12px;
-    rotate: y -3.5deg;
-    scale: 1.025;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: y 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootFromRight {
-  0% {
-    opacity: 0;
-    translate: 350px -30px -160px;
-    rotate: y -34deg;
-    scale: 0.72;
-    filter: blur(9px);
-  }
-  70% {
-    opacity: 1;
-    translate: -12px 0 12px;
-    rotate: y 3.5deg;
-    scale: 1.025;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: y 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootCardLeft {
-  0% {
-    opacity: 0;
-    translate: -320px 90px -190px;
-    rotate: -16deg;
-    scale: 0.56;
-    filter: blur(9px);
-  }
-  70% {
-    opacity: 1;
-    translate: 9px -5px 14px;
-    rotate: 2deg;
-    scale: 1.045;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootCardRight {
-  0% {
-    opacity: 0;
-    translate: 320px 90px -190px;
-    rotate: 16deg;
-    scale: 0.56;
-    filter: blur(9px);
-  }
-  70% {
-    opacity: 1;
-    translate: -9px -5px 14px;
-    rotate: -2deg;
-    scale: 1.045;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootFromBR {
-  0% {
-    opacity: 0;
-    translate: 290px 180px -200px;
-    rotate: x -28deg;
-    scale: 0.72;
-    filter: blur(9px);
-  }
-  70% {
-    opacity: 1;
-    translate: -8px -6px 12px;
-    rotate: x 2.5deg;
-    scale: 1.025;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: x 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootLaunchSlam {
-  0% {
-    opacity: 0;
-    translate: 0 240px 260px;
-    rotate: x -34deg;
-    scale: 0.84;
-    filter: blur(8px) brightness(1.45);
-  }
-  62% {
-    opacity: 1;
-    translate: 0 -10px 18px;
-    rotate: x 3.5deg;
-    scale: 1.045;
-    filter: blur(0px) brightness(1.25) drop-shadow(0 0 34px rgba(56, 189, 248, 0.7));
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: x 0deg;
-    scale: 1;
-    filter: blur(0px) brightness(1);
-  }
-}
-
-@keyframes bootLinksIn {
-  0% {
-    opacity: 0;
-    translate: 0 110px -80px;
-    scale: 0.9;
-    filter: blur(5px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootMobileTop {
-  0% {
-    opacity: 0;
-    translate: 0 -120px 0;
-    filter: blur(6px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    filter: blur(0px);
-  }
-}
-
-@keyframes bootMobileBottom {
-  0% {
-    opacity: 0;
-    translate: 0 120px 0;
-    filter: blur(6px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    filter: blur(0px);
-  }
-}
-
-.launcher-assembling .boot-rail {
-  animation: bootRailIn 780ms cubic-bezier(0.16, 1, 0.3, 1) 40ms both;
-}
-
-.launcher-assembling .boot-brand {
-  animation: bootBrandIn 700ms cubic-bezier(0.2, 1.24, 0.34, 1) 180ms both;
-}
-
-.launcher-assembling .boot-dock-wrap nav button {
-  animation: bootNavBtnIn 640ms cubic-bezier(0.2, 1.22, 0.34, 1) both;
-}
-.launcher-assembling .boot-dock-wrap nav button:nth-child(1) { animation-delay: 230ms; }
-.launcher-assembling .boot-dock-wrap nav button:nth-child(2) { animation-delay: 295ms; }
-.launcher-assembling .boot-dock-wrap nav button:nth-child(3) { animation-delay: 360ms; }
-.launcher-assembling .boot-dock-wrap nav button:nth-child(4) { animation-delay: 425ms; }
-.launcher-assembling .boot-dock-wrap nav button:nth-child(5) { animation-delay: 490ms; }
-
-.launcher-assembling .boot-account {
-  animation: bootAccountIn 700ms cubic-bezier(0.2, 1.2, 0.34, 1) 510ms both;
-}
-
-.launcher-assembling .boot-mobile-top {
-  animation: bootMobileTop 580ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
-}
-
-.launcher-assembling .boot-mobile-bottom {
-  animation: bootMobileBottom 580ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
-}
-
-.launcher-assembling .boot-chassis {
-  animation: bootChassisIn 780ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
-  perspective: 1400px;
-  transform-style: preserve-3d;
-  overflow: visible;
-}
-
-.launcher-assembling .boot-scroll-stage,
-.launcher-assembling .boot-profiles-grid {
-  overflow: visible;
-  transform-style: preserve-3d;
-}
-
-.launcher-assembling .boot-from-top {
-  animation: bootFromTop 680ms cubic-bezier(0.2, 1.2, 0.34, 1) 230ms both;
-}
-
-.launcher-assembling .boot-from-left {
-  animation: bootFromLeft 720ms cubic-bezier(0.2, 1.18, 0.34, 1) 300ms both;
-}
-
-.launcher-assembling .boot-from-right {
-  animation: bootFromRight 700ms cubic-bezier(0.2, 1.18, 0.34, 1) 370ms both;
-}
-
-.launcher-assembling .boot-card-l {
-  animation: bootCardLeft 680ms cubic-bezier(0.2, 1.22, 0.34, 1) both;
-}
-
-.launcher-assembling .boot-card-r {
-  animation: bootCardRight 680ms cubic-bezier(0.2, 1.22, 0.34, 1) both;
-}
-
-.launcher-assembling .boot-from-br {
-  animation: bootFromBR 720ms cubic-bezier(0.2, 1.18, 0.34, 1) 540ms both;
-}
-
-.launcher-assembling .boot-launch {
-  animation: bootLaunchSlam 760ms cubic-bezier(0.18, 1.24, 0.3, 1) 640ms both;
-}
-
-.launcher-assembling .boot-links {
-  animation: bootLinksIn 600ms cubic-bezier(0.16, 1, 0.3, 1) 790ms both;
-}
-
-/* --- Splash tactical lock-on brackets & split-letter reveal --- */
-.splash-bracket {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  border-color: rgba(125, 211, 252, 0.65);
-  border-style: solid;
-  pointer-events: none;
-  transition: transform 320ms cubic-bezier(0.18, 1.32, 0.32, 1), border-color 260ms ease, filter 260ms ease;
-}
-.splash-bracket-tl { top: -8px; left: -8px; border-width: 2px 0 0 2px; border-top-left-radius: 5px; }
-.splash-bracket-tr { top: -8px; right: -8px; border-width: 2px 2px 0 0; border-top-right-radius: 5px; }
-.splash-bracket-bl { bottom: -8px; left: -8px; border-width: 0 0 2px 2px; border-bottom-left-radius: 5px; }
-.splash-bracket-br { bottom: -8px; right: -8px; border-width: 0 2px 2px 0; border-bottom-right-radius: 5px; }
-
-.splash-bracket-locked {
-  border-color: #ffffff;
-  filter: drop-shadow(0 0 10px rgba(125, 211, 252, 0.95));
-}
-.splash-bracket-tl.splash-bracket-locked { transform: translate(10px, 10px); }
-.splash-bracket-tr.splash-bracket-locked { transform: translate(-10px, 10px); }
-.splash-bracket-bl.splash-bracket-locked { transform: translate(10px, -10px); }
-.splash-bracket-br.splash-bracket-locked { transform: translate(-10px, -10px); }
-
-@keyframes splashLetterIn {
-  0% {
-    opacity: 0;
-    translate: 0 22px -120px;
-    rotate: x 42deg;
-    scale: 0.62;
-    filter: blur(8px);
-  }
-  70% {
-    opacity: 1;
-    translate: 0 -3px 8px;
-    rotate: x -4deg;
-    scale: 1.06;
-    filter: blur(0px);
-  }
-  100% {
-    opacity: 1;
-    translate: 0 0 0;
-    rotate: x 0deg;
-    scale: 1;
-    filter: blur(0px);
-  }
-}
-
-.splash-letter {
-  animation: splashLetterIn 640ms cubic-bezier(0.2, 1.24, 0.34, 1) both;
-}
-
-.splash-subword {
-  animation: splashBarIn 580ms cubic-bezier(0.16, 1, 0.3, 1) 360ms both;
-}
-
-/* --- Main panel holographic corner lock-on brackets during assembly --- */
-.boot-corner-bracket {
-  position: absolute;
-  width: 24px;
-  height: 24px;
-  border-color: rgba(186, 230, 253, 0.95);
-  border-style: solid;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 20;
-  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.9));
-}
-.boot-cb-tl { top: -2px; left: -2px; border-width: 2.5px 0 0 2.5px; border-top-left-radius: 16px; }
-.boot-cb-tr { top: -2px; right: -2px; border-width: 2.5px 2.5px 0 0; border-top-right-radius: 16px; }
-.boot-cb-bl { bottom: -2px; left: -2px; border-width: 0 0 2.5px 2.5px; border-bottom-left-radius: 16px; }
-.boot-cb-br { bottom: -2px; right: -2px; border-width: 0 2.5px 2.5px 0; border-bottom-right-radius: 16px; }
-
-@keyframes bootCornerTL {
-  0% { opacity: 0; translate: -26px -26px 0; }
-  36% { opacity: 1; translate: 2px 2px 0; }
-  62% { opacity: 0.95; translate: 0 0 0; }
-  100% { opacity: 0; translate: 0 0 0; }
-}
-@keyframes bootCornerTR {
-  0% { opacity: 0; translate: 26px -26px 0; }
-  36% { opacity: 1; translate: -2px 2px 0; }
-  62% { opacity: 0.95; translate: 0 0 0; }
-  100% { opacity: 0; translate: 0 0 0; }
-}
-@keyframes bootCornerBL {
-  0% { opacity: 0; translate: -26px 26px 0; }
-  36% { opacity: 1; translate: 2px -2px 0; }
-  62% { opacity: 0.95; translate: 0 0 0; }
-  100% { opacity: 0; translate: 0 0 0; }
-}
-@keyframes bootCornerBR {
-  0% { opacity: 0; translate: 26px 26px 0; }
-  36% { opacity: 1; translate: -2px -2px 0; }
-  62% { opacity: 0.95; translate: 0 0 0; }
-  100% { opacity: 0; translate: 0 0 0; }
-}
-
-.launcher-assembling .boot-cb-tl { animation: bootCornerTL 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
-.launcher-assembling .boot-cb-tr { animation: bootCornerTR 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
-.launcher-assembling .boot-cb-bl { animation: bootCornerBL 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
-.launcher-assembling .boot-cb-br { animation: bootCornerBR 1080ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both; }
+.launcher-assembling .boot-topbar { animation: enterTopbar 460ms cubic-bezier(0.22, 1, 0.36, 1) 30ms both; }
+.launcher-assembling .boot-hero-kicker { animation: enterLeftBlur 440ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both; }
+.launcher-assembling .boot-hero-title { animation: enterLeftBlur 560ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both; }
+.launcher-assembling .boot-hero-specs { animation: enterUpSettle 540ms cubic-bezier(0.22, 1, 0.36, 1) 210ms both; }
+.launcher-assembling .boot-hero-actions { animation: enterUpSettle 500ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both; }
+.launcher-assembling .boot-instances-col { animation: enterRight 520ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both; }
+.launcher-assembling .boot-instance-row { animation: enterRight 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.launcher-assembling .boot-mobile-bottom { animation: enterUpSettle 400ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .float-a,
-  .float-b,
+  .geode-drift,
+  .soft-view-in,
+  .view-plane-active,
+  .aurora-band-1,
+  .aurora-band-2,
+  .aurora-band-3,
   .void-float-1,
   .void-float-2,
   .void-float-3,
-  .splash-grid,
-  .splash-ring-slow,
-  .splash-ring-cw,
-  .splash-ring-ccw,
-  .splash-pulse-glow,
-  .splash-particle,
-  .splash-logo-tile,
-  .splash-sheen,
-  .splash-wordmark,
-  .splash-letter,
-  .splash-subword,
-  .splash-bar-wrap,
+  .splash-crystal-wrap,
+  .splash-crystal,
+  .splash-ring,
+  .splash-diamond,
+  .splash-title,
+  .splash-reveal,
+  .splash-bar-shimmer,
   .splash-exit,
-  .splash-exit .splash-core,
-  .splash-shockwave,
-  .splash-flare-line,
-  .splash-burst-ray,
-  .launcher-assembling .boot-stage-recoil,
-  .launcher-assembling .boot-sheen-chassis,
-  .launcher-assembling .boot-sheen-launch,
-  .launcher-assembling .boot-cb-tl,
-  .launcher-assembling .boot-cb-tr,
-  .launcher-assembling .boot-cb-bl,
-  .launcher-assembling .boot-cb-br,
-  .launcher-assembling .boot-rail,
-  .launcher-assembling .boot-brand,
-  .launcher-assembling .boot-dock-wrap nav button,
-  .launcher-assembling .boot-account,
-  .launcher-assembling .boot-mobile-top,
-  .launcher-assembling .boot-mobile-bottom,
-  .launcher-assembling .boot-chassis,
-  .launcher-assembling .boot-from-top,
-  .launcher-assembling .boot-from-left,
-  .launcher-assembling .boot-from-right,
-  .launcher-assembling .boot-card-l,
-  .launcher-assembling .boot-card-r,
-  .launcher-assembling .boot-from-br,
-  .launcher-assembling .boot-launch,
-  .launcher-assembling .boot-links {
+  .launcher-assembling .boot-topbar,
+  .launcher-assembling .boot-hero-kicker,
+  .launcher-assembling .boot-hero-title,
+  .launcher-assembling .boot-hero-specs,
+  .launcher-assembling .boot-hero-actions,
+  .launcher-assembling .boot-instances-col,
+  .launcher-assembling .boot-instance-row,
+  .launcher-assembling .boot-mobile-bottom {
     animation: none !important;
   }
 
-  .tab-plane {
-    transition-duration: 150ms !important;
+  .btn-amethyst::after {
+    display: none !important;
   }
 
-  .tab-plane-left,
-  .tab-plane-right {
+  .view-plane,
+  .nav-morph,
+  .ametyst-tile {
+    transition-duration: 120ms !important;
     transform: none !important;
   }
 }
@@ -1130,40 +578,70 @@
   image-rendering: crisp-edges;
 }
 
-/* Custom Range Slider */
+/* Flat Minimalist Range Slider */
 input[type="range"].cosmic-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 4px;
+  height: 3px;
   border-radius: 999px;
-  background: rgba(186, 230, 253, 0.16);
+  background: rgba(255, 255, 255, 0.14);
   outline: none;
 }
 
 input[type="range"].cosmic-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
-  background: #38bdf8;
-  border: 2px solid #e0f2fe;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.72);
+  background: #c4b5fd;
+  border: 2px solid #0b0910;
   cursor: pointer;
-  transition: transform 150ms ease;
+  transition: transform 120ms ease, background-color 120ms ease;
 }
 
 input[type="range"].cosmic-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
+  transform: scale(1.18);
+  background: #ddd6fe;
 }
 
 input[type="range"].cosmic-slider::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   border-radius: 999px;
-  background: #38bdf8;
-  border: 2px solid #e0f2fe;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.72);
+  background: #c4b5fd;
+  border: 2px solid #0b0910;
   cursor: pointer;
 }
+
+/* Slim minimal dark scrollbars without native arrow buttons */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(196, 181, 253, 0.22) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(196, 181, 253, 0.2);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(196, 181, 253, 0.36);
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+

@@ -15,31 +15,31 @@ import net.minecraft.text.Text;
  */
 public final class VoidWidgets {
     // Obsidian glass colors
-    public static final int VOID_TOP = 0xDE0E2038;
-    public static final int VOID_BOT = 0xE8040914;
-    public static final int VOID_TOP_HOVER = 0xEC163052;
-    public static final int VOID_BOT_HOVER = 0xF0081326;
-    public static final int VOID_RIM = 0x9938BDF8;
-    public static final int VOID_RIM_BRIGHT = 0xFFBAE6FD;
-    public static final int VOID_HALO = 0x2638BDF8;
-    public static final int VOID_HALO_HOVER = 0x4238BDF8;
-    public static final int VOID_EXTRUDE = 0xF202060E;
+    public static final int VOID_TOP = 0xD81A1229;
+    public static final int VOID_BOT = 0xE60D0916;
+    public static final int VOID_TOP_HOVER = 0xE8281B3F;
+    public static final int VOID_BOT_HOVER = 0xF0140E22;
+    public static final int VOID_RIM = 0x99C4B5FD;
+    public static final int VOID_RIM_BRIGHT = 0xFFEDE9FE;
+    public static final int VOID_HALO = 0x26A78BFA;
+    public static final int VOID_HALO_HOVER = 0x45C4B5FD;
+    public static final int VOID_EXTRUDE = 0xF207040C;
 
     // Primary ice-cyan button colors
-    public static final int CYAN_TOP = 0xFFC5EEFF;
-    public static final int CYAN_BOT = 0xFF38BDF8;
-    public static final int CYAN_TOP_HOVER = 0xFFE6F8FF;
-    public static final int CYAN_BOT_HOVER = 0xFF5FCBF9;
-    public static final int CYAN_EXTRUDE = 0xF2045C8F;
-    public static final int CYAN_DARK_TEXT = 0xFF03101F;
+    public static final int CYAN_TOP = 0xFFE6DCFF;
+    public static final int CYAN_BOT = 0xFFA78BFA;
+    public static final int CYAN_TOP_HOVER = 0xFFF3EEFF;
+    public static final int CYAN_BOT_HOVER = 0xFFC4B5FD;
+    public static final int CYAN_EXTRUDE = 0xF25B319C;
+    public static final int CYAN_DARK_TEXT = 0xFF110B20;
 
     // Crimson danger button colors
-    public static final int DANGER_TOP = 0xDE43131E;
-    public static final int DANGER_BOT = 0xEB1D070D;
-    public static final int DANGER_TOP_HOVER = 0xEB5B1B29;
-    public static final int DANGER_BOT_HOVER = 0xF2290A13;
+    public static final int DANGER_TOP = 0xDE431325;
+    public static final int DANGER_BOT = 0xEB1D0711;
+    public static final int DANGER_TOP_HOVER = 0xEB5B1B33;
+    public static final int DANGER_BOT_HOVER = 0xF2290A17;
     public static final int DANGER_RIM = 0xAAFB7185;
-    public static final int DANGER_EXTRUDE = 0xF2150408;
+    public static final int DANGER_EXTRUDE = 0xF215040A;
 
     // Vector icon IDs
     public static final int ICON_NONE = -1;
@@ -63,6 +63,24 @@ public final class VoidWidgets {
     public static final int ICON_USER = 25;
 
     private VoidWidgets() {}
+
+    private static long screenOpenedAt = 0L;
+
+    public static void markScreenOpen() {
+        screenOpenedAt = System.currentTimeMillis();
+    }
+
+    /**
+     * Smooth 0.0 -> 1.0 macOS Genie suction progress over ~340ms after opening any GUI.
+     */
+    public static float genieProgress(float staggerDelay) {
+        if (!VoidClientMod.CONFIG.genieAnimations) return 1.0f;
+        float elapsed = (System.currentTimeMillis() - screenOpenedAt) / 1000.0f - staggerDelay * 0.05f;
+        if (elapsed <= 0f) return 0.0f;
+        float t = Math.min(1.0f, elapsed / 0.34f);
+        float inv = 1.0f - t;
+        return 1.0f - inv * inv * inv * inv;
+    }
 
     public static int floatOffset(float phase, float amplitude) {
         double t = (System.currentTimeMillis() % 1_000_000L) / 1000.0;
@@ -161,13 +179,13 @@ public final class VoidWidgets {
                 if (span <= 2) break;
                 int a = Math.round(Math.max(6, 26 - row * 22 / bandH) * op);
                 if (a > 0) {
-                    ctx.fill(x + 3, y + 2 + row, x + 3 + span, y + 3 + row, (a << 24) | 0xE0F2FE);
+                    ctx.fill(x + 3, y + 2 + row, x + 3 + span, y + 3 + row, (a << 24) | 0xEDE9FE);
                 }
             }
         }
 
         // Top glossy highlight edge inside rim
-        ctx.fill(x + 3, y + 1, x + w - 3, y + 2, scaleAlpha(0x45E0F2FE, op));
+        ctx.fill(x + 3, y + 1, x + w - 3, y + 2, scaleAlpha(0x45EDE9FE, op));
 
         // Crisp rounded perimeter rim
         ctx.fill(x + 3, y, x + w - 3, y + 1, rimColor);
@@ -186,7 +204,7 @@ public final class VoidWidgets {
     }
 
     public static void draw3DPanel(DrawContext ctx, int x, int y, int w, int h, int fill, int extrude, int border, int depth) {
-        drawGlassPanel(ctx, x, y, w, h, fill, darken(fill, 0.72f), extrude, border, 0x2238BDF8, depth, true);
+        drawGlassPanel(ctx, x, y, w, h, fill, darken(fill, 0.72f), extrude, border, 0x24A78BFA, depth, true);
     }
 
     public static int scaleAlpha(int color, float factor) {
@@ -213,7 +231,7 @@ public final class VoidWidgets {
     public static void drawMiniFace(DrawContext ctx, int x, int y, int size) {
         int px = Math.max(1, size / 8);
         int s = px * 8;
-        ctx.fill(x - 1, y - 1, x + s + 1, y + s + 1, 0x8038BDF8);
+        ctx.fill(x - 1, y - 1, x + s + 1, y + s + 1, 0x80C4B5FD);
         // Hair & skin (stylized Minecraft player head)
         ctx.fill(x, y, x + s, y + s, 0xFFD9A077);
         ctx.fill(x, y, x + s, y + px * 2, 0xFF4A2E1B);
@@ -234,7 +252,7 @@ public final class VoidWidgets {
         if (safe.length() > 14) safe = safe.substring(0, 14);
         int w = 22 + tr.getWidth(safe) + 8;
         int h = 18;
-        drawGlassPanel(ctx, x, y, w, h, VOID_TOP, VOID_BOT, VOID_EXTRUDE, 0x8038BDF8, 0x1E38BDF8, 2, true);
+        drawGlassPanel(ctx, x, y, w, h, VOID_TOP, VOID_BOT, VOID_EXTRUDE, 0x80C4B5FD, 0x1EA78BFA, 2, true);
         drawMiniFace(ctx, x + 6, y + 5, 8);
         ctx.drawTextWithShadow(tr, safe, x + 19, y + 5, 0xFFF1F5F9);
     }
@@ -242,7 +260,7 @@ public final class VoidWidgets {
     public static void drawKeycapBadge(DrawContext ctx, TextRenderer tr, int x, int y, String label) {
         int w = tr.getWidth(label) + 12;
         int h = 15;
-        drawGlassPanel(ctx, x, y, w, h, 0xC80D1B2E, 0xDC050A14, VOID_EXTRUDE, 0x6694A3B8, 0x14000000, 1, false);
+        drawGlassPanel(ctx, x, y, w, h, 0xC81A1228, 0xDC0D0916, VOID_EXTRUDE, 0x6694A3B8, 0x14000000, 1, false);
         ctx.drawTextWithShadow(tr, label, x + 6, y + 4, 0xFFCBD5E1);
     }
 
@@ -251,10 +269,10 @@ public final class VoidWidgets {
         int valW = tr.getWidth(value);
         int w = 12 + labelW + valW;
         int h = 15;
-        drawGlassPanel(ctx, x, y, w, h, 0xC80A1628, 0xDC040914, VOID_EXTRUDE, 0x7038BDF8, 0x1838BDF8, 1, false);
+        drawGlassPanel(ctx, x, y, w, h, 0xC8171024, 0xDC0C0815, VOID_EXTRUDE, 0x70C4B5FD, 0x1AA78BFA, 1, false);
         int tx = x + 6;
         if (!label.isEmpty()) {
-            ctx.drawTextWithShadow(tr, label, tx, y + 4, 0xFF7DD3FC);
+            ctx.drawTextWithShadow(tr, label, tx, y + 4, 0xFFD8CBFF);
             tx += labelW;
         }
         ctx.drawTextWithShadow(tr, value, tx, y + 4, 0xFFF8FAFC);
@@ -290,7 +308,7 @@ public final class VoidWidgets {
                 ctx.fill(cx - 4, cy - 1, cx - 3, cy + 2, color);
                 ctx.fill(cx + 4, cy - 1, cx + 5, cy + 2, color);
                 ctx.fill(cx - 3, cy - 3, cx + 4, cy + 4, color);
-                ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFF0A1426);
+                ctx.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFF140D22);
             }
             case ICON_GRID -> {
                 for (int r = -1; r <= 1; r++) {
@@ -375,7 +393,7 @@ public final class VoidWidgets {
             }
             case ICON_ZOOM -> {
                 ctx.fill(cx - 3, cy - 3, cx + 1, cy + 1, color);
-                ctx.fill(cx - 2, cy - 2, cx, cy, 0xFF0A1426);
+                ctx.fill(cx - 2, cy - 2, cx, cy, 0xFF140D22);
                 ctx.fill(cx + 1, cy + 1, cx + 3, cy + 3, color);
                 ctx.fill(cx + 2, cy + 2, cx + 4, cy + 4, color);
             }
@@ -420,6 +438,7 @@ public final class VoidWidgets {
         private final Runnable onPress;
         private final float phase;
         private final int iconId;
+        private float hoverAnim = 0.0f;
 
         public Void3DButton(int x, int y, int width, int height, Text message, Style style, float phase, Runnable onPress) {
             this(x, y, width, height, message, style, phase, ICON_NONE, onPress);
@@ -436,9 +455,19 @@ public final class VoidWidgets {
         @Override
         protected void renderButton(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean hovered = this.isHovered();
-            int dy = floatOffset(phase, hovered ? 0.4f : 1.3f) - (hovered ? 2 : 0);
+            float targetHover = hovered ? 1.0f : 0.0f;
+            hoverAnim += (targetHover - hoverAnim) * 0.24f;
+            float gp = genieProgress(phase * 0.25f);
+            float genieInv = 1.0f - gp;
+            int padX = Math.round(hoverAnim * 3.0f) - Math.round(genieInv * getWidth() * 0.26f);
+            int padY = Math.round(hoverAnim * 2.0f) - Math.round(genieInv * getHeight() * 0.22f);
+            int genieLift = Math.round(genieInv * 44.0f);
+            int dy = floatOffset(phase, hovered ? 0.35f : 1.15f) - Math.round(hoverAnim * 2.0f) + genieLift;
             int depth = hovered ? 4 : 3;
-            int ry = getY() + dy;
+            int rx = getX() - padX;
+            int ry = getY() + dy - padY;
+            int rw = Math.max(12, getWidth() + padX * 2);
+            int rh = Math.max(10, getHeight() + padY * 2);
 
             int top;
             int bot;
@@ -452,8 +481,8 @@ public final class VoidWidgets {
                 top = hovered ? CYAN_TOP_HOVER : CYAN_TOP;
                 bot = hovered ? CYAN_BOT_HOVER : CYAN_BOT;
                 extrude = CYAN_EXTRUDE;
-                rim = hovered ? 0xFFFFFFFF : 0xE6E0F2FE;
-                halo = hovered ? 0x5538BDF8 : 0x3638BDF8;
+                rim = hovered ? 0xFFFFFFFF : 0xE6EDE9FE;
+                halo = hovered ? 0x58A78BFA : 0x38C4B5FD;
                 textColor = CYAN_DARK_TEXT;
                 useShadow = false;
             } else if (style == Style.DANGER) {
@@ -474,27 +503,27 @@ public final class VoidWidgets {
                 useShadow = true;
             }
 
-            float btnOp = (style == Style.PRIMARY) ? Math.max(0.45f, VoidClientMod.CONFIG.guiOpacity) : VoidClientMod.CONFIG.guiOpacity;
-            drawGlassPanelAlpha(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, depth, true, btnOp);
+            float btnOp = ((style == Style.PRIMARY) ? Math.max(0.45f, VoidClientMod.CONFIG.guiOpacity) : VoidClientMod.CONFIG.guiOpacity) * Math.max(0.05f, gp);
+            drawGlassPanelAlpha(ctx, rx, ry, rw, rh, top, bot, extrude, rim, halo, depth, true, btnOp);
 
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
             String label = getMessage().getString();
-            int iconColor = (style == Style.PRIMARY) ? CYAN_DARK_TEXT : (style == Style.DANGER ? 0xFFFDA4AF : (hovered ? 0xFFBAE6FD : 0xFF7DD3FC));
+            int iconColor = (style == Style.PRIMARY) ? CYAN_DARK_TEXT : (style == Style.DANGER ? 0xFFFDA4AF : (hovered ? 0xFFEDE9FE : 0xFFD8CBFF));
 
             if (style == Style.ICON || label.isEmpty()) {
                 if (iconId != ICON_NONE) {
-                    drawIcon(ctx, iconId, getX() + getWidth() / 2, ry + getHeight() / 2, iconColor);
+                    drawIcon(ctx, iconId, rx + rw / 2, ry + rh / 2, iconColor);
                 }
                 return;
             }
 
             int gap = (iconId != ICON_NONE) ? 14 : 0;
             int totalW = tr.getWidth(label) + gap;
-            int startX = getX() + (getWidth() - totalW) / 2;
-            int ty = ry + (getHeight() - tr.fontHeight) / 2 + 1;
+            int startX = rx + (rw - totalW) / 2;
+            int ty = ry + (rh - tr.fontHeight) / 2 + 1;
 
             if (iconId != ICON_NONE) {
-                drawIcon(ctx, iconId, startX + 4, ry + getHeight() / 2, iconColor);
+                drawIcon(ctx, iconId, startX + 4, ry + rh / 2, iconColor);
                 startX += gap;
             }
 
@@ -524,6 +553,7 @@ public final class VoidWidgets {
         private final float phase;
         private final java.util.function.BooleanSupplier getter;
         private final java.util.function.Consumer<Boolean> setter;
+        private float hoverAnim = 0.0f;
 
         public Void3DToggleCard(
             int x,
@@ -548,38 +578,45 @@ public final class VoidWidgets {
         protected void renderButton(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean on = getter.getAsBoolean();
             boolean hovered = this.isHovered();
-            int dy = floatOffset(phase, hovered ? 0.4f : 1.2f) - (hovered ? 2 : 0);
+            hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.24f;
+            float gp = genieProgress(phase * 0.25f);
+            float genieInv = 1.0f - gp;
+            int padX = Math.round(hoverAnim * 2.0f) - Math.round(genieInv * getWidth() * 0.18f);
+            int genieLift = Math.round(genieInv * 34.0f);
+            int dy = floatOffset(phase, hovered ? 0.35f : 1.05f) - Math.round(hoverAnim * 1.5f) + genieLift;
+            int rx = getX() - padX;
             int ry = getY() + dy;
+            int rw = Math.max(20, getWidth() + padX * 2);
 
-            int top = hovered ? VOID_TOP_HOVER : (on ? 0xDE0E223D : 0xC808111F);
-            int bot = hovered ? VOID_BOT_HOVER : (on ? 0xEB040A16 : 0xD803060E);
-            int rim = on ? (hovered ? 0xFFE0F2FE : 0xCC38BDF8) : (hovered ? 0x9994A3B8 : 0x44FFFFFF);
-            int halo = on ? (hovered ? 0x4838BDF8 : 0x2A38BDF8) : 0x10000000;
-            int extrude = on ? 0xEE062B47 : VOID_EXTRUDE;
+            int top = hovered ? VOID_TOP_HOVER : (on ? 0xDE221638 : 0xC8110C1B);
+            int bot = hovered ? VOID_BOT_HOVER : (on ? 0xEB0E091A : 0xD809060F);
+            int rim = on ? (hovered ? 0xFFEDE9FE : 0xCCC4B5FD) : (hovered ? 0x9994A3B8 : 0x44FFFFFF);
+            int halo = on ? (hovered ? 0x48A78BFA : 0x2AC4B5FD) : 0x10000000;
+            int extrude = on ? 0xEE3C1E6E : VOID_EXTRUDE;
 
-            drawGlassPanelAlpha(ctx, getX(), ry, getWidth(), getHeight(), top, bot, extrude, rim, halo, 3, true, VoidClientMod.CONFIG.guiOpacity);
+            drawGlassPanelAlpha(ctx, rx, ry, rw, getHeight(), top, bot, extrude, rim, halo, 3, true, VoidClientMod.CONFIG.guiOpacity * Math.max(0.05f, gp));
 
             boolean compact = getWidth() < 110;
             // Left crisp vector icon
-            int iconColor = on ? 0xFF7DD3FC : 0xFF64748B;
-            int iconX = getX() + (compact ? 10 : 14);
+            int iconColor = on ? 0xFFD8CBFF : 0xFF64748B;
+            int iconX = rx + (compact ? 10 : 14);
             drawIcon(ctx, iconId, iconX, ry + getHeight() / 2, iconColor);
 
             // Rounded glowing pill toggle switch on the right
             int sw = compact ? 18 : 22;
             int sh = compact ? 10 : 12;
-            int sx = getX() + getWidth() - sw - (compact ? 6 : 8);
+            int sx = rx + rw - sw - (compact ? 6 : 8);
             int sy = ry + (getHeight() - sh) / 2;
-            drawRoundedPill(ctx, sx, sy, sw, sh, on ? 0xFF38BDF8 : 0xFF1E293B, on ? 0xFFBAE6FD : 0x5564748B);
+            drawRoundedPill(ctx, sx, sy, sw, sh, on ? 0xFFA78BFA : 0xFF281F3A, on ? 0xFFEDE9FE : 0x5564748B);
             int kw = compact ? 6 : 8;
             int knobX = on ? sx + sw - kw - 2 : sx + 2;
             ctx.fill(knobX, sy + 2, knobX + kw, sy + sh - 2, on ? 0xFFFFFFFF : 0xFF94A3B8);
-            ctx.fill(knobX + 1, sy + 1, knobX + kw - 1, sy + 2, on ? 0xFFE0F2FE : 0xFFCBD5E1);
-            ctx.fill(knobX + 1, sy + sh - 2, knobX + kw - 1, sy + sh - 1, on ? 0xFFBAE6FD : 0xFF64748B);
+            ctx.fill(knobX + 1, sy + 1, knobX + kw - 1, sy + 2, on ? 0xFFEDE9FE : 0xFFCBD5E1);
+            ctx.fill(knobX + 1, sy + sh - 2, knobX + kw - 1, sy + sh - 1, on ? 0xFFEDE9FE : 0xFF64748B);
 
             // Title text scaled down smoothly if card is narrow so it NEVER overlaps the switch
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
-            int textX = getX() + (compact ? 19 : 25);
+            int textX = rx + (compact ? 19 : 25);
             int maxTextW = Math.max(20, sx - textX - 4);
             int rawW = tr.getWidth(title);
             float tScale = rawW > maxTextW ? Math.max(0.72f, maxTextW / (float) rawW) : 1.0f;

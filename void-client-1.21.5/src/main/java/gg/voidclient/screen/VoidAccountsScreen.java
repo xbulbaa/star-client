@@ -22,7 +22,7 @@ public final class VoidAccountsScreen extends Screen {
     private int cardX, cardY, cardW, cardH;
 
     public VoidAccountsScreen(Screen parent) {
-        super(Text.literal("VOID · Konta (IAS)"));
+        super(Text.literal("AMETYST · Konta (IAS)"));
         this.parent = parent;
         this.iasLoaded = VoidIntegrations.isIasLoaded();
         this.modMenuLoaded = VoidIntegrations.isModMenuLoaded();
@@ -31,6 +31,7 @@ public final class VoidAccountsScreen extends Screen {
     @Override
     protected void init() {
         this.clearChildren();
+        VoidWidgets.markScreenOpen();
         cardW = Math.min(340, Math.max(250, this.width - 40));
         cardH = 112;
         cardX = (this.width - cardW) / 2;
@@ -81,7 +82,7 @@ public final class VoidAccountsScreen extends Screen {
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
-        ctx.fillGradient(0, 0, this.width, this.height, 0x72020612, 0xB602050D);
+        ctx.fillGradient(0, 0, this.width, this.height, 0x720B0714, 0xB606030D);
     }
 
     @Override
@@ -89,9 +90,9 @@ public final class VoidAccountsScreen extends Screen {
         super.render(ctx, mouseX, mouseY, delta);
 
         int hy = Math.max(14, cardY - 28) + VoidWidgets.floatOffset(0.2f, 0.8f);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "VOID  ·  Konta (IAS)", this.width / 2, hy, 1.3f, 0xFFFFFFFF, true);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "AMETYST  ·  Konta (IAS)", this.width / 2, hy, 1.3f, 0xFFFFFFFF, true);
 
-        VoidWidgets.drawGlassPanelAlpha(ctx, cardX, cardY, cardW, cardH, 0xDE0A1729, 0xEE040914, VoidWidgets.VOID_EXTRUDE, 0x9938BDF8, 0x2438BDF8, 3, true, VoidClientMod.CONFIG.guiOpacity);
+        VoidWidgets.drawGlassPanelAlpha(ctx, cardX, cardY, cardW, cardH, 0xDE140D22, 0xEE0B0714, VoidWidgets.VOID_EXTRUDE, 0x99C4B5FD, 0x2438BDF8, 3, true, VoidClientMod.CONFIG.guiOpacity);
 
         Session session = this.client != null ? this.client.getSession() : null;
         String username = session != null ? session.getUsername() : "Gracz";
@@ -108,13 +109,13 @@ public final class VoidAccountsScreen extends Screen {
 
         String iasVer = VoidIntegrations.getModVersion("ias");
         String iasBadge = iasLoaded ? ("IAS " + (iasVer.isEmpty() ? "AKTYWNY" : iasVer)) : "BRAK IAS";
-        int badgeColor = iasLoaded ? 0xFF7DD3FC : 0xFFFDA4AF;
-        int rimColor = iasLoaded ? 0xAA38BDF8 : 0xAAFB7185;
+        int badgeColor = iasLoaded ? 0xFFD8CBFF : 0xFFFDA4AF;
+        int rimColor = iasLoaded ? 0xAAC4B5FD : 0xAAFB7185;
         int bw = this.textRenderer.getWidth(iasBadge) + 12;
-        VoidWidgets.drawGlassPanelAlpha(ctx, cardX + cardW - bw - 12, cardY + 14, bw, 15, 0xCC0E223D, 0xDC040914, VoidWidgets.VOID_EXTRUDE, rimColor, 0x1A38BDF8, 1, false, VoidClientMod.CONFIG.guiOpacity);
+        VoidWidgets.drawGlassPanelAlpha(ctx, cardX + cardW - bw - 12, cardY + 14, bw, 15, 0xCC1B122B, 0xDC0C0815, VoidWidgets.VOID_EXTRUDE, rimColor, 0x1AC4B5FD, 1, false, VoidClientMod.CONFIG.guiOpacity);
         ctx.drawText(this.textRenderer, iasBadge, cardX + cardW - bw - 6, cardY + 18, badgeColor, false);
 
-        ctx.fill(padX, cardY + 50, cardX + cardW - 14, cardY + 51, 0x3338BDF8);
+        ctx.fill(padX, cardY + 50, cardX + cardW - 14, cardY + 51, 0x33C4B5FD);
 
         String line1 = iasLoaded
             ? "In-Game Account Switcher jest gotowy do użycia."

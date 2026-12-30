@@ -14,9 +14,9 @@ interface DockNavProps {
   onSelect: (id: TabId) => void;
 }
 
-const INFLUENCE_RADIUS = 104;
-const MAX_ICON_BOOST = 0.22; // subtle, refined growth from 1.0x to 1.22x
-const MAX_ROW_SPREAD = 3; // gentle vertical nudge between neighbors
+const INFLUENCE_RADIUS = 96;
+const MAX_ICON_BOOST = 0.16;
+const MAX_ROW_SPREAD = 2;
 
 export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
   const navRef = useRef<HTMLElement>(null);
@@ -64,13 +64,11 @@ export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
         if (pointerY === null || !navEl) return 0;
         const el = itemRefs.current[idx];
         if (!el) return 0;
-        // Stable untransformed layout center inside nav (never chases its own transform!)
         const centerLocal = el.offsetTop + el.offsetHeight / 2;
         const dist = Math.abs(pointerY - centerLocal);
         if (dist >= INFLUENCE_RADIUS) return 0;
         const norm = dist / INFLUENCE_RADIUS;
-        // Classic macOS smooth cosine bell curve
-        return Math.pow(Math.cos(norm * Math.PI * 0.5), 1.75);
+        return Math.pow(Math.cos(norm * Math.PI * 0.5), 1.8);
       });
 
       const nextInfluences = currentInfluences.current.map((cur, idx) => {
@@ -96,20 +94,11 @@ export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
       setRenderState({
         influences: nextInfluences,
         glowY: currentGlowY.current,
-        glowOpacity: pointerY !== null ? Math.min(1, maxInf * 1.15) : maxInf,
+        glowOpacity: pointerY !== null ? Math.min(1, maxInf * 1.1) : maxInf,
       });
 
-      if (needsMore || pointerY !== null) {
-        // Keep looping while pointer moves inside nav or spring settles
-        if (!needsMore && pointerY === null) {
-          rafRef.current = null;
-          return;
-        }
-        if (needsMore) {
-          rafRef.current = requestAnimationFrame(tick);
-        } else {
-          rafRef.current = null;
-        }
+      if (needsMore) {
+        rafRef.current = requestAnimationFrame(tick);
       } else {
         rafRef.current = null;
       }
@@ -121,7 +110,6 @@ export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
   const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (reducedMotion || e.pointerType !== 'mouse' || !navRef.current) return;
     const navRect = navRef.current.getBoundingClientRect();
-    // Convert viewport pointer Y into untransformed local nav coordinates
     const scaleY = navRect.height / Math.max(navRef.current.offsetHeight, 1);
     targetCursorY.current = (e.clientY - navRect.top) / Math.max(scaleY, 0.001);
     ensureLoop();
@@ -132,14 +120,13 @@ export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
     ensureLoop();
   };
 
-  // Pre-compute gentle vertical push offsets so scaled icon tiles never crowd neighbors
   const yOffsets = items.map((_, i) => {
     let shift = 0;
     for (let j = 0; j < items.length; j++) {
       if (j === i) continue;
       const push = renderState.influences[j] * MAX_ROW_SPREAD;
-      if (j < i) shift += push * 0.55;
-      else shift -= push * 0.55;
+      if (j < i) shift += push * 0.5;
+      else shift -= push * 0.5;
     }
     return shift;
   });
@@ -150,17 +137,17 @@ export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
       aria-label="Nawigacja główna"
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className="relative flex flex-col gap-2 pt-3 border-t border-sky-200/10 overflow-visible"
+      className="relative flex flex-col gap-1.5 pt-4 border-t border-[#d8b4fe]/[0.09] overflow-visible"
     >
-      {/* Subtle sliding ambient dock light */}
+      {/* Subtle sliding amethyst wash */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -left-2 right-0 h-28 rounded-full blur-2xl"
+        className="pointer-events-none absolute -left-2 right-0 h-24 rounded-full blur-2xl"
         style={{
-          top: `${renderState.glowY - 56}px`,
-          opacity: renderState.glowOpacity * 0.24,
+          top: `${renderState.glowY - 48}px`,
+          opacity: renderState.glowOpacity * 0.22,
           background:
-            'radial-gradient(circle at 26% 50%, rgba(56, 189, 248, 0.42), transparent 72%)',
+            'radial-gradient(circle at 24% 50%, rgba(182, 138, 255, 0.45), transparent 72%)',
         }}
       />
 
@@ -171,9 +158,9 @@ export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
         const yOffset = reducedMotion ? 0 : yOffsets[idx] ?? 0;
 
         const tileScale = 1 + t * MAX_ICON_BOOST;
-        const strokeWidth = 1.75 + t * 0.35;
-        const labelShiftX = t * 7;
-        const rowShiftX = t * 3;
+        const strokeWidth = 1.7 + t * 0.3;
+        const labelShiftX = t * 5;
+        const rowShiftX = t * 2;
 
         return (
           <button
@@ -187,69 +174,57 @@ export function DockNav({ items, activeTab, onSelect }: DockNavProps) {
               transform: `translate3d(${rowShiftX.toFixed(2)}px, ${yOffset.toFixed(2)}px, 0)`,
               zIndex: Math.round(1 + t * 30),
             }}
-            className={`relative group flex items-center gap-3 w-full px-2.5 py-2 rounded-xl text-sm cursor-pointer whitespace-nowrap will-change-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 ${
+            className={`relative group flex items-center gap-3 w-full px-2.5 py-2 rounded-xl text-[13px] cursor-pointer whitespace-nowrap will-change-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c59bf0] transition-colors ${
               isActive
-                ? 'bg-sky-400/13 text-white border border-sky-300/32 shadow-[0_8px_24px_rgba(56,189,248,0.12)]'
-                : t > 0.25
-                  ? 'bg-white/[0.045] text-white border border-sky-200/14'
-                  : 'text-slate-400 hover:text-white border border-transparent'
+                ? 'bg-[#a875f5]/[0.14] text-[#f5f0ff] border border-[#c59bf0]/[0.24]'
+                : t > 0.28
+                  ? 'bg-[#d8b4fe]/[0.045] text-[#f3effa] border border-[#d8b4fe]/[0.08]'
+                  : 'text-[#a397ba] hover:text-[#f3effa] border border-transparent'
             }`}
           >
-            {/* Active indicator dot-bar */}
+            {/* Minimalist vertical indicator */}
             <span
-              className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1.5 w-1 rounded-full bg-sky-300 transition-all duration-200"
+              className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1.5 w-[3px] rounded-full bg-[#c59bf0] transition-all duration-200"
               style={{
-                height: isActive ? `${16 + t * 8}px` : `${Math.round(t * 10)}px`,
-                opacity: isActive ? 1 : Math.max(0, (t - 0.5) * 1.4),
-                boxShadow: isActive ? '0 0 10px rgba(125,211,252,0.9)' : undefined,
+                height: isActive ? `${14 + t * 6}px` : `${Math.round(t * 8)}px`,
+                opacity: isActive ? 1 : Math.max(0, (t - 0.52) * 1.3),
               }}
               aria-hidden="true"
             />
 
-            {/* macOS Squircle Glass Icon Tile */}
+            {/* Minimal icon tile */}
             <span
-              className="relative w-8 h-8 rounded-[10px] inline-flex items-center justify-center shrink-0 will-change-transform border transition-colors duration-150"
+              className="relative w-8 h-8 rounded-[9px] inline-flex items-center justify-center shrink-0 will-change-transform border transition-colors duration-150"
               style={{
                 transform: `scale(${tileScale.toFixed(3)}) translateZ(0)`,
                 transformOrigin: 'left center',
                 background: isActive
-                  ? `linear-gradient(150deg, rgba(56, 189, 248, ${(0.28 + t * 0.2).toFixed(2)}), rgba(14, 116, 144, ${(0.22 + t * 0.16).toFixed(2)}))`
-                  : t > 0.08
-                    ? `linear-gradient(150deg, rgba(186, 230, 253, ${(0.06 + t * 0.18).toFixed(2)}), rgba(15, 23, 42, 0.72))`
-                    : 'rgba(255, 255, 255, 0.035)',
+                  ? 'rgba(182, 138, 255, 0.2)'
+                  : t > 0.1
+                    ? `rgba(216, 180, 254, ${(0.04 + t * 0.08).toFixed(2)})`
+                    : 'rgba(255, 255, 255, 0.025)',
                 borderColor: isActive
-                  ? `rgba(125, 211, 252, ${(0.42 + t * 0.35).toFixed(2)})`
-                  : t > 0.08
-                    ? `rgba(186, 230, 253, ${(0.12 + t * 0.42).toFixed(2)})`
-                    : 'rgba(186, 230, 253, 0.09)',
-                boxShadow:
-                  t > 0.1
-                    ? `0 ${(4 + t * 5).toFixed(0)}px ${(10 + t * 8).toFixed(0)}px rgba(0, 0, 0, 0.35), 0 0 ${(t * 12).toFixed(0)}px rgba(56, 189, 248, ${(t * 0.22).toFixed(2)}), inset 0 1px 0 rgba(255, 255, 255, ${(0.12 + t * 0.16).toFixed(2)})`
-                    : isActive
-                      ? 'inset 0 1px 0 rgba(224, 242, 254, 0.2)'
-                      : 'inset 0 1px 0 rgba(255, 255, 255, 0.04)',
+                  ? 'rgba(197, 155, 240, 0.36)'
+                  : t > 0.1
+                    ? `rgba(216, 180, 254, ${(0.08 + t * 0.18).toFixed(2)})`
+                    : 'rgba(216, 180, 254, 0.06)',
               }}
             >
               <Icon
                 strokeWidth={strokeWidth}
                 className={`w-4 h-4 transition-colors duration-150 ${
-                  isActive || t > 0.28
-                    ? 'text-sky-200'
-                    : 'text-slate-400 group-hover:text-sky-200'
+                  isActive || t > 0.3
+                    ? 'text-[#d8b4fe]'
+                    : 'text-[#9689b0] group-hover:text-[#d8b4fe]'
                 }`}
-                style={{
-                  color: t > 0.55 ? '#f0f9ff' : undefined,
-                }}
               />
             </span>
 
-            {/* Label glides right subtly alongside magnified icon */}
             <span
               className="flex-1 text-left will-change-transform transition-colors duration-150"
               style={{
                 transform: `translate3d(${labelShiftX.toFixed(2)}px, 0, 0)`,
                 fontWeight: isActive ? 600 : 500,
-                color: isActive || t > 0.45 ? '#ffffff' : undefined,
               }}
             >
               {item.label}

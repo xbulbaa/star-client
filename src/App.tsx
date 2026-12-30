@@ -7,16 +7,16 @@ import {
   Terminal,
   Settings as SettingsIcon,
 } from 'lucide-react';
-import { BlackHoleCanvas } from './components/BlackHoleCanvas';
+import { AmethystBackdrop } from './components/AmethystBackdrop';
 import { PlayTab } from './components/PlayTab';
 import { ModsTab } from './components/ModsTab';
 import { CosmeticsTab } from './components/CosmeticsTab';
 import { LogsTab } from './components/LogsTab';
 import { SettingsTab } from './components/SettingsTab';
 import { MicrosoftLoginModal } from './components/MicrosoftLoginModal';
-import { DockNav } from './components/DockNav';
 import { StartupSplash } from './components/StartupSplash';
-import singularityLogo from './assets/images/singularity_logo_1798233020105.jpg';
+
+const AMETYST_LOGO = '/assets/aistudio/ametyst_logo.png';
 import { DEFAULT_COSMETICS } from './utils/cosmetics';
 import { createFallbackSkinCanvas, extractHeadAvatarDataUrl } from './utils/skinTexture';
 import {
@@ -43,8 +43,6 @@ const STORAGE_KEYS = {
   profileOverrides: 'singularity_profile_overrides_v1',
   cosmetics: 'singularity_cosmetics_v1',
 };
-
-const TAB_ORDER: TabId[] = ['play', 'mods', 'cosmetics', 'logs', 'settings'];
 
 const NAV_ITEMS: Array<{ id: TabId; label: string; icon: typeof Play }> = [
   { id: 'play', label: 'Graj', icon: Play },
@@ -80,11 +78,11 @@ export default function App() {
 
   useEffect(() => {
     if (bootPhase === 'exiting') {
-      const exitTimer = window.setTimeout(() => setBootPhase('assembling'), 650);
+      const exitTimer = window.setTimeout(() => setBootPhase('assembling'), 480);
       return () => window.clearTimeout(exitTimer);
     }
     if (bootPhase === 'assembling') {
-      const doneTimer = window.setTimeout(() => setBootPhase('done'), 1150);
+      const doneTimer = window.setTimeout(() => setBootPhase('done'), 900);
       return () => window.clearTimeout(doneTimer);
     }
   }, [bootPhase]);
@@ -158,8 +156,8 @@ export default function App() {
       id: 'init-1',
       timestamp: nowStamp(),
       level: 'INFO',
-      source: 'VOID CLIENT',
-      message: 'Launcher uruchomiony. Scena czarnej dziury zainicjalizowana.',
+      source: 'Ametyst',
+      message: 'Launcher uruchomiony.',
     },
     {
       id: 'init-2',
@@ -180,6 +178,11 @@ export default function App() {
   const [launchProgress, setLaunchProgress] = useState(0);
   const [launchStage, setLaunchStage] = useState('');
   const launchTimersRef = useRef<number[]>([]);
+  const mainRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [activeTab]);
 
   const addLog = useCallback((level: LogLevel, source: string, message: string) => {
     setLogs((prev) => {
@@ -486,6 +489,10 @@ export default function App() {
           profileId: selectedProfile.id,
           enableVoidGui: settings.enableVoidGui,
           enableFpsBoost: settings.enableFpsBoost,
+          classicEscGui: settings.classicEscGui,
+          auroraSky: settings.auroraSky,
+          killAnimation: settings.killAnimation,
+          genieAnimations: settings.enable3DTransitions,
           cosmetics: {
             capeId: cosmetics.capeId,
             customCapeDataUrl: cosmetics.customCapeDataUrl,
@@ -689,12 +696,8 @@ export default function App() {
     setAccount(null);
   };
 
-  const activeIdx = TAB_ORDER.indexOf(activeTab);
-
   const getTabPlaneClass = (tabId: TabId): string => {
-    if (tabId === activeTab) return 'tab-plane tab-plane-active';
-    const idx = TAB_ORDER.indexOf(tabId);
-    return idx < activeIdx ? 'tab-plane tab-plane-left' : 'tab-plane tab-plane-right';
+    return tabId === activeTab ? 'view-plane view-plane-active' : 'view-plane view-plane-hidden';
   };
 
   const bootRootClass =
@@ -707,7 +710,11 @@ export default function App() {
         : '';
 
   return (
-    <div className={`relative w-screen h-screen overflow-hidden flex bg-[#03050a] ${bootRootClass}`}>
+    <div
+      className={`relative w-screen h-screen overflow-clip flex flex-col bg-[#0b0910] ${bootRootClass} ${
+        !settings.enable3DTransitions ? 'no-genie' : ''
+      }`}
+    >
       {(bootPhase === 'loading' || bootPhase === 'exiting') && (
         <StartupSplash
           phase={bootPhase}
@@ -715,151 +722,87 @@ export default function App() {
           onReady={handleSplashReady}
         />
       )}
-      {/* Live 3D Cold Quasar Black Hole Background */}
-      <BlackHoleCanvas
+
+      {/* Minimalist Architectural Ambient Backdrop */}
+      <AmethystBackdrop
         activeTab={activeTab}
         intensity={settings.blackHoleIntensity}
         isLaunching={isLaunching || bootPhase === 'exiting' || bootPhase === 'assembling'}
+        auroraSky={settings.auroraSky}
       />
 
-      {/* Subtle vignette for legibility */}
-      <div
-        className="fixed inset-0 bg-[radial-gradient(circle_at_55%_50%,transparent_38%,rgba(3,5,10,0.62)_100%)] pointer-events-none z-10"
-        aria-hidden="true"
-      />
-
-      {/* Desktop LEFT-Side Floating 3D Navigation Rail */}
-      <aside
-        aria-label="Główna nawigacja"
-        className="boot-rail hidden md:flex relative z-30 shrink-0 w-[212px] h-full p-4 pr-0 items-center cosmic-stage"
-      >
-        <div
-          className="obsidian-rail w-full h-[calc(100%-24px)] max-h-[700px] rounded-2xl p-3 flex flex-col justify-between transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]"
-          style={
-            settings.enable3DTransitions
-              ? { transform: 'rotateY(6deg) translateZ(12px)' }
-              : undefined
-          }
+      {/* Full-Width Frosted Glass Top Navigation Bar */}
+      <header className="boot-topbar glass-bar relative z-30 shrink-0 h-16 px-5 md:px-8 flex items-center justify-between gap-4">
+        {/* Left: Bare Transparent Logo + Wordmark */}
+        <button
+          type="button"
+          onClick={() => setActiveTab('play')}
+          className="group flex items-center gap-2.5 text-[#f7f5fa] hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <div className="space-y-4 pt-2">
-            {/* Brand Logo & Wordmark inside top of left rail */}
-            <button
-              type="button"
-              onClick={() => setActiveTab('play')}
-              className="boot-brand w-full flex items-center gap-2.5 px-2 py-1 text-left text-white hover:text-sky-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer group"
+          <img
+            src={AMETYST_LOGO}
+            alt="Ametyst"
+            referrerPolicy="no-referrer"
+            className="w-7 h-7 object-contain pixelated drop-shadow-[0_0_12px_rgba(196,181,253,0.45)] group-hover:drop-shadow-[0_0_18px_rgba(216,180,254,0.7)] transition-all"
+          />
+          <span className="flex flex-col items-start leading-none">
+            <span
+              className="text-[17px] font-semibold tracking-tight text-[#f7f5fa]"
+              style={{ fontFamily: 'var(--font-display)' }}
             >
-              <img
-                src={singularityLogo}
-                alt="Logo VOID CLIENT"
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 rounded-lg object-cover shrink-0 border border-sky-200/20 shadow-[0_0_16px_rgba(56,189,248,0.22)] group-hover:border-sky-300/45 transition-colors"
-              />
-              <span className="flex flex-col leading-none min-w-0">
-                <span
-                  className="text-[15px] font-bold tracking-[0.2em] text-white"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  VOID
-                </span>
-                <span className="text-[9px] font-mono tracking-[0.34em] text-sky-300/90 mt-0.5">
-                  CLIENT
-                </span>
-              </span>
-            </button>
-
-            <div className="boot-dock-wrap">
-              <DockNav
-                items={NAV_ITEMS}
-                activeTab={activeTab}
-                onSelect={setActiveTab}
-              />
-            </div>
-          </div>
-
-          {/* Account Trigger at bottom of left rail */}
-          <div className="boot-account pt-3 border-t border-sky-200/10">
-            {account ? (
-              <button
-                type="button"
-                onClick={() => setLoginModalOpen(true)}
-                className="w-full flex items-center gap-2.5 p-2 rounded-xl bg-white/[0.04] hover:bg-sky-400/12 border border-sky-200/12 hover:border-sky-300/35 transition-colors cursor-pointer"
-              >
-                {headAvatarUrl ? (
-                  <img
-                    src={headAvatarUrl}
-                    alt={account.name}
-                    className="w-8 h-8 rounded-lg pixelated bg-slate-900 shrink-0"
-                  />
-                ) : (
-                  <div className="w-8 h-8 rounded-lg bg-sky-400/20 border border-sky-300/30 shrink-0" />
-                )}
-                <div className="min-w-0 text-left flex-1">
-                  <div className="text-xs font-semibold text-white truncate">
-                    {account.name}
-                  </div>
-                  <div className="text-[11px] text-slate-400 truncate">
-                    Konto Microsoft
-                  </div>
-                </div>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setLoginModalOpen(true)}
-                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#030712] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_24px_rgba(56,189,248,0.28)]"
-              >
-                <LogIn className="w-3.5 h-3.5" />
-                Zaloguj
-              </button>
-            )}
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content Stage Column */}
-      <div className="relative z-10 flex-1 min-w-0 h-full flex flex-col">
-        {/* Compact mobile header */}
-        <header className="boot-mobile-top md:hidden relative z-20 shrink-0 h-14 px-4 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={() => setActiveTab('play')}
-            className="flex items-center gap-2 text-white whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <img
-              src={singularityLogo}
-              alt="Logo VOID CLIENT"
-              referrerPolicy="no-referrer"
-              className="w-7 h-7 rounded-lg object-cover shrink-0 border border-sky-200/20"
-            />
-            <span className="flex flex-col leading-none">
-              <span
-                className="text-sm font-bold tracking-[0.2em] text-white"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                VOID
-              </span>
-              <span className="text-[8px] font-mono tracking-[0.32em] text-sky-300/90 mt-0.5">
-                CLIENT
-              </span>
+              Ametyst
             </span>
-          </button>
+            <span className="text-[9px] font-mono uppercase tracking-[0.26em] text-[#c4b5fd]/80 mt-0.5">
+              client
+            </span>
+          </span>
+        </button>
 
+        {/* Center: Flat Underlined Horizontal Tabs (Desktop) */}
+        <nav aria-label="Nawigacja główna" className="hidden md:flex items-center h-full gap-1">
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`nav-morph relative h-full px-4 flex items-center text-[13px] font-medium cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus-visible:text-white ${
+                  isActive
+                    ? 'text-[#f7f5fa] font-semibold'
+                    : 'text-[#8e859f] hover:text-[#f5f0ff]'
+                }`}
+              >
+                {item.label}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-x-3 bottom-0 h-[2px] rounded-t-full bg-[#d8cbff] shadow-[0_0_14px_rgba(196,181,253,0.85)] transition-all duration-200 ${
+                    isActive ? 'opacity-100 scale-x-100' : 'opacity-0 scale-x-50'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: Compact Account Switcher */}
+        <div className="flex items-center gap-2 shrink-0">
           {account ? (
             <button
               type="button"
               onClick={() => setLoginModalOpen(true)}
-              className="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl bg-white/[0.06] border border-sky-200/15 cursor-pointer"
+              className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.08] hover:border-[#c4b5fd]/40 transition-all cursor-pointer whitespace-nowrap"
             >
               {headAvatarUrl ? (
                 <img
                   src={headAvatarUrl}
                   alt={account.name}
-                  className="w-6 h-6 rounded-md pixelated bg-slate-900"
+                  className="w-6 h-6 rounded-md pixelated bg-[#151021] ring-1 ring-white/10"
                 />
               ) : (
-                <div className="w-6 h-6 rounded-md bg-sky-400/25 border border-sky-300/30" />
+                <div className="w-6 h-6 rounded-md bg-[#a78bfa]/25 shrink-0" />
               )}
-              <span className="text-xs font-semibold text-white max-w-[96px] truncate">
+              <span className="text-[13px] font-medium text-[#f7f5fa] max-w-[120px] truncate">
                 {account.name}
               </span>
             </button>
@@ -867,16 +810,17 @@ export default function App() {
             <button
               type="button"
               onClick={() => setLoginModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-400 text-[#030712] text-xs font-semibold cursor-pointer"
+              className="btn-amethyst flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5" />
               Zaloguj
             </button>
           )}
-        </header>
+        </div>
+      </header>
 
-        {/* Main 3D Floating Cosmic Stage */}
-        <main className="boot-stage-recoil relative z-10 flex-1 overflow-hidden cosmic-stage py-2 md:py-5">
+      {/* Main Full-Bleed Open Stage */}
+      <main ref={mainRef} className="relative z-10 flex-1 min-h-0 overflow-clip">
           <section className={getTabPlaneClass('play')} aria-hidden={activeTab !== 'play'}>
             <PlayTab
               account={account}
@@ -992,34 +936,44 @@ export default function App() {
               settings={settings}
               onChange={setSettings}
               onLog={addLog}
+              account={account}
+              cosmetics={cosmetics}
+              profiles={allProfiles}
+              selectedProfile={selectedProfile}
+              onChangeCosmetics={setCosmetics}
+              onSelectProfile={(p) => {
+                setSelectedProfileId(p.id);
+                setLaunchError(null);
+                addLog('INFO', 'Profile', `Wybrano instancję „${p.name}” (${p.version} ${p.loader}).`);
+              }}
+              onOpenLogin={() => setLoginModalOpen(true)}
             />
           </section>
-        </main>
+      </main>
 
-        {/* Compact Mobile Bottom Navigation */}
-        <nav
-          aria-label="Nawigacja mobilna"
-          className="boot-mobile-bottom md:hidden relative z-20 shrink-0 h-14 px-1 flex items-center justify-around bg-[#040710]/95 border-t border-sky-200/12"
-        >
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.id)}
-                className={`flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium transition-colors cursor-pointer ${
-                  isActive ? 'text-sky-300' : 'text-slate-400'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-      </div>
+      {/* Compact Mobile Bottom Navigation */}
+      <nav
+        aria-label="Nawigacja mobilna"
+        className="boot-mobile-bottom md:hidden relative z-20 shrink-0 h-14 px-1 flex items-center justify-around bg-[#0a0712]/78 border-t border-white/[0.08] backdrop-blur-xl"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`nav-morph flex flex-col items-center justify-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium cursor-pointer ${
+                isActive ? 'text-[#c4b5fd] font-semibold' : 'text-[#8e859f]'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {/* Microsoft Account Login Modal */}
       <MicrosoftLoginModal

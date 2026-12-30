@@ -151,6 +151,28 @@ export interface GameProfile {
   isCustom?: boolean;
 }
 
+export type KillAnimationId =
+  | 'none'
+  | 'amethyst_burst'
+  | 'lightning'
+  | 'particles'
+  | 'shockwave'
+  | 'dissolve';
+
+export const KILL_ANIMATION_PRESETS: Array<{
+  id: KillAnimationId;
+  label: string;
+  description: string;
+  accent: string;
+}> = [
+  { id: 'none', label: 'Brak', description: 'Domyślna animacja Minecrafta', accent: '#6b627d' },
+  { id: 'amethyst_burst', label: 'Rozbłysk ametystu', description: 'Fioletowe kryształy i błysk po zabójstwie', accent: '#c4b5fd' },
+  { id: 'lightning', label: 'Piorun', description: 'Pionowe uderzenie bez obrażeń terenu', accent: '#e9d5ff' },
+  { id: 'particles', label: 'Zorza pyłu', description: 'Fioletowo-zielone iskry zorzy', accent: '#6ee7b7' },
+  { id: 'shockwave', label: 'Fala uderzeniowa', description: 'Rozszerzający się pierścień wokół celu', accent: '#a78bfa' },
+  { id: 'dissolve', label: 'Rozpuszczenie', description: 'Cichy zanik w gwiezdnej mgle', accent: '#86efac' },
+];
+
 export interface LauncherSettings {
   ramGb: number;
   resolution: '1280x720' | '1920x1080' | '2560x1440' | 'fullscreen';
@@ -162,19 +184,26 @@ export interface LauncherSettings {
   autoSwitchLogs: boolean;
   enableVoidGui: boolean;
   enableFpsBoost: boolean;
+  classicEscGui: boolean;
+  auroraSky: boolean;
+  killAnimation: KillAnimationId;
 }
 
 export const DEFAULT_SETTINGS: LauncherSettings = {
   ramGb: 4,
   resolution: '1920x1080',
   defaultLoader: 'fabric',
-  jvmArgs: '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:+DisableExplicitGC',
+  jvmArgs:
+    '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=60 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+UseStringDeduplication',
   gameDir: '~/SingularityLauncher/instances/default',
   blackHoleIntensity: 'balanced',
   enable3DTransitions: true,
   autoSwitchLogs: false,
   enableVoidGui: true,
   enableFpsBoost: true,
+  classicEscGui: false,
+  auroraSky: true,
+  killAnimation: 'amethyst_burst',
 };
 
 export const GAME_PROFILES: GameProfile[] = [
@@ -185,7 +214,7 @@ export const GAME_PROFILES: GameProfile[] = [
     loader: 'fabric',
     lastPlayed: 'Dzisiaj',
     icon: 'sparkles',
-    accent: 'sky',
+    accent: 'violet',
   },
   {
     id: 'neoforge-1-21-1',
