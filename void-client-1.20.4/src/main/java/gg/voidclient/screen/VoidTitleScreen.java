@@ -157,14 +157,47 @@ public final class VoidTitleScreen extends TitleScreen {
     }
 
     private void drawTitleCrystal(DrawContext ctx, int cx, int cy) {
-        ctx.fill(cx - 18, cy - 18, cx + 18, cy + 18, 0x1CC4B5FD);
-        ctx.fill(cx - 12, cy - 12, cx + 12, cy + 12, 0x32E9D5FF);
-        ctx.fill(cx - 2, cy - 15, cx + 2, cy - 11, 0xFFFFFFFF);
-        ctx.fill(cx - 5, cy - 11, cx + 5, cy - 6, 0xFFF3E8FF);
-        ctx.fill(cx - 8, cy - 6, cx + 8, cy + 3, 0xFFC4B5FD);
-        ctx.fill(cx - 5, cy - 6, cx + 2, cy + 1, 0xFFF5F3FF);
-        ctx.fill(cx - 6, cy + 3, cx + 6, cy + 9, 0xFFA78BFA);
-        ctx.fill(cx - 4, cy + 9, cx + 4, cy + 14, 0xFF7C3AED);
-        ctx.fill(cx - 1, cy + 14, cx + 1, cy + 16, 0xFF5B21B6);
+        ctx.fill(cx - 22, cy - 22, cx + 22, cy + 22, 0x18C4B5FD);
+        drawAmetystShardLogo(ctx, cx, cy, 3);
     }
+
+    private static final int[] AMETYST_PALETTE = {
+        0xFF6F4FAB, 0xFFFECBE6, 0xFF54398A, 0xFFFFFDD5, 0xFFCFA0F3, 0xFFB38EF3, 0xFF8D6ACC
+    };
+    private static final String[] AMETYST_SPRITE = {
+        ".......00000.",
+        ".......11112.",
+        "......011342.",
+        ".....0153462.",
+        "....04140662.",
+        "...05416062..",
+        "..05543602...",
+        ".06661562....",
+        ".2065652.....",
+        ".222065......",
+        ".220262......",
+        "..2260.......",
+        "...00........"
+    };
+
+    private void drawAmetystShardLogo(DrawContext ctx, int cx, int cy, int pxSize) {
+        int totalW = 13 * pxSize;
+        int totalH = 13 * pxSize;
+        int ox = cx - totalW / 2;
+        int oy = cy - totalH / 2;
+        for (int y = 0; y < AMETYST_SPRITE.length; y++) {
+            String row = AMETYST_SPRITE[y];
+            for (int x = 0; x < row.length(); x++) {
+                char ch = row.charAt(x);
+                if (ch == '.') continue;
+                int idx = ch - '0';
+                if (idx >= 0 && idx < AMETYST_PALETTE.length) {
+                    int px = ox + x * pxSize;
+                    int py = oy + y * pxSize;
+                    ctx.fill(px, py, px + pxSize, py + pxSize, AMETYST_PALETTE[idx]);
+                }
+            }
+        }
+    }
+
 }

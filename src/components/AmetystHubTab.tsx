@@ -25,10 +25,12 @@ import { CAPE_PRESETS, DEFAULT_COSMETICS, getCapePreviewDataUrl } from '../utils
 import { WING_PRESETS, getWingPairPreviewUrl } from '../utils/wingTextures';
 import { DEFAULT_VOID_HUD_MODULES, downloadVoidFabricMod, type VoidHudModuleConfig } from '../utils/voidFabricMod';
 import {
+  AURORA_STYLE_PRESETS,
   JUMP_CIRCLE_PRESETS,
   KILL_ANIMATION_PRESETS,
   TARGET_GLOW_PRESETS,
   type AuraId,
+  type AuroraStyleId,
   type CosmeticState,
   type GameProfile,
   type HeadAccessoryId,
@@ -1000,26 +1002,104 @@ export function AmetystHubTab({
           </div>
 
           <div className="glass-dock rounded-2xl p-5 divide-y divide-white/[0.07]">
-            <label className="py-4 first:pt-1 flex items-center justify-between gap-5 cursor-pointer">
-              <div>
-                <div className="text-sm font-medium text-[#faf8ff] flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-[#6ee7b7]" />
-                  Niebo zorzy (fioletowo-zielone)
+            <div className="py-4 first:pt-1 space-y-3.5">
+              <label className="flex items-center justify-between gap-5 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#faf8ff] flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-[#6ee7b7]" />
+                    Niebo zorzy (zorza polarna 3D)
+                  </div>
+                  <div className="text-xs text-[#9c92b0] mt-0.5">
+                    Płynąca zorza polarna na niebie w grze oraz w menu launchera.
+                  </div>
                 </div>
-                <div className="text-xs text-[#9c92b0] mt-0.5">
-                  Płynąca zorza polarna nad launcherem oraz w menu Minecrafta.
+                <input
+                  type="checkbox"
+                  checked={settings.auroraSky}
+                  onChange={(e) => {
+                    updateSettings('auroraSky', e.target.checked);
+                    onLog('INFO', 'Ametyst', `Niebo zorzy: ${e.target.checked ? 'WŁĄCZONE' : 'WYŁĄCZONE'}.`);
+                  }}
+                  className="w-4 h-4 accent-[#6ee7b7] cursor-pointer shrink-0"
+                />
+              </label>
+
+              {settings.auroraSky && (
+                <div className="space-y-3 pt-1">
+                  <div className="flex flex-wrap gap-2">
+                    {AURORA_STYLE_PRESETS.map((preset) => {
+                      const active = (settings.auroraStyle ?? 'violet_mint') === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => updateSettings('auroraStyle', preset.id as AuroraStyleId)}
+                          className={`px-3 py-1.5 rounded-full text-xs border transition-all cursor-pointer inline-flex items-center gap-2 ${
+                            active
+                              ? 'bg-[#c4b5fd]/[0.18] border-[#c4b5fd]/65 text-white font-medium'
+                              : 'bg-white/[0.03] border-white/[0.08] text-[#b4abc6] hover:bg-white/[0.07]'
+                          }`}
+                        >
+                          <span
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ background: `linear-gradient(135deg, ${preset.colors[0]}, ${preset.colors[1]})` }}
+                          />
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <label className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#c4b5fd]">
+                        <span>Intensywność</span>
+                        <span className="font-mono">{Math.round((settings.auroraIntensity ?? 0.85) * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={1.5}
+                        step={0.05}
+                        value={settings.auroraIntensity ?? 0.85}
+                        onChange={(e) => updateSettings('auroraIntensity', Number(e.target.value))}
+                        className="ametyst-slider w-full"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#c4b5fd]">
+                        <span>Wysokość</span>
+                        <span className="font-mono">{Math.round(settings.auroraHeight ?? 62)}m</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={35}
+                        max={115}
+                        step={1}
+                        value={settings.auroraHeight ?? 62}
+                        onChange={(e) => updateSettings('auroraHeight', Number(e.target.value))}
+                        className="ametyst-slider w-full"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#c4b5fd]">
+                        <span>Prędkość</span>
+                        <span className="font-mono">{(settings.auroraSpeed ?? 1.0).toFixed(1)}×</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.2}
+                        max={2.5}
+                        step={0.1}
+                        value={settings.auroraSpeed ?? 1.0}
+                        onChange={(e) => updateSettings('auroraSpeed', Number(e.target.value))}
+                        className="ametyst-slider w-full"
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={settings.auroraSky}
-                onChange={(e) => {
-                  updateSettings('auroraSky', e.target.checked);
-                  onLog('INFO', 'Ametyst', `Niebo zorzy: ${e.target.checked ? 'WŁĄCZONE' : 'WYŁĄCZONE'}.`);
-                }}
-                className="w-4 h-4 accent-[#6ee7b7] cursor-pointer shrink-0"
-              />
-            </label>
+              )}
+            </div>
 
             <label className="py-4 flex items-center justify-between gap-5 cursor-pointer">
               <div>

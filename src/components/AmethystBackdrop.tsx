@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import geodeBg from '../assets/images/minecraft_amethyst_mine_shaders_1798660109571.jpg';
-import type { TabId } from '../types/launcher';
+import type { AuroraStyleId, TabId } from '../types/launcher';
 
 interface AmethystBackdropProps {
   activeTab: TabId;
   intensity: 'low' | 'balanced' | 'ultra';
   isLaunching: boolean;
   auroraSky?: boolean;
+  auroraStyle?: AuroraStyleId;
+  auroraIntensity?: number;
 }
 
 interface Mote {
@@ -49,6 +51,8 @@ export function AmethystBackdrop({
   intensity,
   isLaunching,
   auroraSky = true,
+  auroraStyle = 'violet_mint',
+  auroraIntensity = 0.85,
 }: AmethystBackdropProps) {
   const [reduced, setReduced] = useState(false);
   const parallaxRef = useRef<HTMLDivElement>(null);
@@ -279,11 +283,22 @@ export function AmethystBackdrop({
         />
       )}
 
-      {/* Violet + subtle emerald Aurora Borealis sky curtains */}
+      {/* Editable Aurora Borealis sky curtains */}
       {auroraSky && (
         <div
-          className="absolute inset-x-0 top-0 h-[68%] overflow-hidden opacity-70 transition-opacity duration-700"
+          className="absolute inset-x-0 top-0 h-[68%] overflow-hidden transition-all duration-700"
           style={{
+            opacity: Math.max(0.18, Math.min(1, auroraIntensity * 0.85)),
+            filter:
+              auroraStyle === 'emerald'
+                ? 'hue-rotate(-40deg) saturate(1.1)'
+                : auroraStyle === 'cosmic'
+                  ? 'hue-rotate(36deg) saturate(1.15)'
+                  : auroraStyle === 'rose'
+                    ? 'hue-rotate(78deg) saturate(1.05)'
+                    : auroraStyle === 'gold'
+                      ? 'hue-rotate(148deg) saturate(0.95) brightness(1.06)'
+                      : 'none',
             maskImage: 'linear-gradient(180deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 58%, transparent 100%)',
             WebkitMaskImage: 'linear-gradient(180deg, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.6) 58%, transparent 100%)',
           }}

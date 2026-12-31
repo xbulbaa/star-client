@@ -30,7 +30,7 @@ public final class VoidClientConfig {
     public boolean showCps = false;
     public boolean showSprint = false;
     public boolean showZoom = true;
-    public boolean showPotions = false;
+    public boolean showPotions = true;
     public boolean showBiome = false;
     public boolean showCrosshair = false;
 
@@ -46,7 +46,7 @@ public final class VoidClientConfig {
     public boolean showServerIp = false;
     public boolean showFullbright = false;
     public boolean showLowFire = true;
-    public boolean showScoreboard = false;
+    public boolean showScoreboard = true;
     public boolean showKeystrokesExtra = true;
     public boolean showHudBg = true;
     public boolean chatClean = false;
@@ -68,7 +68,7 @@ public final class VoidClientConfig {
     // 0 = Cyan, 1 = Biały, 2 = Zielony, 3 = Czerwony, 4 = Złoty, 5 = Różowy
     public int crosshairColor = 0;
     // 0 = Ice Cyan, 1 = Nebula Purple, 2 = Solar Gold, 3 = Emerald, 4 = Crimson
-    public int accentTheme = 0;
+    public int accentTheme = 1;
     // 0 = Serwer, 1 = Dzień, 2 = Zachód, 3 = Noc (visual client HUD marker / reserved)
     public int zoomFactor = 3;
 
@@ -84,6 +84,10 @@ public final class VoidClientConfig {
     public boolean replaceEscMenu = true;
     public boolean fpsBoostEnabled = true;
     public boolean auroraSky = true;
+    public String auroraStyle = "violet_mint";
+    public float auroraIntensity = 0.85f;
+    public float auroraHeight = 62.0f;
+    public float auroraSpeed = 1.0f;
     public boolean genieAnimations = true;
     public String killAnimation = "amethyst_burst";
     public boolean jumpCirclesEnabled = true;
@@ -123,7 +127,7 @@ public final class VoidClientConfig {
     // Per-widget background opacity in range [0.0..1.0] (0.0 = fully transparent)
     public Map<String, Float> hudOpacities = new HashMap<>();
     // Global GUI panel opacity in range [0.2..1.0] (Right Shift, Mod Menu, Accounts, ESC cards)
-    public float guiOpacity = 1.0f;
+    public float guiOpacity = 0.78f;
 
     public static final class LauncherCosmeticsPayload {
         public String capeId;
@@ -176,6 +180,13 @@ public final class VoidClientConfig {
         if (!Float.isFinite(jumpCircleDuration)) jumpCircleDuration = 1.2f;
         jumpCircleDuration = Math.max(0.5f, Math.min(2.5f, jumpCircleDuration));
         if (targetGlowEffect == null || targetGlowEffect.isEmpty()) targetGlowEffect = "birds";
+        if (auroraStyle == null || auroraStyle.isEmpty()) auroraStyle = "violet_mint";
+        if (!Float.isFinite(auroraIntensity)) auroraIntensity = 0.85f;
+        auroraIntensity = Math.max(0.2f, Math.min(1.5f, auroraIntensity));
+        if (!Float.isFinite(auroraHeight)) auroraHeight = 62.0f;
+        auroraHeight = Math.max(35.0f, Math.min(115.0f, auroraHeight));
+        if (!Float.isFinite(auroraSpeed)) auroraSpeed = 1.0f;
+        auroraSpeed = Math.max(0.2f, Math.min(2.5f, auroraSpeed));
         if (menuKeyCode <= 0) menuKeyCode = 344;
         if (zoomKeyCode < 0) { zoomKeyCode = 67; zoomKeyMouse = false; }
         if (sprintKeyCode < 0) { sprintKeyCode = 71; sprintKeyMouse = false; }
@@ -315,7 +326,7 @@ public final class VoidClientConfig {
         String[] ids = {
             "fps", "coords", "cps", "ping", "biome", "sprint", "bps", "combo", "reach",
             "memory", "day", "entities", "serverip", "direction", "helditem", "potions",
-            "zoom", "clock", "armor", "keystrokes", "scoreboard"
+            "zoom", "clock", "armor", "keystrokes", "scoreboard", "cooldowns", "target", "played"
         };
         float clamped = Math.max(0.0f, Math.min(1.0f, Math.round(opacity * 10f) / 10f));
         if (hudOpacities == null) hudOpacities = new HashMap<>();
@@ -329,7 +340,7 @@ public final class VoidClientConfig {
         else if (cur > 0.7f) guiOpacity = 0.6f;
         else if (cur > 0.5f) guiOpacity = 0.4f;
         else if (cur > 0.3f) guiOpacity = 0.2f;
-        else guiOpacity = 1.0f;
+        else guiOpacity = 0.78f;
         save();
         return guiOpacity;
     }

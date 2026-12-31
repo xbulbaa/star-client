@@ -3,11 +3,13 @@ package gg.voidclient;
 import gg.voidclient.config.VoidClientConfig;
 import gg.voidclient.cosmetics.VoidCosmeticsFeatureRenderer;
 import gg.voidclient.hud.VoidHudRenderer;
+import gg.voidclient.render.VoidWorldVisualsRenderer;
 import gg.voidclient.screen.VoidHudModulesScreen;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
@@ -38,7 +40,7 @@ public final class VoidClientMod implements ClientModInitializer {
     public static net.minecraft.entity.LivingEntity lastAttackedEntity = null;
     public static long lastAttackedEntityAt = 0L;
     private static boolean prevOnGround = true;
-    private static final java.util.List<double[]> activeJumpCircles = new java.util.ArrayList<>();
+    private static final java.util.List<double[]> activeJumpCircles = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
     private static int targetGlowTick = 0;
 
     private static KeyBinding openHudMenuKey;
@@ -53,19 +55,19 @@ public final class VoidClientMod implements ClientModInitializer {
             "key.void_client.hud_menu",
             InputUtil.Type.KEYSYM,
             CONFIG.menuKeyCode,
-            "Void Client"
+            "Ametyst"
         ));
         zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.void_client.zoom",
             CONFIG.zoomKeyMouse ? InputUtil.Type.MOUSE : InputUtil.Type.KEYSYM,
             CONFIG.zoomKeyCode,
-            "Void Client"
+            "Ametyst"
         ));
         sprintToggleKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
             "key.void_client.toggle_sprint",
             CONFIG.sprintKeyMouse ? InputUtil.Type.MOUSE : InputUtil.Type.KEYSYM,
             CONFIG.sprintKeyCode,
-            "Void Client"
+            "Ametyst"
         ));
 
         // Register 3D in-game cosmetics layer (Capes, Halo/Crown/Visor, Wings, Auras)
@@ -99,6 +101,7 @@ public final class VoidClientMod implements ClientModInitializer {
             return ActionResult.PASS;
         });
 
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(VoidWorldVisualsRenderer::render);
         HudRenderCallback.EVENT.register(VoidHudRenderer::render);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -184,39 +187,12 @@ public final class VoidClientMod implements ClientModInitializer {
                 if (!activeJumpCircles.isEmpty()) {
                     long jcNow = System.currentTimeMillis();
                     long lifeMs = Math.max(500L, Math.round(CONFIG.jumpCircleDuration * 1000.0));
-                    java.util.Iterator<double[]> it = activeJumpCircles.iterator();
-                    while (it.hasNext()) {
-                        double[] c = it.next();
-                        double p = (jcNow - c[3]) / (double) lifeMs;
-                        if (p >= 1.0) { it.remove(); continue; }
-                        double radius = (0.28 + p * 1.45) * Math.max(0.5, CONFIG.jumpCircleSize);
-                        int segs = 14;
-                        String st = CONFIG.jumpCircleStyle == null ? "amethyst_ring" : CONFIG.jumpCircleStyle;
-                        for (int i = 0; i < segs; i++) {
-                            double ang = (i / (double) segs) * Math.PI * 2.0 + p * 1.5;
-                            double rx = c[0] + Math.cos(ang) * radius;
-                            double rz = c[2] + Math.sin(ang) * radius;
-                            var pt = switch (st) {
-                                case "aurora" -> (i % 2 == 0) ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.WITCH;
-                                case "neon_violet" -> ParticleTypes.DRAGON_BREATH;
-                                case "crystal_white" -> ParticleTypes.END_ROD;
-                                case "emerald" -> ParticleTypes.HAPPY_VILLAGER;
-                                default -> (i % 3 == 0) ? ParticleTypes.END_ROD : ParticleTypes.PORTAL;
-                            };
-                            client.world.addParticleClient(pt, rx, c[1], rz, 0.0, 0.01, 0.0);
-                        }
+                    synchronized (activeJumpCircles) {
+                        activeJumpCircles.removeIf(c -> (jcNow - c[3]) >= lifeMs);
                     }
                 }
             }
-            // Target Glow orbiting particles around recently hit living entity
-            if (lastAttackedEntity != null && client.world != null && CONFIG.targetGlowEffect != null && !CONFIG.targetGlowEffect.equals("none")) {
-                if (lastAttackedEntity.isAlive() && System.currentTimeMillis() - lastAttackedEntityAt < 6000L) {
-                    targetGlowTick++;
-                    if (targetGlowTick % 2 == 0) {
-                        spawnTargetGlow(client, lastAttackedEntity.getX(), lastAttackedEntity.getY(), lastAttackedEntity.getZ(), lastAttackedEntity.getHeight());
-                    }
-                }
-            }
+            // Target Glow is rendered as crisp 3D geometry in VoidWorldVisualsRenderer
             VoidHudRenderer.tickClickCounters(client);
         });
     }
@@ -233,6 +209,12 @@ public final class VoidClientMod implements ClientModInitializer {
         }
         KeyBinding.updateKeysByCode();
         CONFIG.save();
+    }
+
+    public static java.util.List<double[]> getActiveJumpCircles() {
+        synchronized (activeJumpCircles) {
+            return new java.util.ArrayList<>(activeJumpCircles);
+        }
     }
 
     public static boolean matchesMenuKey(int keyCode) {

@@ -15,6 +15,10 @@ export interface DesktopLaunchPayload {
   enableFpsBoost?: boolean;
   classicEscGui?: boolean;
   auroraSky?: boolean;
+  auroraStyle?: string;
+  auroraIntensity?: number;
+  auroraHeight?: number;
+  auroraSpeed?: number;
   killAnimation?: string;
   genieAnimations?: boolean;
   jumpCirclesEnabled?: boolean;

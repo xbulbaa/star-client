@@ -2,9 +2,11 @@
   "schemaVersion": 1,
   "id": "void_client",
   "version": "${version}",
-  "name": "Void Client",
-  "description": "Compact Lunar-style cosmic main menu, frameless 3D floating ESC menu, editable scoreboard, cosmetics & HUD modules (EQ remains untouched).",
-  "authors": ["Void Client"],
+  "name": "Ametyst",
+  "description": "Ametyst Client — zorza polarna, kółka po skoku, HUD pod Prawym Shiftem, konta non-premium i zaokrąglone menu.",
+  "authors": [
+    "Ametyst"
+  ],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
@@ -20,5 +22,6 @@
     "minecraft": "1.21.5",
     "java": ">=21",
     "fabric-api": "*"
-  }
+  },
+  "icon": "assets/void_client/icon.png"
 }

@@ -491,6 +491,10 @@ export default function App() {
           enableFpsBoost: settings.enableFpsBoost,
           classicEscGui: settings.classicEscGui,
           auroraSky: settings.auroraSky,
+          auroraStyle: settings.auroraStyle,
+          auroraIntensity: settings.auroraIntensity,
+          auroraHeight: settings.auroraHeight,
+          auroraSpeed: settings.auroraSpeed,
           killAnimation: settings.killAnimation,
           genieAnimations: settings.enable3DTransitions,
           jumpCirclesEnabled: settings.jumpCirclesEnabled,
@@ -734,6 +738,8 @@ export default function App() {
         intensity={settings.blackHoleIntensity}
         isLaunching={isLaunching || bootPhase === 'exiting' || bootPhase === 'assembling'}
         auroraSky={settings.auroraSky}
+        auroraStyle={settings.auroraStyle}
+        auroraIntensity={settings.auroraIntensity}
       />
 
       {/* Full-Width Frosted Glass Top Navigation Bar */}

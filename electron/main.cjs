@@ -15,7 +15,7 @@ let activeGameProcess = null;
 let isLaunchingNow = false;
 let cachedJavaMajor = null;
 
-app.setName('Singularity Launcher');
+app.setName('Ametyst');
 
 const SESSION_FILE = () => path.join(app.getPath('userData'), 'ms-session.enc');
 const STATE_FILE = () => path.join(app.getPath('userData'), 'launcher-state.json');
@@ -693,6 +693,19 @@ function syncVoidClientBoostFlag(
       const nextGlow = typeof extraVisuals.targetGlowEffect === 'string' && validGlows.has(extraVisuals.targetGlowEffect)
         ? extraVisuals.targetGlowEffect
         : 'birds';
+      const validAuroraStyles = new Set(['violet_mint', 'emerald', 'cosmic', 'rose', 'gold']);
+      const nextAuroraStyle = typeof extraVisuals.auroraStyle === 'string' && validAuroraStyles.has(extraVisuals.auroraStyle)
+        ? extraVisuals.auroraStyle
+        : 'violet_mint';
+      const nextAuroraIntensity = typeof extraVisuals.auroraIntensity === 'number' && Number.isFinite(extraVisuals.auroraIntensity)
+        ? Math.max(0.2, Math.min(1.5, extraVisuals.auroraIntensity))
+        : 0.85;
+      const nextAuroraHeight = typeof extraVisuals.auroraHeight === 'number' && Number.isFinite(extraVisuals.auroraHeight)
+        ? Math.max(35, Math.min(115, extraVisuals.auroraHeight))
+        : 62;
+      const nextAuroraSpeed = typeof extraVisuals.auroraSpeed === 'number' && Number.isFinite(extraVisuals.auroraSpeed)
+        ? Math.max(0.2, Math.min(2.5, extraVisuals.auroraSpeed))
+        : 1.0;
 
       let changed = false;
       if (raw.fpsBoostEnabled !== nextBoost) {
@@ -733,6 +746,22 @@ function syncVoidClientBoostFlag(
       }
       if (raw.targetGlowEffect !== nextGlow) {
         raw.targetGlowEffect = nextGlow;
+        changed = true;
+      }
+      if (raw.auroraStyle !== nextAuroraStyle) {
+        raw.auroraStyle = nextAuroraStyle;
+        changed = true;
+      }
+      if (raw.auroraIntensity !== nextAuroraIntensity) {
+        raw.auroraIntensity = nextAuroraIntensity;
+        changed = true;
+      }
+      if (raw.auroraHeight !== nextAuroraHeight) {
+        raw.auroraHeight = nextAuroraHeight;
+        changed = true;
+      }
+      if (raw.auroraSpeed !== nextAuroraSpeed) {
+        raw.auroraSpeed = nextAuroraSpeed;
         changed = true;
       }
       if (changed || !fs.existsSync(cfgPath)) {
@@ -1652,6 +1681,10 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
         jumpCircleSize: typeof payload?.jumpCircleSize === 'number' ? payload.jumpCircleSize : 1.0,
         jumpCircleDuration: typeof payload?.jumpCircleDuration === 'number' ? payload.jumpCircleDuration : 1.2,
         targetGlowEffect: payload?.targetGlowEffect || 'birds',
+        auroraStyle: payload?.auroraStyle || 'violet_mint',
+        auroraIntensity: typeof payload?.auroraIntensity === 'number' ? payload.auroraIntensity : 0.85,
+        auroraHeight: typeof payload?.auroraHeight === 'number' ? payload.auroraHeight : 62,
+        auroraSpeed: typeof payload?.auroraSpeed === 'number' ? payload.auroraSpeed : 1.0,
       },
     );
     if (syncVoidCosmetics(instanceDir, cosmetics)) {
@@ -1882,7 +1915,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
 
 app.whenReady().then(() => {
   createWindow().catch((err) => {
-    console.error('Failed to start Singularity Launcher:', err);
+    console.error('Failed to start Ametyst:', err);
     app.quit();
   });
 });

@@ -1,8 +1,8 @@
 {
-  "name": "singularity-launcher",
-  "productName": "Singularity Launcher",
-  "description": "Launcher Minecraft: Java Edition w stylu czarnej dziury",
-  "author": "Singularity Launcher",
+  "name": "ametyst",
+  "productName": "Ametyst",
+  "description": "Ametyst — launcher Minecraft: Java Edition",
+  "author": "Ametyst",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -19,8 +19,8 @@
     "desktop:build": "electron-builder --win --publish never"
   },
   "build": {
-    "appId": "com.singularity.launcher",
-    "productName": "Singularity Launcher",
+    "appId": "gg.ametyst.launcher",
+    "productName": "Ametyst",
     "publish": null,
     "directories": {
       "output": "release"
@@ -33,7 +33,7 @@
     "win": {
       "target": "nsis",
       "icon": "electron/icon.png",
-      "artifactName": "Singularity-Launcher-Setup-${version}.${ext}"
+      "artifactName": "Ametyst-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

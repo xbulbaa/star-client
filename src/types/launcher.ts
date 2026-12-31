@@ -223,6 +223,25 @@ export const TARGET_GLOW_PRESETS: Array<{
   { id: 'butterflies', label: 'Motyle', description: 'Świetliste motyle nad trafionym graczem', accent: '#a78bfa' },
 ];
 
+export type AuroraStyleId =
+  | 'violet_mint'
+  | 'emerald'
+  | 'cosmic'
+  | 'rose'
+  | 'gold';
+
+export const AURORA_STYLE_PRESETS: Array<{
+  id: AuroraStyleId;
+  label: string;
+  colors: [string, string];
+}> = [
+  { id: 'violet_mint', label: 'Fiolet i mięta', colors: ['#a78bfa', '#6ee7b7'] },
+  { id: 'emerald', label: 'Szmaragd', colors: ['#34d399', '#38bdf8'] },
+  { id: 'cosmic', label: 'Kosmos', colors: ['#6366f1', '#f472b6'] },
+  { id: 'rose', label: 'Róż', colors: ['#f472b6', '#c4b5fd'] },
+  { id: 'gold', label: 'Złoto', colors: ['#fbbf24', '#c4b5fd'] },
+];
+
 export interface LauncherSettings {
   ramGb: number;
   resolution: '1280x720' | '1920x1080' | '2560x1440' | 'fullscreen';
@@ -236,6 +255,10 @@ export interface LauncherSettings {
   enableFpsBoost: boolean;
   classicEscGui: boolean;
   auroraSky: boolean;
+  auroraStyle: AuroraStyleId;
+  auroraIntensity: number;
+  auroraHeight: number;
+  auroraSpeed: number;
   killAnimation: KillAnimationId;
   jumpCirclesEnabled: boolean;
   jumpCircleStyle: JumpCircleStyleId;
@@ -250,7 +273,7 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   defaultLoader: 'fabric',
   jvmArgs:
     '-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=60 -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:+UseStringDeduplication',
-  gameDir: '~/SingularityLauncher/instances/default',
+  gameDir: '~/Ametyst/instances/default',
   blackHoleIntensity: 'balanced',
   enable3DTransitions: true,
   autoSwitchLogs: false,
@@ -258,6 +281,10 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   enableFpsBoost: true,
   classicEscGui: false,
   auroraSky: true,
+  auroraStyle: 'violet_mint',
+  auroraIntensity: 0.85,
+  auroraHeight: 62,
+  auroraSpeed: 1.0,
   killAnimation: 'amethyst_burst',
   jumpCirclesEnabled: true,
   jumpCircleStyle: 'amethyst_ring',
