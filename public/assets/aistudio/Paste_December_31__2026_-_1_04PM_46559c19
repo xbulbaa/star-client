@@ -1,0 +1,303 @@
+Run gradle build --no-daemon
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :
+Fabric Loom: 1.11.8
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:206: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+
+                            client.world.addParticle(pt, rx, c[1], rz, 0.0, 0.01, 0.0);
+> Task :compileJava
+                                        ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:290: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                    client.world.addParticle(ParticleTypes.WITCH, x, y, z, Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22);
+                                ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:295: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                    client.world.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y + i * 0.45, z, 0.0, 0.05, 0.0);
+                                ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:301: error: no suitable method found for addParticle(i % 2 == 0[...]ORTAL,double,double,double,double,double,double)
+                    client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, x + Math.cos(a) * 0.4, y, z + Math.sin(a) * 0.4, Math.cos(a) * 0.1, 0.18, Math.sin(a) * 0.1);
+                                ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:307: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                    client.world.addParticle(ParticleTypes.END_ROD, x + Math.cos(a) * 0.2, y - 0.3, z + Math.sin(a) * 0.2, Math.cos(a) * 0.28, 0.01, Math.sin(a) * 0.28);
+                                ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:312: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                    client.world.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (Math.random() - 0.5) * 0.8, y + (Math.random() - 0.5) * 0.8, z + (Math.random() - 0.5) * 0.8, 0.0, 0.08, 0.0);
+                                ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:335: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                case "birds" -> client.world.addParticle(ParticleTypes.CLOUD, px, py + 0.25, pz, -Math.sin(ang) * 0.04, 0.01, Math.cos(ang) * 0.04);
+                                            ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:336: error: no suitable method found for addParticle(i % 2 == 0[...]D_HIT,double,double,double,double,double,double)
+                case "cards" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CRIT : ParticleTypes.ENCHANTED_HIT, px, py, pz, 0.0, 0.02, 0.0);
+                                            ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:337: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                case "wind" -> client.world.addParticle(ParticleTypes.WHITE_ASH, px, ty + 0.2 + (i * h * 0.14), pz, -Math.sin(ang) * 0.09, 0.02, Math.cos(ang) * 0.09);
+                                           ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:338: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                case "dust" -> client.world.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, ty + h * 0.4, pz, (Math.random() - 0.5) * 0.04, 0.02, (Math.random() - 0.5) * 0.04);
+                                           ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:339: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                case "flames" -> client.world.addParticle(ParticleTypes.FLAME, px, py, pz, 0.0, 0.03, 0.0);
+                                             ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:340: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                case "amethyst_shards" -> client.world.addParticle(ParticleTypes.WITCH, px, py, pz, 0.0, 0.025, 0.0);
+                                                      ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:341: error: no suitable method found for addParticle(i % 2 == 0[...]ORTAL,double,double,double,double,double,double)
+                case "aurora_ring" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, px, ty + h * 0.55, pz, 0.0, 0.01, 0.0);
+                                                  ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:342: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                case "stars" -> client.world.addParticle(ParticleTypes.END_ROD, px, py + 0.15, pz, 0.0, 0.02, 0.0);
+                                            ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+/home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:343: error: no suitable method found for addParticle(i % 2 == 0[...]WITCH,double,double,double,double,double,double)
+                case "butterflies" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CHERRY_LEAVES : ParticleTypes.WITCH, px, py + 0.2, pz, 0.0, 0.015, 0.0);
+                                                  ^
+    method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+      (actual and formal argument lists differ in length)
+    method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+      (actual and formal argument lists differ in length)
+Note: /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+15 errors
+
+> Task :compileJava FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798718595525.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/star-client/star-client/void-client-1.21.8/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':compileJava'.
+> Compilation failed; see the compiler output below.
+  Note: /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java uses or overrides a deprecated API.
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:206: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                              client.world.addParticle(pt, rx, c[1], rz, 0.0, 0.01, 0.0);
+                                          ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:290: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                      client.world.addParticle(ParticleTypes.WITCH, x, y, z, Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22);
+                                  ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:295: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                      client.world.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y + i * 0.45, z, 0.0, 0.05, 0.0);
+                                  ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:301: error: no suitable method found for addParticle(i % 2 == 0[...]ORTAL,double,double,double,double,double,double)
+                      client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, x + Math.cos(a) * 0.4, y, z + Math.sin(a) * 0.4, Math.cos(a) * 0.1, 0.18, Math.sin(a) * 0.1);
+                                  ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:307: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+1 actionable task: 1 executed
+                      client.world.addParticle(ParticleTypes.END_ROD, x + Math.cos(a) * 0.2, y - 0.3, z + Math.sin(a) * 0.2, Math.cos(a) * 0.28, 0.01, Math.sin(a) * 0.28);
+                                  ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:312: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                      client.world.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (Math.random() - 0.5) * 0.8, y + (Math.random() - 0.5) * 0.8, z + (Math.random() - 0.5) * 0.8, 0.0, 0.08, 0.0);
+                                  ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:335: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                  case "birds" -> client.world.addParticle(ParticleTypes.CLOUD, px, py + 0.25, pz, -Math.sin(ang) * 0.04, 0.01, Math.cos(ang) * 0.04);
+                                              ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:336: error: no suitable method found for addParticle(i % 2 == 0[...]D_HIT,double,double,double,double,double,double)
+                  case "cards" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CRIT : ParticleTypes.ENCHANTED_HIT, px, py, pz, 0.0, 0.02, 0.0);
+                                              ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:337: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                  case "wind" -> client.world.addParticle(ParticleTypes.WHITE_ASH, px, ty + 0.2 + (i * h * 0.14), pz, -Math.sin(ang) * 0.09, 0.02, Math.cos(ang) * 0.09);
+                                             ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:338: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                  case "dust" -> client.world.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, ty + h * 0.4, pz, (Math.random() - 0.5) * 0.04, 0.02, (Math.random() - 0.5) * 0.04);
+                                             ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:339: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                  case "flames" -> client.world.addParticle(ParticleTypes.FLAME, px, py, pz, 0.0, 0.03, 0.0);
+                                               ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:340: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                  case "amethyst_shards" -> client.world.addParticle(ParticleTypes.WITCH, px, py, pz, 0.0, 0.025, 0.0);
+                                                        ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:341: error: no suitable method found for addParticle(i % 2 == 0[...]ORTAL,double,double,double,double,double,double)
+                  case "aurora_ring" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, px, ty + h * 0.55, pz, 0.0, 0.01, 0.0);
+                                                    ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:342: error: no suitable method found for addParticle(SimpleParticleType,double,double,double,double,double,double)
+                  case "stars" -> client.world.addParticle(ParticleTypes.END_ROD, px, py + 0.15, pz, 0.0, 0.02, 0.0);
+                                              ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  /home/runner/work/star-client/star-client/void-client-1.21.8/src/main/java/gg/voidclient/VoidClientMod.java:343: error: no suitable method found for addParticle(i % 2 == 0[...]WITCH,double,double,double,double,double,double)
+                  case "butterflies" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CHERRY_LEAVES : ParticleTypes.WITCH, px, py + 0.2, pz, 0.0, 0.015, 0.0);
+                                                    ^
+      method ClientWorld.addParticle(BlockPos,BlockState,ParticleEffect,boolean) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(BlockPos,ParticleEffect,VoxelShape,double) is not applicable
+        (actual and formal argument lists differ in length)
+      method ClientWorld.addParticle(double,double,double,double,double,ParticleEffect) is not applicable
+        (actual and formal argument lists differ in length)
+  Note: Recompile with -Xlint:deprecation for details.
+  15 errors
+
+* Try:
+> Check your code and dependencies to fix the compilation error(s)
+> Run with --scan to get full insights.
+
+BUILD FAILED in 29s
+Error: Process completed with exit code 1.

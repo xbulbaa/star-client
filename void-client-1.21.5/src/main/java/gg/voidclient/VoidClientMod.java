@@ -208,7 +208,7 @@ public final class VoidClientMod implements ClientModInitializer {
                                 case "emerald" -> ParticleTypes.HAPPY_VILLAGER;
                                 default -> (i % 3 == 0) ? ParticleTypes.END_ROD : ParticleTypes.PORTAL;
                             };
-                            client.world.addParticle(pt, rx, c[1], rz, 0.0, 0.01, 0.0);
+                            client.world.addParticleClient(pt, rx, c[1], rz, 0.0, 0.01, 0.0);
                         }
                     }
                 }
@@ -292,29 +292,29 @@ public final class VoidClientMod implements ClientModInitializer {
             case "amethyst_burst" -> {
                 for (int i = 0; i < 18; i++) {
                     double a = (i / 18.0) * Math.PI * 2.0;
-                    client.world.addParticle(ParticleTypes.WITCH, x, y, z, Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22);
+                    client.world.addParticleClient(ParticleTypes.WITCH, x, y, z, Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22);
                 }
             }
             case "lightning" -> {
                 for (int i = 0; i < 16; i++) {
-                    client.world.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y + i * 0.45, z, 0.0, 0.05, 0.0);
+                    client.world.addParticleClient(ParticleTypes.ELECTRIC_SPARK, x, y + i * 0.45, z, 0.0, 0.05, 0.0);
                 }
             }
             case "particles" -> {
                 for (int i = 0; i < 20; i++) {
                     double a = (i / 20.0) * Math.PI * 2.0;
-                    client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, x + Math.cos(a) * 0.4, y, z + Math.sin(a) * 0.4, Math.cos(a) * 0.1, 0.18, Math.sin(a) * 0.1);
+                    client.world.addParticleClient(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, x + Math.cos(a) * 0.4, y, z + Math.sin(a) * 0.4, Math.cos(a) * 0.1, 0.18, Math.sin(a) * 0.1);
                 }
             }
             case "shockwave" -> {
                 for (int i = 0; i < 24; i++) {
                     double a = (i / 24.0) * Math.PI * 2.0;
-                    client.world.addParticle(ParticleTypes.END_ROD, x + Math.cos(a) * 0.2, y - 0.3, z + Math.sin(a) * 0.2, Math.cos(a) * 0.28, 0.01, Math.sin(a) * 0.28);
+                    client.world.addParticleClient(ParticleTypes.END_ROD, x + Math.cos(a) * 0.2, y - 0.3, z + Math.sin(a) * 0.2, Math.cos(a) * 0.28, 0.01, Math.sin(a) * 0.28);
                 }
             }
             case "dissolve" -> {
                 for (int i = 0; i < 16; i++) {
-                    client.world.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + (Math.random() - 0.5) * 0.8, y + (Math.random() - 0.5) * 0.8, z + (Math.random() - 0.5) * 0.8, 0.0, 0.08, 0.0);
+                    client.world.addParticleClient(ParticleTypes.SOUL_FIRE_FLAME, x + (Math.random() - 0.5) * 0.8, y + (Math.random() - 0.5) * 0.8, z + (Math.random() - 0.5) * 0.8, 0.0, 0.08, 0.0);
                 }
             }
             default -> {}
@@ -337,15 +337,15 @@ public final class VoidClientMod implements ClientModInitializer {
             double px = tx + Math.cos(ang) * r;
             double pz = tz + Math.sin(ang) * r;
             switch (eff) {
-                case "birds" -> client.world.addParticle(ParticleTypes.CLOUD, px, py + 0.25, pz, -Math.sin(ang) * 0.04, 0.01, Math.cos(ang) * 0.04);
-                case "cards" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CRIT : ParticleTypes.ENCHANTED_HIT, px, py, pz, 0.0, 0.02, 0.0);
-                case "wind" -> client.world.addParticle(ParticleTypes.WHITE_ASH, px, ty + 0.2 + (i * h * 0.14), pz, -Math.sin(ang) * 0.09, 0.02, Math.cos(ang) * 0.09);
-                case "dust" -> client.world.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, ty + h * 0.4, pz, (Math.random() - 0.5) * 0.04, 0.02, (Math.random() - 0.5) * 0.04);
-                case "flames" -> client.world.addParticle(ParticleTypes.FLAME, px, py, pz, 0.0, 0.03, 0.0);
-                case "amethyst_shards" -> client.world.addParticle(ParticleTypes.WITCH, px, py, pz, 0.0, 0.025, 0.0);
-                case "aurora_ring" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, px, ty + h * 0.55, pz, 0.0, 0.01, 0.0);
-                case "stars" -> client.world.addParticle(ParticleTypes.END_ROD, px, py + 0.15, pz, 0.0, 0.02, 0.0);
-                case "butterflies" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CHERRY_LEAVES : ParticleTypes.WITCH, px, py + 0.2, pz, 0.0, 0.015, 0.0);
+                case "birds" -> client.world.addParticleClient(ParticleTypes.CLOUD, px, py + 0.25, pz, -Math.sin(ang) * 0.04, 0.01, Math.cos(ang) * 0.04);
+                case "cards" -> client.world.addParticleClient(i % 2 == 0 ? ParticleTypes.CRIT : ParticleTypes.ENCHANTED_HIT, px, py, pz, 0.0, 0.02, 0.0);
+                case "wind" -> client.world.addParticleClient(ParticleTypes.WHITE_ASH, px, ty + 0.2 + (i * h * 0.14), pz, -Math.sin(ang) * 0.09, 0.02, Math.cos(ang) * 0.09);
+                case "dust" -> client.world.addParticleClient(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, ty + h * 0.4, pz, (Math.random() - 0.5) * 0.04, 0.02, (Math.random() - 0.5) * 0.04);
+                case "flames" -> client.world.addParticleClient(ParticleTypes.FLAME, px, py, pz, 0.0, 0.03, 0.0);
+                case "amethyst_shards" -> client.world.addParticleClient(ParticleTypes.WITCH, px, py, pz, 0.0, 0.025, 0.0);
+                case "aurora_ring" -> client.world.addParticleClient(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, px, ty + h * 0.55, pz, 0.0, 0.01, 0.0);
+                case "stars" -> client.world.addParticleClient(ParticleTypes.END_ROD, px, py + 0.15, pz, 0.0, 0.02, 0.0);
+                case "butterflies" -> client.world.addParticleClient(i % 2 == 0 ? ParticleTypes.CHERRY_LEAVES : ParticleTypes.WITCH, px, py + 0.2, pz, 0.0, 0.015, 0.0);
                 default -> {}
             }
         }

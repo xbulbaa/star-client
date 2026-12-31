@@ -9,7 +9,7 @@ import gg.voidclient.screen.VoidWidgets.Void3DButton;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.session.Session;
+import net.minecraft.client.util.Session;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
