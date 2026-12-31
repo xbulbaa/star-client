@@ -664,6 +664,7 @@ function syncVoidClientBoostFlag(
   auroraSky = true,
   killAnimation = 'amethyst_burst',
   genieAnimations = true,
+  extraVisuals = {},
 ) {
   try {
     const cfgDir = path.join(instanceDir, 'config');
@@ -677,6 +678,22 @@ function syncVoidClientBoostFlag(
       const nextGenie = Boolean(genieAnimations);
       const validKill = new Set(['none', 'amethyst_burst', 'lightning', 'particles', 'shockwave', 'dissolve']);
       const nextKill = typeof killAnimation === 'string' && validKill.has(killAnimation) ? killAnimation : 'amethyst_burst';
+      const validJumpStyles = new Set(['amethyst_ring', 'aurora', 'neon_violet', 'crystal_white', 'emerald']);
+      const nextJumpEnabled = extraVisuals.jumpCirclesEnabled !== false;
+      const nextJumpStyle = typeof extraVisuals.jumpCircleStyle === 'string' && validJumpStyles.has(extraVisuals.jumpCircleStyle)
+        ? extraVisuals.jumpCircleStyle
+        : 'amethyst_ring';
+      const nextJumpSize = typeof extraVisuals.jumpCircleSize === 'number' && Number.isFinite(extraVisuals.jumpCircleSize)
+        ? Math.max(0.5, Math.min(2.0, extraVisuals.jumpCircleSize))
+        : 1.0;
+      const nextJumpDuration = typeof extraVisuals.jumpCircleDuration === 'number' && Number.isFinite(extraVisuals.jumpCircleDuration)
+        ? Math.max(0.5, Math.min(2.5, extraVisuals.jumpCircleDuration))
+        : 1.2;
+      const validGlows = new Set(['none', 'birds', 'cards', 'wind', 'dust', 'flames', 'amethyst_shards', 'aurora_ring', 'stars', 'butterflies']);
+      const nextGlow = typeof extraVisuals.targetGlowEffect === 'string' && validGlows.has(extraVisuals.targetGlowEffect)
+        ? extraVisuals.targetGlowEffect
+        : 'birds';
+
       let changed = false;
       if (raw.fpsBoostEnabled !== nextBoost) {
         raw.fpsBoostEnabled = nextBoost;
@@ -696,6 +713,26 @@ function syncVoidClientBoostFlag(
       }
       if (raw.genieAnimations !== nextGenie) {
         raw.genieAnimations = nextGenie;
+        changed = true;
+      }
+      if (raw.jumpCirclesEnabled !== nextJumpEnabled) {
+        raw.jumpCirclesEnabled = nextJumpEnabled;
+        changed = true;
+      }
+      if (raw.jumpCircleStyle !== nextJumpStyle) {
+        raw.jumpCircleStyle = nextJumpStyle;
+        changed = true;
+      }
+      if (raw.jumpCircleSize !== nextJumpSize) {
+        raw.jumpCircleSize = nextJumpSize;
+        changed = true;
+      }
+      if (raw.jumpCircleDuration !== nextJumpDuration) {
+        raw.jumpCircleDuration = nextJumpDuration;
+        changed = true;
+      }
+      if (raw.targetGlowEffect !== nextGlow) {
+        raw.targetGlowEffect = nextGlow;
         changed = true;
       }
       if (changed || !fs.existsSync(cfgPath)) {
@@ -1609,6 +1646,13 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       payload?.auroraSky !== false,
       payload?.killAnimation || 'amethyst_burst',
       payload?.genieAnimations !== false,
+      {
+        jumpCirclesEnabled: payload?.jumpCirclesEnabled !== false,
+        jumpCircleStyle: payload?.jumpCircleStyle || 'amethyst_ring',
+        jumpCircleSize: typeof payload?.jumpCircleSize === 'number' ? payload.jumpCircleSize : 1.0,
+        jumpCircleDuration: typeof payload?.jumpCircleDuration === 'number' ? payload.jumpCircleDuration : 1.2,
+        targetGlowEffect: payload?.targetGlowEffect || 'birds',
+      },
     );
     if (syncVoidCosmetics(instanceDir, cosmetics)) {
       send('singularity:log', {

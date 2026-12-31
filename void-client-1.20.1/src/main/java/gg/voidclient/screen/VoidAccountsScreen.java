@@ -1,77 +1,238 @@
 package gg.voidclient.screen;
 
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import gg.voidclient.VoidClientMod;
+import gg.voidclient.config.VoidClientConfig;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.util.Session;
+import net.minecraft.client.session.Session;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 /**
- * Custom Void Client 3D obsidian-glass Account Switcher screen:
- * Displays active account status and provides one-click access to the native
- * In-Game Account Switcher (IAS) GUI plus Mod Menu shortcut.
+ * Custom Ametyst Account Switcher (IAS) screen with built-in non-premium (offline) account management:
+ * - Add/switch/remove offline accounts (3-16 chars [a-zA-Z0-9_])
+ * - Persisted in config/void-accounts.json
+ * - Adjustable GUI background transparency
+ * - One-click access to native In-Game Account Switcher & Mod Menu
  */
 public final class VoidAccountsScreen extends Screen {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path ACCOUNTS_PATH = FabricLoader.getInstance()
+        .getConfigDir()
+        .resolve("void-accounts.json");
+
+    private static final class AccountStore {
+        String activeName = "";
+        List<String> offlineAccounts = new ArrayList<>();
+    }
+
     private final Screen parent;
     private final boolean iasLoaded;
     private final boolean modMenuLoaded;
+    private final AccountStore store;
+    private String inputNick = "";
+    private boolean inputFocused = true;
     private String notice = "";
+    private int noticeColor = 0xFF6EE7B7;
 
     private int cardX, cardY, cardW, cardH;
+    private int inputX, inputY, inputW, inputH;
+    private int addBtnX, addBtnY, addBtnW, addBtnH;
+    private int listStartY, rowH = 18;
 
     public VoidAccountsScreen(Screen parent) {
         super(Text.literal("AMETYST · Konta (IAS)"));
         this.parent = parent;
         this.iasLoaded = VoidIntegrations.isIasLoaded();
         this.modMenuLoaded = VoidIntegrations.isModMenuLoaded();
+        this.store = loadStore();
+    }
+
+    private AccountStore loadStore() {
+        AccountStore s = null;
+        try {
+            if (Files.exists(ACCOUNTS_PATH)) {
+                s = GSON.fromJson(Files.readString(ACCOUNTS_PATH, StandardCharsets.UTF_8), AccountStore.class);
+            }
+        } catch (Exception ignored) {
+        }
+        if (s == null) s = new AccountStore();
+        if (s.offlineAccounts == null) s.offlineAccounts = new ArrayList<>();
+        if (s.activeName == null) s.activeName = "";
+        return s;
+    }
+
+    private void saveStore() {
+        try {
+            Files.createDirectories(ACCOUNTS_PATH.getParent());
+            Files.writeString(ACCOUNTS_PATH, GSON.toJson(store), StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
     protected void init() {
         this.clearChildren();
         VoidWidgets.markScreenOpen();
-        cardW = Math.min(340, Math.max(250, this.width - 40));
-        cardH = 112;
+        cardW = Math.min(360, Math.max(264, this.width - 36));
+        int maxRows = Math.min(4, Math.max(1, store.offlineAccounts.size()));
+        cardH = 122 + maxRows * (rowH + 3);
         cardX = (this.width - cardW) / 2;
-        cardY = Math.max(46, (this.height - cardH) / 2 - 16);
+        cardY = Math.max(36, (this.height - cardH) / 2 - 24);
 
-        int btnY = cardY + cardH + 14;
-        int fullW = cardW;
+        listStartY = cardY + 54;
+        inputY = listStartY + maxRows * (rowH + 3) + 12;
+        addBtnW = 58;
+        addBtnH = 18;
+        inputX = cardX + 12;
+        inputW = cardW - 24 - addBtnW - 6;
+        inputH = 18;
+        addBtnX = inputX + inputW + 6;
+        addBtnY = inputY;
 
-        if (iasLoaded) {
-            addDrawableChild(new Void3DButton(
-                cardX, btnY, fullW, 24,
-                Text.literal("Otwórz In-Game Account Switcher"),
-                Style.PRIMARY, 0.2f, VoidWidgets.ICON_USER,
-                () -> {
-                    if (!VoidIntegrations.openNativeIas(this.client, this)) {
-                        notice = "Nie udało się otworzyć ekranu IAS — sprawdź wersję modu.";
-                    }
-                }
-            ));
-            btnY += 32;
-        }
+        int btnY = cardY + cardH + 10;
+        int gap = 6;
+        int thirdW = (cardW - gap * 2) / 3;
 
-        int gap = 8;
-        int halfW = (fullW - gap) / 2;
         addDrawableChild(new Void3DButton(
-            cardX, btnY, halfW, 22,
-            Text.literal(modMenuLoaded ? "Mod Menu" : "Lista modów"),
-            Style.GLASS, 0.6f, VoidWidgets.ICON_GRID,
+            cardX, btnY, thirdW, 20,
+            Text.literal("Tło: " + Math.round(VoidClientMod.CONFIG.guiOpacity * 100f) + "%"),
+            Style.GLASS, 0.4f,
             () -> {
-                if (!VoidIntegrations.openNativeModMenu(this.client, this) && this.client != null) {
+                VoidClientMod.CONFIG.cycleGuiOpacity();
+                init();
+            }
+        ));
+        addDrawableChild(new Void3DButton(
+            cardX + thirdW + gap, btnY, thirdW, 20,
+            Text.literal(iasLoaded ? "Otwórz IAS" : (modMenuLoaded ? "Mod Menu" : "Mody")),
+            Style.PRIMARY, 0.6f,
+            () -> {
+                if (iasLoaded) {
+                    if (!VoidIntegrations.openNativeIas(this.client, this)) {
+                        notice = "Nie udało się otworzyć ekranu IAS.";
+                        noticeColor = 0xFFFDA4AF;
+                    }
+                } else if (!VoidIntegrations.openNativeModMenu(this.client, this) && this.client != null) {
                     this.client.setScreen(new VoidModsScreen(this));
                 }
             }
         ));
         addDrawableChild(new Void3DButton(
-            cardX + halfW + gap, btnY, halfW, 22,
+            cardX + (thirdW + gap) * 2, btnY, thirdW, 20,
             Text.literal("Wróć"),
-            Style.GLASS, 1.0f,
+            Style.GLASS, 0.9f,
             this::close
         ));
+    }
+
+    private void addOfflineAccount() {
+        String nick = inputNick.trim();
+        if (!nick.matches("^[a-zA-Z0-9_]{3,16}$")) {
+            notice = "Nick musi mieć 3-16 znaków (litery, cyfry lub _).";
+            noticeColor = 0xFFFDA4AF;
+            return;
+        }
+        boolean exists = false;
+        for (String existing : store.offlineAccounts) {
+            if (existing.equalsIgnoreCase(nick)) {
+                exists = true;
+                break;
+            }
+        }
+        if (!exists) {
+            store.offlineAccounts.add(nick);
+        }
+        store.activeName = nick;
+        saveStore();
+        inputNick = "";
+        notice = "Dodano i wybrano konto non-premium: " + nick;
+        noticeColor = 0xFF6EE7B7;
+        init();
+    }
+
+    private void removeOfflineAccount(String nick) {
+        store.offlineAccounts.removeIf(n -> n.equalsIgnoreCase(nick));
+        if (store.activeName.equalsIgnoreCase(nick)) {
+            store.activeName = store.offlineAccounts.isEmpty() ? "" : store.offlineAccounts.get(0);
+        }
+        saveStore();
+        notice = "Usunięto konto non-premium: " + nick;
+        noticeColor = 0xFFE9D5FF;
+        init();
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            inputFocused = mouseX >= inputX && mouseX <= inputX + inputW && mouseY >= inputY && mouseY <= inputY + inputH;
+            if (mouseX >= addBtnX && mouseX <= addBtnX + addBtnW && mouseY >= addBtnY && mouseY <= addBtnY + addBtnH) {
+                addOfflineAccount();
+                return true;
+            }
+            int showCount = Math.min(4, store.offlineAccounts.size());
+            for (int i = 0; i < showCount; i++) {
+                String nick = store.offlineAccounts.get(i);
+                int ry = listStartY + i * (rowH + 3);
+                int rx = cardX + 12;
+                int rw = cardW - 24;
+                int delX = rx + rw - 18;
+                if (mouseX >= delX && mouseX <= rx + rw && mouseY >= ry && mouseY <= ry + rowH) {
+                    removeOfflineAccount(nick);
+                    return true;
+                }
+                if (mouseX >= rx && mouseX < delX && mouseY >= ry && mouseY <= ry + rowH) {
+                    store.activeName = nick;
+                    saveStore();
+                    notice = "Aktywne konto non-premium: " + nick;
+                    noticeColor = 0xFF6EE7B7;
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean charTyped(char chr, int modifiers) {
+        if (inputFocused && inputNick.length() < 16) {
+            if ((chr >= 'a' && chr <= 'z') || (chr >= 'A' && chr <= 'Z') || (chr >= '0' && chr <= '9') || chr == '_') {
+                inputNick += chr;
+                return true;
+            }
+        }
+        return super.charTyped(chr, modifiers);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            this.close();
+            return true;
+        }
+        if (inputFocused) {
+            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !inputNick.isEmpty()) {
+                inputNick = inputNick.substring(0, inputNick.length() - 1);
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                addOfflineAccount();
+                return true;
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -82,7 +243,9 @@ public final class VoidAccountsScreen extends Screen {
     @Override
     public void renderBackground(DrawContext ctx) {
         super.renderBackground(ctx);
-        ctx.fillGradient(0, 0, this.width, this.height, 0x720B0714, 0xB606030D);
+        int top = VoidClientConfig.applyAlpha(0x720B0714, VoidClientMod.CONFIG.guiOpacity);
+        int bot = VoidClientConfig.applyAlpha(0xB606030D, VoidClientMod.CONFIG.guiOpacity);
+        ctx.fillGradient(0, 0, this.width, this.height, top, bot);
     }
 
     @Override
@@ -90,48 +253,71 @@ public final class VoidAccountsScreen extends Screen {
         this.renderBackground(ctx);
         super.render(ctx, mouseX, mouseY, delta);
 
-        int hy = Math.max(14, cardY - 28) + VoidWidgets.floatOffset(0.2f, 0.8f);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "AMETYST  ·  Konta (IAS)", this.width / 2, hy, 1.3f, 0xFFFFFFFF, true);
+        float guiOp = VoidClientMod.CONFIG.guiOpacity;
+        int hy = Math.max(12, cardY - 22) + VoidWidgets.floatOffset(0.2f, 0.8f);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "AMETYST  ·  Konta (IAS)", this.width / 2, hy, 1.25f, 0xFFFFFFFF, true);
 
-        VoidWidgets.drawGlassPanelAlpha(ctx, cardX, cardY, cardW, cardH, 0xDE140D22, 0xEE0B0714, VoidWidgets.VOID_EXTRUDE, 0x99C4B5FD, 0x2438BDF8, 3, true, VoidClientMod.CONFIG.guiOpacity);
+        VoidWidgets.drawGlassPanelAlpha(ctx, cardX, cardY, cardW, cardH, 0xDE140D22, 0xEE0B0714, VoidWidgets.VOID_EXTRUDE, 0x99C4B5FD, 0x2438BDF8, 3, true, guiOp);
 
         Session session = this.client != null ? this.client.getSession() : null;
-        String username = session != null ? session.getUsername() : "Gracz";
-        String uuidStr = (session != null && session.getUuid() != null && !session.getUuid().isEmpty())
-            ? session.getUuid()
-            : "brak";
-        if (uuidStr.length() > 23) uuidStr = uuidStr.substring(0, 23) + "...";
+        String baseName = session != null ? session.getUsername() : "Gracz";
+        String activeDisplay = !store.activeName.isEmpty() ? store.activeName : baseName;
+        String uuidStr = !store.activeName.isEmpty()
+            ? UUID.nameUUIDFromBytes(("OfflinePlayer:" + store.activeName).getBytes(StandardCharsets.UTF_8)).toString()
+            : ((session != null && session.getUuid() != null && !session.getUuid().isEmpty()) ? session.getUuid() : "brak");
+        if (uuidStr.length() > 22) uuidStr = uuidStr.substring(0, 22) + "...";
 
-        int padX = cardX + 14;
-        VoidWidgets.drawMiniFace(ctx, padX, cardY + 16, 24);
+        int padX = cardX + 12;
+        VoidWidgets.drawMiniFace(ctx, padX, cardY + 12, 24);
+        ctx.drawTextWithShadow(this.textRenderer, activeDisplay, padX + 32, cardY + 13, 0xFFFFFFFF);
+        ctx.drawText(this.textRenderer, "UUID: " + uuidStr, padX + 32, cardY + 26, 0xFF94A3B8, false);
 
-        ctx.drawTextWithShadow(this.textRenderer, username, padX + 34, cardY + 17, 0xFFFFFFFF);
-        ctx.drawText(this.textRenderer, "UUID: " + uuidStr, padX + 34, cardY + 30, 0xFF94A3B8, false);
+        String badge = !store.activeName.isEmpty() ? "OFFLINE" : (iasLoaded ? "IAS ON" : "SESJA");
+        int bw = this.textRenderer.getWidth(badge) + 12;
+        VoidWidgets.drawGlassPanelAlpha(ctx, cardX + cardW - bw - 12, cardY + 14, bw, 14, 0xCC1B122B, 0xDC0C0815, VoidWidgets.VOID_EXTRUDE, 0xAAC4B5FD, 0x1AC4B5FD, 1, false, guiOp);
+        ctx.drawText(this.textRenderer, badge, cardX + cardW - bw - 6, cardY + 17, 0xFFD8CBFF, false);
 
-        String iasVer = VoidIntegrations.getModVersion("ias");
-        String iasBadge = iasLoaded ? ("IAS " + (iasVer.isEmpty() ? "AKTYWNY" : iasVer)) : "BRAK IAS";
-        int badgeColor = iasLoaded ? 0xFFD8CBFF : 0xFFFDA4AF;
-        int rimColor = iasLoaded ? 0xAAC4B5FD : 0xAAFB7185;
-        int bw = this.textRenderer.getWidth(iasBadge) + 12;
-        VoidWidgets.drawGlassPanelAlpha(ctx, cardX + cardW - bw - 12, cardY + 14, bw, 15, 0xCC1B122B, 0xDC0C0815, VoidWidgets.VOID_EXTRUDE, rimColor, 0x1AC4B5FD, 1, false, VoidClientMod.CONFIG.guiOpacity);
-        ctx.drawText(this.textRenderer, iasBadge, cardX + cardW - bw - 6, cardY + 18, badgeColor, false);
+        ctx.fill(padX, cardY + 42, cardX + cardW - 12, cardY + 43, 0x33C4B5FD);
+        ctx.drawText(this.textRenderer, "Konta non-premium (offline):", padX, cardY + 45, 0xFFC4B5FD, false);
 
-        ctx.fill(padX, cardY + 50, cardX + cardW - 14, cardY + 51, 0x33C4B5FD);
+        if (store.offlineAccounts.isEmpty()) {
+            ctx.drawText(this.textRenderer, "Brak zapisanych kont — wpisz nick poniżej.", padX, listStartY + 5, 0xFF94A3B8, false);
+        } else {
+            int showCount = Math.min(4, store.offlineAccounts.size());
+            for (int i = 0; i < showCount; i++) {
+                String nick = store.offlineAccounts.get(i);
+                int ry = listStartY + i * (rowH + 3);
+                int rx = padX;
+                int rw = cardW - 24;
+                boolean isSel = nick.equalsIgnoreCase(store.activeName);
+                int bg = VoidClientConfig.applyAlpha(isSel ? 0xCC2E1D52 : 0xAA171024, Math.max(0.25f, guiOp));
+                ctx.fill(rx, ry, rx + rw, ry + rowH, bg);
+                ctx.fill(rx, ry, rx + rw, ry + 1, isSel ? 0xFFC4B5FD : 0x33FFFFFF);
+                ctx.fill(rx, ry + rowH - 1, rx + rw, ry + rowH, isSel ? 0xFFC4B5FD : 0x33FFFFFF);
+                ctx.drawTextWithShadow(this.textRenderer, nick + (isSel ? "  ✓" : ""), rx + 6, ry + 5, isSel ? 0xFFFFFFFF : 0xFFE2E8F0);
+                ctx.drawText(this.textRenderer, "×", rx + rw - 11, ry + 5, 0xFFFDA4AF, false);
+            }
+        }
 
-        String line1 = iasLoaded
-            ? "In-Game Account Switcher jest gotowy do użycia."
-            : "Mod In-Game Account Switcher zostanie pobrany przy starcie profilu.";
-        String line2 = iasLoaded
-            ? "Kliknij przycisk poniżej, aby otworzyć pełne GUI przełączania kont."
-            : "Możesz też dodać mod „in-game-account-switcher” w zakładce Mody.";
-        ctx.drawText(this.textRenderer, line1, padX, cardY + 61, 0xFFE2E8F0, false);
-        ctx.drawText(this.textRenderer, line2, padX, cardY + 74, 0xFF94A3B8, false);
+        // Offline nick input box
+        int inBg = VoidClientConfig.applyAlpha(0xCC0D0916, Math.max(0.35f, guiOp));
+        ctx.fill(inputX, inputY, inputX + inputW, inputY + inputH, inBg);
+        ctx.fill(inputX, inputY, inputX + inputW, inputY + 1, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
+        ctx.fill(inputX, inputY + inputH - 1, inputX + inputW, inputY + inputH, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
+        ctx.fill(inputX, inputY, inputX + 1, inputY + inputH, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
+        ctx.fill(inputX + inputW - 1, inputY, inputX + inputW, inputY + inputH, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
+        String shown = inputNick.isEmpty() ? "Wpisz nick non-premium..." : (inputNick + (inputFocused ? "_" : ""));
+        ctx.drawText(this.textRenderer, shown, inputX + 6, inputY + 5, inputNick.isEmpty() ? 0xFF7D7196 : 0xFFFFFFFF, false);
+
+        // Add button
+        boolean hovAdd = mouseX >= addBtnX && mouseX <= addBtnX + addBtnW && mouseY >= addBtnY && mouseY <= addBtnY + addBtnH;
+        ctx.fill(addBtnX, addBtnY, addBtnX + addBtnW, addBtnY + addBtnH, hovAdd ? 0xEE8B5CF6 : 0xDD6D28D9);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "+ Dodaj", addBtnX + addBtnW / 2, addBtnY + 5, 0.95f, 0xFFFFFFFF, true);
 
         if (!notice.isEmpty()) {
-            ctx.drawTextWithShadow(this.textRenderer, notice, padX, cardY + 92, 0xFFFDA4AF);
+            ctx.drawTextWithShadow(this.textRenderer, notice, padX, inputY + 23, noticeColor);
         } else {
-            String hint = "Wersja MC: " + VoidIntegrations.getMinecraftVersion() + "  ·  Mod Menu: " + (modMenuLoaded ? "ON" : "OFF");
-            ctx.drawText(this.textRenderer, hint, padX, cardY + 92, 0xFF64748B, false);
+            ctx.drawText(this.textRenderer, "MC " + VoidIntegrations.getMinecraftVersion() + "  ·  Zapis w void-accounts.json", padX, inputY + 23, 0xFF94A3B8, false);
         }
     }
 

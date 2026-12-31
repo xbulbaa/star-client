@@ -86,6 +86,27 @@ public final class VoidClientConfig {
     public boolean auroraSky = true;
     public boolean genieAnimations = true;
     public String killAnimation = "amethyst_burst";
+    public boolean jumpCirclesEnabled = true;
+    public String jumpCircleStyle = "amethyst_ring";
+    public float jumpCircleSize = 1.0f;
+    public float jumpCircleDuration = 1.2f;
+    public String targetGlowEffect = "birds";
+
+    // Extra Lunar-style toggles
+    public boolean showCooldowns = true;
+    public boolean showTargetHud = true;
+    public boolean showPlaytime = true;
+    public boolean showSaturation = false;
+    public boolean showNetherCoords = false;
+    public boolean showMinFps = false;
+    public boolean showTimeChanger = false;
+    public boolean showHitColor = false;
+    public boolean showHurtCam = false;
+    public boolean showTntTimer = false;
+    public boolean showPackDisplay = false;
+    public boolean showStopwatch = false;
+    public boolean showArmorPercent = true;
+    public boolean showPingGraph = false;
     public boolean snapEnabled = true;
 
     // Rebindable keybinds (editable right inside the Right Shift GUI)
@@ -149,6 +170,12 @@ public final class VoidClientConfig {
         if (wings == null || wings.isEmpty()) wings = "none";
         if (aura == null || aura.isEmpty()) aura = "none";
         if (killAnimation == null || killAnimation.isEmpty()) killAnimation = "amethyst_burst";
+        if (jumpCircleStyle == null || jumpCircleStyle.isEmpty()) jumpCircleStyle = "amethyst_ring";
+        if (!Float.isFinite(jumpCircleSize)) jumpCircleSize = 1.0f;
+        jumpCircleSize = Math.max(0.5f, Math.min(2.0f, jumpCircleSize));
+        if (!Float.isFinite(jumpCircleDuration)) jumpCircleDuration = 1.2f;
+        jumpCircleDuration = Math.max(0.5f, Math.min(2.5f, jumpCircleDuration));
+        if (targetGlowEffect == null || targetGlowEffect.isEmpty()) targetGlowEffect = "birds";
         if (menuKeyCode <= 0) menuKeyCode = 344;
         if (zoomKeyCode < 0) { zoomKeyCode = 67; zoomKeyMouse = false; }
         if (sprintKeyCode < 0) { sprintKeyCode = 71; sprintKeyMouse = false; }

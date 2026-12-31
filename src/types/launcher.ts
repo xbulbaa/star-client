@@ -173,6 +173,56 @@ export const KILL_ANIMATION_PRESETS: Array<{
   { id: 'dissolve', label: 'Rozpuszczenie', description: 'Cichy zanik w gwiezdnej mgle', accent: '#86efac' },
 ];
 
+export type JumpCircleStyleId =
+  | 'amethyst_ring'
+  | 'aurora'
+  | 'neon_violet'
+  | 'crystal_white'
+  | 'emerald';
+
+export const JUMP_CIRCLE_PRESETS: Array<{
+  id: JumpCircleStyleId;
+  label: string;
+  color: string;
+  glow: string;
+}> = [
+  { id: 'amethyst_ring', label: 'Ametystowy', color: '#c4b5fd', glow: '#8b5cf6' },
+  { id: 'aurora', label: 'Zorza', color: '#6ee7b7', glow: '#a78bfa' },
+  { id: 'neon_violet', label: 'Neon fiolet', color: '#d946ef', glow: '#9333ea' },
+  { id: 'crystal_white', label: 'Kryształ', color: '#e2e8f0', glow: '#93c5fd' },
+  { id: 'emerald', label: 'Szmaragd', color: '#34d399', glow: '#059669' },
+];
+
+export type TargetGlowId =
+  | 'none'
+  | 'birds'
+  | 'cards'
+  | 'wind'
+  | 'dust'
+  | 'flames'
+  | 'amethyst_shards'
+  | 'aurora_ring'
+  | 'stars'
+  | 'butterflies';
+
+export const TARGET_GLOW_PRESETS: Array<{
+  id: TargetGlowId;
+  label: string;
+  description: string;
+  accent: string;
+}> = [
+  { id: 'none', label: 'Brak', description: 'Bez efektu wokół trafionego celu', accent: '#6b627d' },
+  { id: 'birds', label: 'Ptaki', description: 'Białe ptaki krążące wokół gracza', accent: '#e2e8f0' },
+  { id: 'cards', label: 'Karty', description: 'Obracające się karty do gry wokół celu', accent: '#f472b6' },
+  { id: 'wind', label: 'Wiatr', description: 'Spiralne podmuchy powietrza', accent: '#bae6fd' },
+  { id: 'dust', label: 'Piasek / Pył', description: 'Wirująca chmura pyłu i piasku', accent: '#d6b48c' },
+  { id: 'flames', label: 'Płomienie', description: 'Kręcące się płomienie ognia', accent: '#fb923c' },
+  { id: 'amethyst_shards', label: 'Kryształy ametystu', description: 'Odłamki ametystu na orbicie', accent: '#c4b5fd' },
+  { id: 'aurora_ring', label: 'Pierścień zorzy', description: 'Fioletowo-zielona wstęga zorzy', accent: '#6ee7b7' },
+  { id: 'stars', label: 'Gwiazdy', description: 'Migoczące gwiazdy krążące wokół celu', accent: '#fde047' },
+  { id: 'butterflies', label: 'Motyle', description: 'Świetliste motyle nad trafionym graczem', accent: '#a78bfa' },
+];
+
 export interface LauncherSettings {
   ramGb: number;
   resolution: '1280x720' | '1920x1080' | '2560x1440' | 'fullscreen';
@@ -187,6 +237,11 @@ export interface LauncherSettings {
   classicEscGui: boolean;
   auroraSky: boolean;
   killAnimation: KillAnimationId;
+  jumpCirclesEnabled: boolean;
+  jumpCircleStyle: JumpCircleStyleId;
+  jumpCircleSize: number;
+  jumpCircleDuration: number;
+  targetGlowEffect: TargetGlowId;
 }
 
 export const DEFAULT_SETTINGS: LauncherSettings = {
@@ -204,6 +259,11 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   classicEscGui: false,
   auroraSky: true,
   killAnimation: 'amethyst_burst',
+  jumpCirclesEnabled: true,
+  jumpCircleStyle: 'amethyst_ring',
+  jumpCircleSize: 1.0,
+  jumpCircleDuration: 1.2,
+  targetGlowEffect: 'birds',
 };
 
 export const GAME_PROFILES: GameProfile[] = [

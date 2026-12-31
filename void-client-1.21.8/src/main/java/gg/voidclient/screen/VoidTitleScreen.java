@@ -42,7 +42,7 @@ public final class VoidTitleScreen extends TitleScreen {
             rx + btnW + gap, y, btnW, btnH,
             Text.literal("Serwery"),
             Style.GLASS, 0.8f, VoidWidgets.ICON_GLOBE,
-            () -> { if (this.client != null) this.client.setScreen(new MultiplayerScreen(this)); }
+            () -> { if (this.client != null) this.client.setScreen(new VoidMultiplayerScreen(this)); }
         ));
 
         int row2Y = y + btnH + 6;
@@ -114,6 +114,7 @@ public final class VoidTitleScreen extends TitleScreen {
         ctx.drawTextWithShadow(this.textRenderer, brandTop, this.width - this.textRenderer.getWidth(brandTop) - 10, 9, 0xEEF7F5FA);
         ctx.drawText(this.textRenderer, brandSub, this.width - this.textRenderer.getWidth(brandSub) - 10, 19, 0xB8C4B5FD, false);
 
+        drawTitleCrystal(ctx, this.width / 2, (int) (this.height * 0.25f) + VoidWidgets.floatOffset(0.1f, 2.0f));
         int wordmarkY = (int) (this.height * 0.40f) + VoidWidgets.floatOffset(0.3f, 1.2f);
         float titleScale = Math.max(2.0f, Math.min(2.75f, this.height / 108f));
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "AMETYST", this.width / 2, wordmarkY, titleScale, 0xFFFFFFFF, true);
@@ -150,5 +151,17 @@ public final class VoidTitleScreen extends TitleScreen {
     @Override
     public boolean shouldPause() {
         return false;
+    }
+
+    private void drawTitleCrystal(DrawContext ctx, int cx, int cy) {
+        ctx.fill(cx - 18, cy - 18, cx + 18, cy + 18, 0x1CC4B5FD);
+        ctx.fill(cx - 12, cy - 12, cx + 12, cy + 12, 0x32E9D5FF);
+        ctx.fill(cx - 2, cy - 15, cx + 2, cy - 11, 0xFFFFFFFF);
+        ctx.fill(cx - 5, cy - 11, cx + 5, cy - 6, 0xFFF3E8FF);
+        ctx.fill(cx - 8, cy - 6, cx + 8, cy + 3, 0xFFC4B5FD);
+        ctx.fill(cx - 5, cy - 6, cx + 2, cy + 1, 0xFFF5F3FF);
+        ctx.fill(cx - 6, cy + 3, cx + 6, cy + 9, 0xFFA78BFA);
+        ctx.fill(cx - 4, cy + 9, cx + 4, cy + 14, 0xFF7C3AED);
+        ctx.fill(cx - 1, cy + 14, cx + 1, cy + 16, 0xFF5B21B6);
     }
 }

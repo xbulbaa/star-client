@@ -493,6 +493,11 @@ export default function App() {
           auroraSky: settings.auroraSky,
           killAnimation: settings.killAnimation,
           genieAnimations: settings.enable3DTransitions,
+          jumpCirclesEnabled: settings.jumpCirclesEnabled,
+          jumpCircleStyle: settings.jumpCircleStyle,
+          jumpCircleSize: settings.jumpCircleSize,
+          jumpCircleDuration: settings.jumpCircleDuration,
+          targetGlowEffect: settings.targetGlowEffect,
           cosmetics: {
             capeId: cosmetics.capeId,
             customCapeDataUrl: cosmetics.customCapeDataUrl,

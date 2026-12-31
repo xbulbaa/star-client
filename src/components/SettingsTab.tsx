@@ -3,7 +3,9 @@ import { RotateCcw, Save, Check } from 'lucide-react';
 import { VoidGuiPreviewCard } from './VoidGuiPreviewCard';
 import {
   DEFAULT_SETTINGS,
+  JUMP_CIRCLE_PRESETS,
   KILL_ANIMATION_PRESETS,
+  TARGET_GLOW_PRESETS,
   type CosmeticState,
   type GameProfile,
   type LauncherSettings,
@@ -350,6 +352,61 @@ export function SettingsTab({
                       }`}
                     >
                       {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Kółka po skoku (Jump Circles)</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Rozszerzający się pierścień na ziemi po każdym skoku (edycja: Ametyst → PvP).</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.jumpCirclesEnabled}
+                  onChange={(e) => update('jumpCirclesEnabled', e.target.checked)}
+                  className="w-4 h-4 accent-[#c4b5fd] cursor-pointer shrink-0"
+                />
+              </label>
+
+              {settings.jumpCirclesEnabled && (
+                <div className="py-4 flex flex-wrap gap-4">
+                  {JUMP_CIRCLE_PRESETS.map((jc) => (
+                    <button
+                      key={jc.id}
+                      type="button"
+                      onClick={() => update('jumpCircleStyle', jc.id)}
+                      className={`pb-0.5 text-xs border-b transition-colors cursor-pointer whitespace-nowrap ${
+                        settings.jumpCircleStyle === jc.id
+                          ? 'text-[#f7f5fa] border-[#c4b5fd] font-medium'
+                          : 'border-transparent text-[#8e859f] hover:text-white'
+                      }`}
+                    >
+                      {jc.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="py-5 flex flex-col gap-3">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa]">Efekt wokół trafionego gracza (Target Glow)</div>
+                  <div className="text-xs text-[#786f88] mt-0.5">Ptaki, karty, wiatr, pył, płomienie i więcej (pełny podgląd: Ametyst → Wizualne).</div>
+                </div>
+                <div className="flex flex-wrap gap-4">
+                  {TARGET_GLOW_PRESETS.map((tg) => (
+                    <button
+                      key={tg.id}
+                      type="button"
+                      onClick={() => update('targetGlowEffect', tg.id)}
+                      className={`pb-0.5 text-xs border-b transition-colors cursor-pointer whitespace-nowrap ${
+                        settings.targetGlowEffect === tg.id
+                          ? 'text-[#f7f5fa] border-[#6ee7b7] font-medium'
+                          : 'border-transparent text-[#8e859f] hover:text-white'
+                      }`}
+                    >
+                      {tg.label}
                     </button>
                   ))}
                 </div>

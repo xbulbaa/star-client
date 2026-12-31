@@ -243,6 +243,84 @@ public final class VoidHudRenderer {
         if (cfg.showCrosshair && mc.options.getPerspective().isFirstPerson()) {
             drawCustomCrosshair(ctx, w / 2, h / 2, cfg.crosshairStyle, cfg.getCrosshairColorHex());
         }
+
+        // Target HUD: appears after hitting a player/entity and displays live HP
+        renderTargetHud(ctx, tr, cfg, w, h);
+    }
+
+
+    private static void renderTargetHud(DrawContext ctx, TextRenderer tr, VoidClientConfig cfg, int screenW, int screenH) {
+        if (!cfg.showTargetHud) return;
+        net.minecraft.entity.LivingEntity target = VoidClientMod.lastAttackedEntity;
+        if (target == null || !target.isAlive()) return;
+        long elapsed = System.currentTimeMillis() - VoidClientMod.lastAttackedEntityAt;
+        if (elapsed > 6000L) return;
+
+        float hp = Math.max(0.0f, target.getHealth());
+        float maxHp = Math.max(1.0f, target.getMaxHealth());
+        float absorb = Math.max(0.0f, target.getAbsorptionAmount());
+        float ratio = Math.max(0.0f, Math.min(1.0f, hp / maxHp));
+
+        float scale = cfg.getHudScale("rs_target");
+        float op = cfg.getHudOpacity("rs_target");
+        int w = Math.max(96, Math.round(118 * scale));
+        int h = Math.max(24, Math.round(30 * scale));
+        int dx = Math.max(10, screenW / 2 - w / 2);
+        int dy = Math.max(36, screenH / 2 - 66);
+        int[] pos = cfg.getHudPos("rs_target", screenW, screenH, w, h, dx, dy);
+        int x = pos[0];
+        int y = pos[1];
+
+        // Subtle fade out during final 0.8s before disappearing
+        float fade = elapsed > 5200L ? Math.max(0.0f, (6000L - elapsed) / 800.0f) : 1.0f;
+        float finalOp = op * fade;
+
+        int bg = VoidClientConfig.applyAlpha(0xD20B0914, finalOp);
+        int rim = VoidClientConfig.applyAlpha(0x99C4B5FD, Math.max(0.15f, finalOp));
+        if ((bg >>> 24) > 0) {
+            ctx.fill(x + 2, y, x + w - 2, y + h, bg);
+            ctx.fill(x, y + 2, x + w, y + h - 2, bg);
+            ctx.fill(x + 1, y + 1, x + w - 1, y + h - 1, bg);
+        }
+        if ((rim >>> 24) > 0) {
+            ctx.fill(x + 2, y, x + w - 2, y + 1, rim);
+            ctx.fill(x + 2, y + h - 1, x + w - 2, y + h, rim);
+            ctx.fill(x, y + 2, x + 1, y + h - 2, rim);
+            ctx.fill(x + w - 1, y + 2, x + w, y + h - 2, rim);
+        }
+
+        // Avatar badge
+        int avSize = Math.max(16, h - 10);
+        int avX = x + 5;
+        int avY = y + (h - avSize) / 2;
+        ctx.fill(avX, avY, avX + avSize, avY + avSize, 0xFF7C5032);
+        String name = target.getName() != null ? target.getName().getString() : "Gracz";
+        if (name.isEmpty()) name = "Gracz";
+        String initial = name.substring(0, 1).toUpperCase();
+        ctx.drawTextWithShadow(tr, initial, avX + (avSize - tr.getWidth(initial)) / 2, avY + (avSize - 8) / 2, 0xFFFFFFFF);
+
+        // Name & live HP number
+        String shortName = name.length() > 10 ? name.substring(0, 10) : name;
+        String hpText = absorb > 0.1f
+            ? String.format(Locale.US, "%.1f+%.0f", hp, absorb)
+            : String.format(Locale.US, "%.1f", hp);
+        int hpColor = ratio < 0.25f ? 0xFFFB7185 : (ratio < 0.5f ? 0xFFFBBF24 : 0xFF6EE7B7);
+        int textX = avX + avSize + 6;
+        ctx.drawTextWithShadow(tr, shortName, textX, y + 6, 0xFFFFFFFF);
+        ctx.drawTextWithShadow(tr, hpText, x + w - tr.getWidth(hpText) - 6, y + 6, hpColor);
+
+        // Live animated health bar
+        int barX = textX;
+        int barW = Math.max(20, x + w - 6 - barX);
+        int barY = y + h - 9;
+        int barH = 4;
+        ctx.fill(barX, barY, barX + barW, barY + barH, VoidClientConfig.applyAlpha(0x44FFFFFF, Math.max(0.25f, fade)));
+        int fillW = Math.round(barW * ratio);
+        if (fillW > 0) {
+            int cLeft = ratio < 0.25f ? 0xFFF43F5E : (ratio < 0.5f ? 0xFFF59E0B : 0xFFA78BFA);
+            int cRight = hpColor;
+            ctx.fillGradient(barX, barY, barX + fillW, barY + barH, cLeft, cRight);
+        }
     }
 
     private static void renderDirectionBar(DrawContext ctx, TextRenderer tr, VoidClientConfig cfg, int w, int h, float rawYaw) {

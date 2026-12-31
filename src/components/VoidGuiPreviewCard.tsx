@@ -15,27 +15,26 @@ import {
   Power,
   ArrowLeft,
   Languages,
-  Gauge,
-  Compass,
-  Keyboard,
-  Wifi,
   Clock,
-  Shield,
-  MousePointerClick,
-  Zap,
   Search,
   Sparkles,
-  Trees,
-  Crosshair,
   Users,
   Plus,
   RefreshCw,
+  Folder,
+  List,
+  Shirt,
+  Trash2,
+  EyeOff,
+  RotateCcw,
+  GripHorizontal,
 } from 'lucide-react';
 import voidClientTitlePreview from '../assets/images/ametyst_mc_title_preview_v2_1798660905272.jpg';
 import voidClientEscPreview from '../assets/images/ametyst_mc_esc_preview_v3_1798661621884.jpg';
 import voidClientHudPreview from '../assets/images/ametyst_mc_hud_preview_v2_1798660477532.jpg';
 import mineShadersBg from '../assets/images/minecraft_amethyst_mine_shaders_1798660109571.jpg';
 import { AmetystHubTab } from './AmetystHubTab';
+import { VoidServersPreview } from './VoidServersPreview';
 import {
   DEFAULT_VOID_HUD_MODULES,
   downloadVoidFabricMod,
@@ -70,7 +69,7 @@ interface VoidGuiPreviewCardProps {
 }
 
 type PreviewView = 'title' | 'esc' | 'hud' | 'live';
-type LiveSubView = 'title' | 'pause' | 'ametyst' | 'modules' | 'modmenu' | 'ias';
+type LiveSubView = 'title' | 'servers' | 'pause' | 'ametyst' | 'modules' | 'modmenu' | 'ias';
 
 interface FactoryModItem {
   id: string;
@@ -180,24 +179,115 @@ const PREVIEW_IMAGES = [
   },
 ];
 
-const MODULE_META: Array<{
-  key: keyof Omit<VoidHudModuleConfig, 'customTitleScreen'>;
+const LS_HUD_MODULES = 'ametyst_hud_modules_v2';
+const LS_EXTRA_MODULES = 'ametyst_extra_modules_v2';
+const LS_HUD_LAYOUT = 'ametyst_hud_layout_v2';
+const LS_IAS_ACCOUNTS = 'ametyst_ias_accounts_v1';
+
+const DEFAULT_EXTRA_MODULE_STATE: Record<string, boolean> = {
+  cooldowns: true,
+  target_hud: true,
+  playtime: true,
+  scoreboard: true,
+  armor_pct: true,
+};
+
+interface ExtraChipMeta {
+  id: string;
   label: string;
-  icon: typeof Gauge;
-}> = [
-  { key: 'showFps', label: 'FPS', icon: Gauge },
-  { key: 'showCoords', label: 'XYZ', icon: Compass },
-  { key: 'showKeystrokes', label: 'Keys', icon: Keyboard },
-  { key: 'showPing', label: 'Ping', icon: Wifi },
-  { key: 'showClock', label: 'Clock', icon: Clock },
-  { key: 'showArmor', label: 'Armor', icon: Shield },
-  { key: 'showCps', label: 'CPS', icon: MousePointerClick },
-  { key: 'showSprint', label: 'Sprint', icon: Zap },
-  { key: 'showZoom', label: 'Zoom', icon: Search },
-  { key: 'showPotions', label: 'FX', icon: Sparkles },
-  { key: 'showBiome', label: 'Biome', icon: Trees },
-  { key: 'showCrosshair', label: 'Aim', icon: Crosshair },
+  sample: string;
+  source: 'base' | 'extra';
+  baseKey?: keyof Omit<VoidHudModuleConfig, 'customTitleScreen'>;
+}
+
+const EXTRA_CHIP_DEFS: ExtraChipMeta[] = [
+  { id: 'keystrokes', label: 'Keys', sample: 'WASD', source: 'base', baseKey: 'showKeystrokes' },
+  { id: 'ping', label: 'Ping', sample: '24 ms', source: 'base', baseKey: 'showPing' },
+  { id: 'clock', label: 'Clock', sample: '21:37', source: 'base', baseKey: 'showClock' },
+  { id: 'cps', label: 'CPS', sample: '12 | 9', source: 'base', baseKey: 'showCps' },
+  { id: 'sprint', label: 'Sprint', sample: 'ON', source: 'base', baseKey: 'showSprint' },
+  { id: 'biome', label: 'Biome', sample: 'Geode', source: 'base', baseKey: 'showBiome' },
+  { id: 'zoom', label: 'Zoom', sample: '3× [C]', source: 'base', baseKey: 'showZoom' },
+  { id: 'direction', label: 'Compass', sample: 'N · 0°', source: 'extra' },
+  { id: 'bps', label: 'BPS', sample: '5.6 b/s', source: 'extra' },
+  { id: 'combo', label: 'Combo', sample: '4', source: 'extra' },
+  { id: 'reach', label: 'Reach', sample: '2.94m', source: 'extra' },
+  { id: 'memory', label: 'RAM', sample: '42%', source: 'extra' },
+  { id: 'min_fps', label: 'Min FPS', sample: '118', source: 'extra' },
+  { id: 'saturation', label: 'Sat', sample: '14.0', source: 'extra' },
+  { id: 'nether_coords', label: 'Nether', sample: '2 -60 -4', source: 'extra' },
+  { id: 'day_counter', label: 'Day', sample: '12', source: 'extra' },
+  { id: 'entities', label: 'Entities', sample: '34/180', source: 'extra' },
+  { id: 'server_ip', label: 'Server', sample: 'ametyst.gg', source: 'extra' },
+  { id: 'held_item', label: 'Item', sample: 'Sword', source: 'extra' },
+  { id: 'tnt_timer', label: 'TNT', sample: '3.4s', source: 'extra' },
+  { id: 'stopwatch', label: 'Timer', sample: '01:24', source: 'extra' },
+  { id: 'pack_display', label: 'Pack', sample: 'PvP 16x', source: 'extra' },
+  { id: 'ping_graph', label: 'Graph', sample: '▂▃▅▂', source: 'extra' },
 ];
+
+const DEFAULT_HUD_POSITIONS: Record<string, { x: number; y: number }> = {
+  fps: { x: 2.5, y: 15.5 },
+  xyz: { x: 2.5, y: 24.5 },
+  cooldowns: { x: 77, y: 16.5 },
+  potions: { x: 2.5, y: 35.5 },
+  target: { x: 40.5, y: 21.5 },
+  scoreboard: { x: 77.5, y: 42 },
+  played: { x: 3.5, y: 84 },
+  hotbar: { x: 31, y: 74 },
+};
+
+function readStoredJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function getExtraDefaultPos(idx: number): { x: number; y: number } {
+  const slots = [
+    { x: 2.5, y: 63 },
+    { x: 21, y: 63 },
+    { x: 64, y: 67 },
+    { x: 81, y: 67 },
+    { x: 2.5, y: 72 },
+    { x: 21, y: 72 },
+    { x: 64, y: 76 },
+    { x: 81, y: 76 },
+  ];
+  return slots[idx % slots.length];
+}
+
+function panelBg(hexRgb: string, opacity: number, minAlpha = 0): string {
+  const a = Math.max(minAlpha, Math.min(1, opacity));
+  return `rgba(${hexRgb}, ${a.toFixed(2)})`;
+}
+
+function hudSurfaceStyle(
+  hexRgb: string,
+  opacity: number,
+  selected: boolean,
+  borderRgb = '255, 255, 255',
+  borderFactor = 0.16,
+): React.CSSProperties {
+  const a = Math.max(0, Math.min(1, opacity));
+  const blur = a > 0.03 ? Math.round(a * 12) : 0;
+  return {
+    backgroundColor: `rgba(${hexRgb}, ${a.toFixed(2)})`,
+    backdropFilter: blur > 0 ? `blur(${blur}px)` : 'none',
+    WebkitBackdropFilter: blur > 0 ? `blur(${blur}px)` : 'none',
+    borderColor: selected ? '#c4b5fd' : `rgba(${borderRgb}, ${(a * borderFactor).toFixed(2)})`,
+    boxShadow: a > 0.08 ? `0 8px 22px rgba(0, 0, 0, ${(a * 0.36).toFixed(2)})` : 'none',
+  };
+}
+
+function sliderPctStyle(value: number, min: number, max: number): React.CSSProperties {
+  const pct = Math.max(0, Math.min(100, ((value - min) / Math.max(1, max - min)) * 100));
+  return { '--pct': `${pct}%` } as React.CSSProperties;
+}
 
 export function VoidGuiPreviewCard({
   enabled,
@@ -219,9 +309,59 @@ export function VoidGuiPreviewCard({
 }: VoidGuiPreviewCardProps) {
   const [view, setView] = useState<PreviewView>('live');
   const [liveSub, setLiveSub] = useState<LiveSubView>('pause');
-  const [modules, setModules] = useState<VoidHudModuleConfig>(DEFAULT_VOID_HUD_MODULES);
+  const [ametystInitialSection, setAmetystInitialSection] = useState<'home' | 'pvp' | 'hud' | 'visuals' | 'wardrobe'>('hud');
+  const [modules, setModules] = useState<VoidHudModuleConfig>(() => {
+    const stored = readStoredJson<Partial<VoidHudModuleConfig>>(LS_HUD_MODULES, {});
+    return { ...DEFAULT_VOID_HUD_MODULES, ...stored };
+  });
+  const [extraModules, setExtraModules] = useState<Record<string, boolean>>(() => {
+    const stored = readStoredJson<Record<string, boolean>>(LS_EXTRA_MODULES, {});
+    return { ...DEFAULT_EXTRA_MODULE_STATE, ...stored };
+  });
   const [downloadedKb, setDownloadedKb] = useState<number | null>(null);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  // Draggable Right-Shift HUD widget positions, opacities & scales (persisted in localStorage)
+  const storedLayout = useMemo(
+    () =>
+      readStoredJson<{
+        positions?: Record<string, { x: number; y: number }>;
+        opacities?: Record<string, number>;
+        scales?: Record<string, number>;
+        guiOpacity?: number;
+        inspectorPos?: { x: number; y: number } | null;
+      }>(LS_HUD_LAYOUT, {}),
+    [],
+  );
+  const [hudPositions, setHudPositions] = useState<Record<string, { x: number; y: number }>>(() => ({
+    ...DEFAULT_HUD_POSITIONS,
+    ...(storedLayout.positions ?? {}),
+  }));
+  const [hudOpacities, setHudOpacities] = useState<Record<string, number>>(() => storedLayout.opacities ?? {});
+  const [hudScales, setHudScales] = useState<Record<string, number>>(() => storedLayout.scales ?? {});
+  const [inspectorPos, setInspectorPos] = useState<{ x: number; y: number } | null>(() => {
+    const p = storedLayout.inspectorPos;
+    return p && typeof p.x === 'number' && typeof p.y === 'number' ? p : null;
+  });
+  const [guiOpacity, setGuiOpacity] = useState<number>(() =>
+    typeof storedLayout.guiOpacity === 'number'
+      ? Math.max(0.15, Math.min(1, storedLayout.guiOpacity))
+      : 0.78,
+  );
+  const [selectedHudId, setSelectedHudId] = useState<string | null>(null);
+  const [previewTargetHp, setPreviewTargetHp] = useState<number>(20.0);
+  const [targetHitFlash, setTargetHitFlash] = useState<boolean>(false);
+  const [draggingHud, setDraggingHud] = useState<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    stageW: number;
+    stageH: number;
+    maxX?: number;
+    maxY?: number;
+  } | null>(null);
 
   // Dedicated Mod Menu interactive state
   const [modQuery, setModQuery] = useState('');
@@ -231,13 +371,71 @@ export function VoidGuiPreviewCard({
     Object.fromEntries(FACTORY_MODS.map((m) => [m.id, true])),
   );
 
-  // Dedicated In-Game Account Switcher interactive state
-  const [iasAccounts, setIasAccounts] = useState<Array<{ id: string; name: string; kind: 'Microsoft' | 'Offline' }>>([
-    { id: 'acc-1', name: 'Gracz', kind: 'Microsoft' },
-    { id: 'acc-2', name: 'AltPvP', kind: 'Offline' },
-  ]);
-  const [activeIasId, setActiveIasId] = useState<string>('acc-1');
+  // Dedicated In-Game Account Switcher interactive state (persisted in localStorage)
+  const storedIas = useMemo(
+    () =>
+      readStoredJson<{
+        accounts?: Array<{ id: string; name: string; kind: 'Microsoft' | 'Offline' }>;
+        activeId?: string;
+      }>(LS_IAS_ACCOUNTS, {}),
+    [],
+  );
+  const [iasAccounts, setIasAccounts] = useState<Array<{ id: string; name: string; kind: 'Microsoft' | 'Offline' }>>(() => {
+    if (Array.isArray(storedIas.accounts) && storedIas.accounts.length > 0) {
+      return storedIas.accounts;
+    }
+    return [
+      { id: 'acc-1', name: account?.name || 'Gracz', kind: account ? 'Microsoft' : 'Offline' },
+      { id: 'acc-2', name: 'AltPvP', kind: 'Offline' },
+    ];
+  });
+  const [activeIasId, setActiveIasId] = useState<string>(() => storedIas.activeId || 'acc-1');
   const [newIasName, setNewIasName] = useState('');
+  const [iasError, setIasError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LS_HUD_MODULES, JSON.stringify(modules));
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [modules]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(LS_EXTRA_MODULES, JSON.stringify(extraModules));
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [extraModules]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        LS_HUD_LAYOUT,
+        JSON.stringify({
+          positions: hudPositions,
+          opacities: hudOpacities,
+          scales: hudScales,
+          guiOpacity,
+          inspectorPos,
+        }),
+      );
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [hudPositions, hudOpacities, hudScales, guiOpacity, inspectorPos]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        LS_IAS_ACCOUNTS,
+        JSON.stringify({ accounts: iasAccounts, activeId: activeIasId }),
+      );
+    } catch {
+      /* ignore quota errors */
+    }
+  }, [iasAccounts, activeIasId]);
 
   useEffect(() => {
     if (lightboxIdx === null) return;
@@ -291,9 +489,135 @@ export function VoidGuiPreviewCard({
     setModules((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const toggleExtraModule = (id: string) => {
+    setExtraModules((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const hideHudWidget = (id: string) => {
+    if (id === 'fps') {
+      toggleModule('showFps');
+    } else if (id === 'xyz') {
+      toggleModule('showCoords');
+    } else if (id === 'potions') {
+      toggleModule('showPotions');
+    } else if (id === 'cooldowns') {
+      setExtraModules((prev) => ({ ...prev, cooldowns: false }));
+    } else if (id === 'target') {
+      setExtraModules((prev) => ({ ...prev, target_hud: false }));
+    } else if (id === 'scoreboard') {
+      setExtraModules((prev) => ({ ...prev, scoreboard: false }));
+    } else if (id === 'played') {
+      setExtraModules((prev) => ({ ...prev, playtime: false }));
+    } else if (id === 'hotbar') {
+      setExtraModules((prev) => ({ ...prev, armor_pct: false }));
+      setModules((prev) => ({ ...prev, showArmor: false }));
+    } else {
+      const def = EXTRA_CHIP_DEFS.find((c) => c.id === id);
+      if (def?.source === 'base' && def.baseKey) {
+        setModules((prev) => ({ ...prev, [def.baseKey!]: false }));
+      } else {
+        setExtraModules((prev) => ({ ...prev, [id]: false }));
+      }
+    }
+    setSelectedHudId(null);
+  };
+
+  const getWidgetPos = (id: string, fallbackIdx = 0) =>
+    hudPositions[id] ?? DEFAULT_HUD_POSITIONS[id] ?? getExtraDefaultPos(fallbackIdx);
+
+  const getWidgetOpacity = (id: string) =>
+    typeof hudOpacities[id] === 'number' ? hudOpacities[id] : 0.78;
+
+  const getWidgetScale = (id: string) =>
+    typeof hudScales[id] === 'number' ? hudScales[id] : 1;
+
   const openLiveSub = (sub: LiveSubView) => {
     setView('live');
     setLiveSub(sub);
+  };
+
+  const openAmetystSection = (sec: 'home' | 'pvp' | 'hud' | 'visuals' | 'wardrobe') => {
+    setAmetystInitialSection(sec);
+    setView('live');
+    setLiveSub('ametyst');
+  };
+
+  const startHudDrag = (id: string, e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedHudId(id);
+    const stage = (e.currentTarget.closest('[data-hud-stage="true"]') as HTMLElement | null);
+    if (!stage) return;
+    const rect = stage.getBoundingClientRect();
+    const pos = getWidgetPos(id);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDraggingHud({
+      id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: pos.x,
+      origY: pos.y,
+      stageW: Math.max(1, rect.width),
+      stageH: Math.max(1, rect.height),
+    });
+  };
+
+  const startInspectorDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const panel = e.currentTarget.closest('[data-hud-inspector="true"]') as HTMLElement | null;
+    const stage = e.currentTarget.closest('[data-hud-stage="true"]') as HTMLElement | null;
+    if (!panel || !stage) return;
+    const stageRect = stage.getBoundingClientRect();
+    const panelRect = panel.getBoundingClientRect();
+    const stageW = Math.max(1, stageRect.width);
+    const stageH = Math.max(1, stageRect.height);
+    const curXPct = ((panelRect.left - stageRect.left) / stageW) * 100;
+    const curYPct = ((panelRect.top - stageRect.top) / stageH) * 100;
+    const maxX = Math.max(1, 99 - (panelRect.width / stageW) * 100);
+    const maxY = Math.max(10, 99 - (panelRect.height / stageH) * 100);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    setDraggingHud({
+      id: '__inspector__',
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: curXPct,
+      origY: curYPct,
+      stageW,
+      stageH,
+      maxX,
+      maxY,
+    });
+  };
+
+  const moveHudDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingHud) return;
+    const dxPct = ((e.clientX - draggingHud.startX) / draggingHud.stageW) * 100;
+    const dyPct = ((e.clientY - draggingHud.startY) / draggingHud.stageH) * 100;
+    if (draggingHud.id === '__inspector__') {
+      const nx = Math.max(1, Math.min(draggingHud.maxX ?? 68, draggingHud.origX + dxPct));
+      const ny = Math.max(10, Math.min(draggingHud.maxY ?? 86, draggingHud.origY + dyPct));
+      setInspectorPos({ x: nx, y: ny });
+      return;
+    }
+    const nx = Math.max(1, Math.min(86, draggingHud.origX + dxPct));
+    const ny = Math.max(11, Math.min(90, draggingHud.origY + dyPct));
+    setHudPositions((prev) => ({ ...prev, [draggingHud.id]: { x: nx, y: ny } }));
+  };
+
+  const endHudDrag = () => {
+    setDraggingHud(null);
+  };
+
+  const resetAllHudLayout = () => {
+    setHudPositions(DEFAULT_HUD_POSITIONS);
+    setHudOpacities({});
+    setHudScales({});
+    setInspectorPos(null);
+    setGuiOpacity(0.78);
+    setSelectedHudId(null);
+    onLog('INFO', 'Ametyst', 'Przywrócono domyślny układ, skalę i przezroczystość HUD.');
   };
 
   const handleToggleClassicEsc = () => {
@@ -310,13 +634,32 @@ export function VoidGuiPreviewCard({
 
   const handleAddIasAccount = (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = newIasName.trim().slice(0, 16);
-    if (!clean) return;
+    const clean = newIasName.trim();
+    if (!/^[a-zA-Z0-9_]{3,16}$/.test(clean)) {
+      setIasError('Nick musi mieć 3–16 znaków (litery, cyfry lub _).');
+      return;
+    }
+    if (iasAccounts.some((a) => a.name.toLowerCase() === clean.toLowerCase())) {
+      setIasError('Takie konto jest już na liście.');
+      return;
+    }
     const id = `acc-${Date.now()}`;
     setIasAccounts((prev) => [...prev, { id, name: clean, kind: 'Offline' }]);
     setActiveIasId(id);
     setNewIasName('');
-    onLog('INFO', 'IAS', `Przełączono podgląd konta w In-Game Account Switcher na „${clean}”.`);
+    setIasError(null);
+    onLog('INFO', 'IAS', `Dodano konto non-premium „${clean}” i ustawiono jako aktywne.`);
+  };
+
+  const handleDeleteIasAccount = (id: string) => {
+    setIasAccounts((prev) => {
+      if (prev.length <= 1) return prev;
+      const next = prev.filter((a) => a.id !== id);
+      if (activeIasId === id && next[0]) {
+        setActiveIasId(next[0].id);
+      }
+      return next;
+    });
   };
 
   const handleDownloadMod = () => {
@@ -449,10 +792,14 @@ export function VoidGuiPreviewCard({
           )}
 
           {/* Top-center sub-view switcher */}
-          <div className="absolute top-3.5 left-1/2 -translate-x-1/2 z-20 inline-flex rounded-full bg-[#09060f]/70 backdrop-blur-md border border-white/[0.1] p-0.5 max-w-[calc(100%-170px)] overflow-x-auto">
+          <div
+            style={hudSurfaceStyle('9, 6, 15', guiOpacity, false, '255, 255, 255', 0.14)}
+            className="absolute top-3.5 left-1/2 -translate-x-1/2 z-20 inline-flex rounded-full border p-0.5 max-w-[calc(100%-170px)] overflow-x-auto"
+          >
             {(
               [
                 { id: 'title', label: 'Start' },
+                { id: 'servers', label: 'Serwery' },
                 { id: 'pause', label: 'ESC' },
                 { id: 'ametyst', label: 'Ametyst' },
                 { id: 'modmenu', label: 'Mod Menu' },
@@ -475,8 +822,8 @@ export function VoidGuiPreviewCard({
             ))}
           </div>
 
-          {/* Top-right Ametyst wordmark with tiny 'client' subtitle underneath */}
-          {!(classicEscGui && liveSub === 'pause') && (
+          {/* Top-right Ametyst wordmark — hidden on Right-Shift HUD editor to avoid overlapping Cooldowns */}
+          {!(classicEscGui && liveSub === 'pause') && liveSub !== 'modules' && (
             <div className="pointer-events-none absolute top-3.5 right-4 z-20 flex flex-col items-end leading-none">
               <span
                 className="text-[13px] font-semibold tracking-tight text-[#f7f5fa]/95"
@@ -546,15 +893,19 @@ export function VoidGuiPreviewCard({
                   </button>
                   <button
                     type="button"
-                    className="h-10 w-[142px] rounded-full bg-white/[0.08] hover:bg-white/[0.14] backdrop-blur-md border border-white/[0.14] text-[#f4effa] text-[13px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => setLiveSub('servers')}
+                    className="h-10 w-[142px] rounded-full bg-[#33274a]/65 hover:bg-[#433362]/75 backdrop-blur-md border border-[#7a5ca6]/85 text-white text-[13px] font-medium flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
-                    <Globe className="w-3.5 h-3.5 text-[#d8b4fe]" />
+                    <Globe className="w-3.5 h-3.5 text-white" />
                     Serwery
                   </button>
                 </div>
 
                 {/* Unified minimal glass dock bar */}
-                <div className="mt-1 inline-flex items-center gap-1 p-1 rounded-full bg-[#0e0917]/58 backdrop-blur-md border border-white/[0.1] shadow-[0_10px_26px_rgba(0,0,0,0.28)]">
+                <div
+                  style={hudSurfaceStyle('14, 9, 23', guiOpacity, false, '255, 255, 255', 0.15)}
+                  className="mt-1 inline-flex items-center gap-1 p-1 rounded-full border"
+                >
                   <button
                     type="button"
                     title="Menu Ametyst (Szafa, Zorza, Animacja zabójstwa)"
@@ -646,14 +997,16 @@ export function VoidGuiPreviewCard({
                   <button
                     type="button"
                     onClick={() => setLiveSub('modules')}
-                    className="w-full h-9 rounded-full bg-[#130d1f]/68 hover:bg-[#1f1632]/82 backdrop-blur-md border border-white/[0.13] hover:border-[#c4b5fd]/45 text-[#f4effa] text-[12px] font-medium transition-all cursor-pointer"
+                    style={hudSurfaceStyle('19, 13, 31', guiOpacity, false, '255, 255, 255', 0.18)}
+                    className="w-full h-9 rounded-full hover:brightness-125 border text-[#f4effa] text-[12px] font-medium transition-all cursor-pointer"
                   >
                     Ustawienia
                   </button>
                   <button
                     type="button"
                     onClick={() => setLiveSub('modmenu')}
-                    className="w-full h-9 rounded-full bg-[#130d1f]/68 hover:bg-[#1f1632]/82 backdrop-blur-md border border-white/[0.13] hover:border-[#c4b5fd]/45 text-[#f4effa] text-[12px] font-medium transition-all cursor-pointer"
+                    style={hudSurfaceStyle('19, 13, 31', guiOpacity, false, '255, 255, 255', 0.18)}
+                    className="w-full h-9 rounded-full hover:brightness-125 border text-[#f4effa] text-[12px] font-medium transition-all cursor-pointer"
                   >
                     Mod Menu
                   </button>
@@ -718,11 +1071,12 @@ export function VoidGuiPreviewCard({
             </div>
           )}
 
-          {/* ─── AMETYST HUB (AURORA-STYLE 5+4 GRID + WARDROBE) ─── */}
+          {/* ─── AMETYST HUB (LUNAR MODS + AURORA 5+4 GRID + WARDROBE) ─── */}
           {liveSub === 'ametyst' && (
             <div
-              key="live-ametyst"
-              className="soft-view-in relative z-10 w-full h-[calc(100%-36px)] mt-7 rounded-2xl overflow-hidden bg-[#07050c]/60 backdrop-blur-md border border-white/[0.1]"
+              key={`live-ametyst-${ametystInitialSection}`}
+              style={{ backgroundColor: panelBg('7, 5, 12', guiOpacity) }}
+              className="soft-view-in relative z-10 w-full h-[calc(100%-36px)] mt-7 rounded-2xl overflow-hidden backdrop-blur-md border border-white/[0.1]"
             >
               <AmetystHubTab
                 account={account}
@@ -736,8 +1090,16 @@ export function VoidGuiPreviewCard({
                 onOpenLogin={onOpenLogin}
                 onLog={onLog}
                 embedded
-                onBack={() => setLiveSub('pause')}
-                backLabel="ESC"
+                initialSection={ametystInitialSection}
+                onBack={() => setLiveSub('modules')}
+                backLabel="Prawy Shift"
+                hudModulesOverride={modules}
+                onToggleHudModule={(k) => toggleModule(k)}
+                extraModulesOverride={extraModules}
+                onToggleExtraModule={toggleExtraModule}
+                onOpenHudEditor={() => setLiveSub('modules')}
+                guiOpacity={guiOpacity}
+                onChangeGuiOpacity={setGuiOpacity}
               />
             </div>
           )}
@@ -746,7 +1108,8 @@ export function VoidGuiPreviewCard({
           {liveSub === 'modmenu' && (
             <div
               key="live-modmenu"
-              className="soft-view-in relative z-10 w-full max-w-[650px] h-[calc(100%-56px)] mt-6 flex flex-col gap-3 rounded-2xl bg-[#0e0917]/74 backdrop-blur-xl border border-white/[0.11] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
+              style={{ backgroundColor: panelBg('14, 9, 23', guiOpacity) }}
+              className="soft-view-in relative z-10 w-full max-w-[650px] h-[calc(100%-56px)] mt-6 flex flex-col gap-3 rounded-2xl backdrop-blur-xl border border-white/[0.11] p-4 shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
             >
               {/* Header */}
               <div className="flex items-center justify-between gap-3 shrink-0">
@@ -898,14 +1261,31 @@ export function VoidGuiPreviewCard({
                   </div>
                 )}
               </div>
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/[0.08] shrink-0 text-[10px] text-[#d8cfe8]">
+                <span>Przezroczystość tła GUI</span>
+                <label className="flex items-center gap-2.5 font-mono text-[#d8b4fe]">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(guiOpacity * 100)}
+                    style={sliderPctStyle(Math.round(guiOpacity * 100), 0, 100)}
+                    onChange={(e) => setGuiOpacity(Number(e.target.value) / 100)}
+                    className="ametyst-slider w-28"
+                  />
+                  <span className="w-8 text-right">{Math.round(guiOpacity * 100)}%</span>
+                </label>
+              </div>
             </div>
           )}
 
-          {/* ─── DEDICATED IN-GAME ACCOUNT SWITCHER (IAS) GUI ─── */}
+          {/* ─── DEDICATED IN-GAME ACCOUNT SWITCHER (IAS) GUI — NON-PREMIUM SUPPORT ─── */}
           {liveSub === 'ias' && (
             <div
               key="live-ias"
-              className="soft-view-in relative z-10 w-full max-w-[420px] mt-6 rounded-2xl bg-[#0e0917]/78 backdrop-blur-xl border border-white/[0.12] p-5 flex flex-col gap-4 shadow-[0_20px_50px_rgba(0,0,0,0.48)]"
+              style={{ backgroundColor: panelBg('14, 9, 23', guiOpacity) }}
+              className="soft-view-in relative z-10 w-full max-w-[440px] mt-6 rounded-2xl backdrop-blur-xl border border-white/[0.12] p-5 flex flex-col gap-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.48)]"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -924,26 +1304,28 @@ export function VoidGuiPreviewCard({
                     Konta (IAS)
                   </div>
                 </div>
-                <span className="text-[10px] font-mono text-[#c4b5fd]">
+                <span className="text-[10px] font-mono text-[#c4b5fd] truncate max-w-[150px]">
                   Aktywne: {activeIasAccount.name}
                 </span>
               </div>
 
-              <div className="space-y-1.5 max-h-[180px] overflow-y-auto pr-0.5">
+              <div className="space-y-1.5 max-h-[168px] overflow-y-auto pr-0.5">
                 {iasAccounts.map((acc) => {
                   const isActive = acc.id === activeIasAccount.id;
                   return (
-                    <button
+                    <div
                       key={acc.id}
-                      type="button"
-                      onClick={() => setActiveIasId(acc.id)}
-                      className={`w-full px-3 py-2.5 rounded-xl border flex items-center justify-between gap-3 transition-all cursor-pointer text-left ${
+                      className={`w-full px-3 py-2 rounded-xl border flex items-center justify-between gap-2 transition-all ${
                         isActive
                           ? 'bg-[#a875f5]/[0.18] border-[#c4b5fd]/50 text-white'
                           : 'bg-white/[0.03] border-white/[0.07] text-[#dcd3ec] hover:bg-white/[0.06]'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => setActiveIasId(acc.id)}
+                        className="flex-1 flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                      >
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-bold shrink-0 ${
                             isActive ? 'bg-[#c4b5fd] text-[#140d22]' : 'bg-white/[0.08] text-[#dfd7f0]'
@@ -953,100 +1335,614 @@ export function VoidGuiPreviewCard({
                         </span>
                         <div className="min-w-0">
                           <div className="text-xs font-medium truncate">{acc.name}</div>
-                          <div className="text-[10px] font-mono text-[#8e82a6]">{acc.kind}</div>
+                          <div className="text-[10px] font-mono text-[#9c90b5]">
+                            {acc.kind === 'Offline' ? 'Non-premium (offline)' : 'Microsoft'}
+                          </div>
                         </div>
+                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {isActive && <Check className="w-3.5 h-3.5 text-[#d8b4fe]" />}
+                        {acc.kind === 'Offline' && iasAccounts.length > 1 && (
+                          <button
+                            type="button"
+                            title="Usuń konto non-premium"
+                            onClick={() => handleDeleteIasAccount(acc.id)}
+                            className="w-6 h-6 rounded-lg hover:bg-rose-400/20 flex items-center justify-center text-[#9c90b5] hover:text-rose-200 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
-                      {isActive && <Check className="w-3.5 h-3.5 text-[#d8b4fe] shrink-0" />}
-                    </button>
+                    </div>
                   );
                 })}
               </div>
 
-              <form onSubmit={handleAddIasAccount} className="flex items-center gap-2 pt-2 border-t border-white/[0.07]">
-                <input
-                  type="text"
-                  value={newIasName}
-                  onChange={(e) => setNewIasName(e.target.value)}
-                  placeholder="Dodaj nick (podgląd GUI)..."
-                  maxLength={16}
-                  className="flex-1 h-9 px-3 rounded-xl bg-white/[0.04] border border-white/[0.1] text-xs text-white placeholder:text-[#786b91] focus:outline-none focus:border-[#c4b5fd]/55"
-                />
-                <button
-                  type="submit"
-                  className="btn-amethyst h-9 px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Dodaj
-                </button>
-              </form>
+              <div className="pt-2.5 border-t border-white/[0.07] space-y-2">
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="font-semibold text-[#e9d5ff]">Dodaj konto Minecraft non-premium (offline)</span>
+                  <span className="font-mono text-[#8e82a6]">3–16 znaków</span>
+                </div>
+                <form onSubmit={handleAddIasAccount} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newIasName}
+                    onChange={(e) => {
+                      setNewIasName(e.target.value);
+                      if (iasError) setIasError(null);
+                    }}
+                    placeholder="Wpisz nick non-premium..."
+                    maxLength={16}
+                    className="flex-1 h-9 px-3 rounded-xl bg-white/[0.05] border border-white/[0.11] text-xs text-white placeholder:text-[#786b91] focus:outline-none focus:border-[#c4b5fd]/55"
+                  />
+                  <button
+                    type="submit"
+                    className="btn-amethyst h-9 px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Dodaj
+                  </button>
+                </form>
+                {iasError && (
+                  <div className="text-[10px] text-rose-300">{iasError}</div>
+                )}
+              </div>
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/[0.07] text-[10px] text-[#d8cfe8]">
+                <span>Przezroczystość tła GUI</span>
+                <label className="flex items-center gap-2.5 font-mono text-[#d8b4fe]">
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(guiOpacity * 100)}
+                    style={sliderPctStyle(Math.round(guiOpacity * 100), 0, 100)}
+                    onChange={(e) => setGuiOpacity(Number(e.target.value) / 100)}
+                    className="ametyst-slider w-28"
+                  />
+                  <span className="w-8 text-right">{Math.round(guiOpacity * 100)}%</span>
+                </label>
+              </div>
             </div>
           )}
 
-          {/* ─── 12 HUD MODULES (RIGHT SHIFT) ─── */}
+          {/* ─── CUSTOM MULTIPLAYER / SERVERS GUI ─── */}
+          {liveSub === 'servers' && (
+            <VoidServersPreview
+              guiOpacity={guiOpacity}
+              onChangeGuiOpacity={setGuiOpacity}
+              onBack={() => setLiveSub('title')}
+              onLog={onLog}
+            />
+          )}
+
+          {/* ─── RIGHT-SHIFT DRAGGABLE & EDITABLE HUD EDITOR ─── */}
           {liveSub === 'modules' && (
             <div
               key="live-modules"
-              className="soft-view-in relative z-10 w-full max-w-[560px] mt-4 flex flex-col items-center gap-4"
+              data-hud-stage="true"
+              onClick={() => setSelectedHudId(null)}
+              onPointerMove={moveHudDrag}
+              onPointerUp={endHudDrag}
+              onPointerCancel={endHudDrag}
+              className="soft-view-in absolute inset-0 z-10 overflow-hidden select-none"
             >
-              <div className="flex items-center gap-3">
+              {/* Soft ground horizon tint */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-[30%]"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(44,68,26,0.22) 0%, rgba(28,46,18,0.62) 45%, rgba(16,28,12,0.82) 100%)',
+                }}
+              />
+
+              {/* Top-center arrange hint pill */}
+              <div
+                style={hudSurfaceStyle('9, 6, 15', guiOpacity, false, '255, 255, 255', 0.14)}
+                className="pointer-events-none absolute top-[46px] left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full border text-[10px] font-medium text-[#e9e4f5] whitespace-nowrap z-20"
+              >
+                Przeciągnij element · kliknij, aby zmienić przezroczystość i rozmiar
+              </div>
+
+              {/* Draggable: FPS / Ping (separate from XYZ) */}
+              {modules.showFps && (
+                <div
+                  onPointerDown={(e) => startHudDrag('fps', e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos('fps').x}%`,
+                    top: `${getWidgetPos('fps').y}%`,
+                    transform: `scale(${getWidgetScale('fps')})`,
+                    transformOrigin: 'top left',
+                    ...hudSurfaceStyle('11, 9, 18', getWidgetOpacity('fps'), selectedHudId === 'fps' || draggingHud?.id === 'fps'),
+                  }}
+                  className={`absolute z-20 px-2.5 py-1 rounded-full border text-[10px] font-mono text-white/95 whitespace-nowrap cursor-grab active:cursor-grabbing ${
+                    selectedHudId === 'fps' || draggingHud?.id === 'fps' ? 'ring-1 ring-[#c4b5fd]/60' : ''
+                  }`}
+                >
+                  <span className="text-[#c4b5fd] font-semibold">Ametyst</span>
+                  <span className="text-white/40 mx-1">/</span>0 ms
+                  <span className="text-white/40 mx-1">/</span>149 FPS
+                </div>
+              )}
+
+              {/* Draggable: XYZ Coords (separate from FPS) */}
+              {modules.showCoords && (
+                <div
+                  onPointerDown={(e) => startHudDrag('xyz', e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos('xyz').x}%`,
+                    top: `${getWidgetPos('xyz').y}%`,
+                    transform: `scale(${getWidgetScale('xyz')})`,
+                    transformOrigin: 'top left',
+                    ...hudSurfaceStyle('11, 9, 18', getWidgetOpacity('xyz'), selectedHudId === 'xyz' || draggingHud?.id === 'xyz'),
+                  }}
+                  className={`absolute z-20 px-2.5 py-0.5 rounded-full border text-[9px] font-mono text-white/90 whitespace-nowrap cursor-grab active:cursor-grabbing ${
+                    selectedHudId === 'xyz' || draggingHud?.id === 'xyz' ? 'ring-1 ring-[#c4b5fd]/60' : ''
+                  }`}
+                >
+                  X <span className="text-white">15</span> Y <span className="text-white">-60</span> Z <span className="text-white">-30</span> <span className="text-[#6ee7b7]">N</span>
+                </div>
+              )}
+
+              {/* Draggable: Cooldowns */}
+              {(extraModules.cooldowns ?? true) && (
+                <div
+                  onPointerDown={(e) => startHudDrag('cooldowns', e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos('cooldowns').x}%`,
+                    top: `${getWidgetPos('cooldowns').y}%`,
+                    transform: `scale(${getWidgetScale('cooldowns')})`,
+                    transformOrigin: 'top left',
+                    ...hudSurfaceStyle('11, 9, 18', getWidgetOpacity('cooldowns'), selectedHudId === 'cooldowns' || draggingHud?.id === 'cooldowns'),
+                  }}
+                  className={`absolute z-20 w-[132px] p-2 rounded-xl border text-[9px] text-white cursor-grab active:cursor-grabbing ${
+                    selectedHudId === 'cooldowns' || draggingHud?.id === 'cooldowns' ? 'ring-1 ring-[#c4b5fd]/60' : ''
+                  }`}
+                >
+                  <div className="font-semibold text-[#e9d5ff] mb-1.5 flex items-center gap-1">
+                    <Clock className="w-2.5 h-2.5 text-[#a78bfa]" />
+                    Cooldowns
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-white/85 truncate">Ender Pearl</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#7c3aed]/65 font-mono text-[8px]">14.2s</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-white/85 truncate">Wind Charge</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#6366f1]/65 font-mono text-[8px]">0.5s</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Draggable: Potions */}
+              {modules.showPotions && (
+                <div
+                  onPointerDown={(e) => startHudDrag('potions', e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos('potions').x}%`,
+                    top: `${getWidgetPos('potions').y}%`,
+                    transform: `scale(${getWidgetScale('potions')})`,
+                    transformOrigin: 'top left',
+                    ...hudSurfaceStyle('11, 9, 18', getWidgetOpacity('potions'), selectedHudId === 'potions' || draggingHud?.id === 'potions'),
+                  }}
+                  className={`absolute z-20 w-[134px] p-2 rounded-xl border text-[9px] text-white cursor-grab active:cursor-grabbing ${
+                    selectedHudId === 'potions' || draggingHud?.id === 'potions' ? 'ring-1 ring-[#c4b5fd]/60' : ''
+                  }`}
+                >
+                  <div className="font-semibold text-[#e9d5ff] mb-1.5 flex items-center gap-1">
+                    <Sparkles className="w-2.5 h-2.5 text-[#6ee7b7]" />
+                    Potions
+                  </div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-white/85">Strength II</span>
+                    <span className="px-1.5 rounded-full bg-white/10 font-mono text-[8px]">∞</span>
+                  </div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-white/85">Fire Res I</span>
+                    <span className="px-1.5 rounded-full bg-white/10 font-mono text-[8px]">1:06</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-white/85">Speed II</span>
+                    <span className="px-1.5 rounded-full bg-white/10 font-mono text-[8px]">3:12</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Draggable: Target HUD (appears after hitting a player, shows live HP) */}
+              {(extraModules.target_hud ?? true) && (() => {
+                const hpRatio = Math.max(0, Math.min(1, previewTargetHp / 20));
+                const hpColor = hpRatio < 0.25 ? '#fb7185' : hpRatio < 0.5 ? '#fbbf24' : '#6ee7b7';
+                const barLeft = hpRatio < 0.25 ? '#f43f5e' : hpRatio < 0.5 ? '#f59e0b' : '#a78bfa';
+                const simulateHit = (e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  const dmg = 3.5;
+                  setTargetHitFlash(true);
+                  setPreviewTargetHp((prev) => (prev - dmg <= 0.5 ? 20.0 : Number((prev - dmg).toFixed(1))));
+                  window.setTimeout(() => setTargetHitFlash(false), 180);
+                };
+                return (
+                  <div
+                    onPointerDown={(e) => startHudDrag('target', e)}
+                    onClick={(e) => e.stopPropagation()}
+                    style={{
+                      left: `${getWidgetPos('target').x}%`,
+                      top: `${getWidgetPos('target').y}%`,
+                      transform: `scale(${getWidgetScale('target')})`,
+                      transformOrigin: 'top left',
+                      ...hudSurfaceStyle(
+                        targetHitFlash ? '90, 22, 38' : '11, 9, 18',
+                        getWidgetOpacity('target'),
+                        selectedHudId === 'target' || draggingHud?.id === 'target',
+                        targetHitFlash ? '251, 113, 133' : '196, 181, 253',
+                        targetHitFlash ? 0.8 : 0.35,
+                      ),
+                    }}
+                    className={`group absolute z-20 w-[144px] px-2.5 py-1.5 rounded-xl border flex items-center gap-2 cursor-grab active:cursor-grabbing transition-colors ${
+                      selectedHudId === 'target' || draggingHud?.id === 'target' ? 'ring-1 ring-[#6ee7b7]/60' : ''
+                    }`}
+                  >
+                    <div className="w-6 h-6 rounded bg-[#7c5032] border border-white/20 shrink-0 flex items-center justify-center text-[10px] font-bold text-white">
+                      {activeIasAccount.name.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between text-[9px] text-white font-semibold">
+                        <span className="truncate">{activeIasAccount.name}</span>
+                        <span className="font-mono ml-1" style={{ color: hpColor }}>
+                          {previewTargetHp.toFixed(1)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 mt-1 rounded-full bg-white/15 overflow-hidden">
+                        <div
+                          className="h-full transition-all duration-200"
+                          style={{
+                            width: `${hpRatio * 100}%`,
+                            background: `linear-gradient(90deg, ${barLeft}, ${hpColor})`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      title="Symuluj uderzenie (HP)"
+                      onClick={simulateHit}
+                      className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity absolute -top-2.5 -right-2 px-1.5 py-0.5 rounded-full bg-[#7c3aed] hover:bg-[#8b5cf6] border border-[#e9d5ff]/50 text-[8px] font-semibold text-white cursor-pointer shadow"
+                    >
+                      Hit
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {/* Draggable: Scoreboard */}
+              {(extraModules.scoreboard ?? true) && (
+                <div
+                  onPointerDown={(e) => startHudDrag('scoreboard', e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos('scoreboard').x}%`,
+                    top: `${getWidgetPos('scoreboard').y}%`,
+                    transform: `scale(${getWidgetScale('scoreboard')})`,
+                    transformOrigin: 'top left',
+                    ...hudSurfaceStyle('11, 9, 18', getWidgetOpacity('scoreboard'), selectedHudId === 'scoreboard' || draggingHud?.id === 'scoreboard'),
+                  }}
+                  className={`absolute z-20 w-[130px] p-2 rounded-lg border text-[9px] font-mono text-white cursor-grab active:cursor-grabbing ${
+                    selectedHudId === 'scoreboard' || draggingHud?.id === 'scoreboard' ? 'ring-1 ring-[#c4b5fd]/60' : ''
+                  }`}
+                >
+                  <div className="text-center font-semibold text-[#e9d5ff] mb-0.5">AmetystClient</div>
+                  <div className="text-white/80 truncate">Gracz: {activeIasAccount.name}</div>
+                  <div className="text-white/80">Coins: <span className="text-[#6ee7b7]">1,250</span></div>
+                  <div className="text-[#c4b5fd] text-center mt-0.5">play.ametyst.gg</div>
+                </div>
+              )}
+
+              {/* Draggable: Played pill */}
+              {(extraModules.playtime ?? true) && (
+                <div
+                  onPointerDown={(e) => startHudDrag('played', e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos('played').x}%`,
+                    top: `${getWidgetPos('played').y}%`,
+                    transform: `scale(${getWidgetScale('played')})`,
+                    transformOrigin: 'top left',
+                    ...hudSurfaceStyle('11, 9, 18', getWidgetOpacity('played'), selectedHudId === 'played' || draggingHud?.id === 'played'),
+                  }}
+                  className={`absolute z-20 px-2.5 py-1 rounded-full border text-[9px] font-mono text-white/90 cursor-grab active:cursor-grabbing whitespace-nowrap ${
+                    selectedHudId === 'played' || draggingHud?.id === 'played' ? 'ring-1 ring-[#c4b5fd]/60' : ''
+                  }`}
+                >
+                  Played <span className="font-semibold text-white">8:45</span>
+                </div>
+              )}
+
+              {/* Draggable: Armor % / Hotbar */}
+              {((extraModules.armor_pct ?? true) || modules.showArmor) && (
+                <div
+                  onPointerDown={(e) => startHudDrag('hotbar', e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos('hotbar').x}%`,
+                    top: `${getWidgetPos('hotbar').y}%`,
+                    transform: `scale(${getWidgetScale('hotbar')})`,
+                    transformOrigin: 'top left',
+                  }}
+                  className={`absolute z-20 flex flex-col items-center gap-1 cursor-grab active:cursor-grabbing rounded-lg ${
+                    selectedHudId === 'hotbar' || draggingHud?.id === 'hotbar' ? 'ring-1 ring-[#c4b5fd]' : ''
+                  }`}
+                >
+                  <div
+                    style={hudSurfaceStyle('11, 9, 18', getWidgetOpacity('hotbar'), false)}
+                    className="text-[9px] font-mono text-[#86efac] px-2 py-0.5 rounded-full border"
+                  >
+                    ⚔ 100% · Armor 100%
+                  </div>
+                  <div
+                    style={hudSurfaceStyle('0, 0, 0', getWidgetOpacity('hotbar'), false, '255, 255, 255', 0.22)}
+                    className="flex gap-0.5 p-0.5 rounded border"
+                  >
+                    {Array.from({ length: 9 }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`w-5 h-5 rounded-[2px] border ${
+                          idx === 0
+                            ? 'bg-[#a855f7]/35 border-white/80'
+                            : 'bg-white/[0.06] border-white/[0.12]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Draggable: Extra Lunar module chips toggled on from the Ametyst Mods screen */}
+              {EXTRA_CHIP_DEFS.filter((def) =>
+                def.source === 'base' && def.baseKey ? modules[def.baseKey] : Boolean(extraModules[def.id]),
+              ).map((def, idx) => (
+                <div
+                  key={def.id}
+                  onPointerDown={(e) => startHudDrag(def.id, e)}
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    left: `${getWidgetPos(def.id, idx).x}%`,
+                    top: `${getWidgetPos(def.id, idx).y}%`,
+                    transform: `scale(${getWidgetScale(def.id)})`,
+                    transformOrigin: 'top left',
+                    ...hudSurfaceStyle('11, 9, 18', getWidgetOpacity(def.id), selectedHudId === def.id || draggingHud?.id === def.id),
+                  }}
+                  className={`absolute z-20 px-2 py-0.5 rounded-lg border text-[9px] font-mono text-white/95 whitespace-nowrap cursor-grab active:cursor-grabbing ${
+                    selectedHudId === def.id || draggingHud?.id === def.id ? 'ring-1 ring-[#c4b5fd]/60' : ''
+                  }`}
+                >
+                  <span className="text-[#c4b5fd] mr-1">{def.label}:</span>
+                  <span>{def.sample}</span>
+                </div>
+              ))}
+
+              {/* ── CENTERPIECE: Clean Ametyst Logo (no blurry background blob) + "ametyst" Pill + 4 Icon Squares ── */}
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute left-1/2 top-[48%] -translate-x-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2.5"
+              >
+                <img
+                  src={AMETYST_LOGO}
+                  alt="Ametyst"
+                  className="w-11 h-11 object-contain pixelated"
+                />
+
+                {/* Main dark pill button labeled "ametyst" -> opens Lunar Mods GUI directly */}
                 <button
                   type="button"
-                  onClick={() => setLiveSub('pause')}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] backdrop-blur-md border border-white/[0.1] text-[11px] text-[#e9d5ff] transition-colors cursor-pointer"
+                  onClick={() => openAmetystSection('hud')}
+                  style={hudSurfaceStyle('19, 17, 28', guiOpacity, false, '255, 255, 255', 0.22)}
+                  className="nav-morph h-9 px-9 rounded-full hover:brightness-125 border text-[13px] font-semibold tracking-wide text-white cursor-pointer transition-all"
                 >
-                  <ArrowLeft className="w-3 h-3" />
-                  ESC
+                  ametyst
                 </button>
-                <div
-                  className="text-base font-semibold tracking-tight text-[#f8f5ff]"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  Moduły HUD
+
+                {/* 4 small rounded-square icon buttons */}
+                <div className="flex items-center gap-2 mt-0.5">
+                  <button
+                    type="button"
+                    title="Resetuj układ, skalę i przezroczystość"
+                    onClick={resetAllHudLayout}
+                    style={hudSurfaceStyle('19, 17, 28', guiOpacity, false, '255, 255, 255', 0.18)}
+                    className="w-8 h-8 rounded-[10px] hover:brightness-125 border flex items-center justify-center text-[#e9e4f5] hover:text-white transition-all cursor-pointer"
+                  >
+                    <Folder className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Mod Menu"
+                    onClick={() => setLiveSub('modmenu')}
+                    style={hudSurfaceStyle('19, 17, 28', guiOpacity, false, '255, 255, 255', 0.18)}
+                    className="w-8 h-8 rounded-[10px] hover:brightness-125 border flex items-center justify-center text-[#e9e4f5] hover:text-white transition-all cursor-pointer"
+                  >
+                    <List className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Szafa (skiny, peleryny, skrzydła, aury)"
+                    onClick={() => openAmetystSection('wardrobe')}
+                    style={hudSurfaceStyle('19, 17, 28', guiOpacity, false, '255, 255, 255', 0.18)}
+                    className="w-8 h-8 rounded-[10px] hover:brightness-125 border flex items-center justify-center text-[#e9e4f5] hover:text-white transition-all cursor-pointer"
+                  >
+                    <Shirt className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    title="Ametyst — hub, PvP i wizualne"
+                    onClick={() => openAmetystSection('home')}
+                    style={hudSurfaceStyle('19, 17, 28', guiOpacity, false, '255, 255, 255', 0.18)}
+                    className="w-8 h-8 rounded-[10px] hover:brightness-125 border flex items-center justify-center text-[#e9e4f5] hover:text-white transition-all cursor-pointer"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               </div>
 
-              <div className="w-full grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-                {MODULE_META.map((m) => {
-                  const on = modules[m.key];
-                  const Icon = m.icon;
-                  return (
-                    <button
-                      key={m.key}
-                      type="button"
-                      onClick={() => toggleModule(m.key)}
-                      className={`group flex flex-col justify-between gap-3 p-3 rounded-xl backdrop-blur-md border text-left transition-all duration-200 cursor-pointer ${
-                        on
-                          ? 'bg-[#1a1129]/72 border-[#c4b5fd]/45 text-white shadow-[0_8px_22px_rgba(12,6,24,0.45),inset_0_1px_0_rgba(255,255,255,0.1)]'
-                          : 'bg-[#0b0714]/55 border-white/[0.08] text-[#8d82a3] hover:border-white/[0.16]'
-                      }`}
+              {/* ── Draggable Intuitive Purple HUD Editor Bar ── */}
+              {selectedHudId ? (
+                <div
+                  data-hud-inspector="true"
+                  onClick={(e) => e.stopPropagation()}
+                  style={inspectorPos ? { left: `${inspectorPos.x}%`, top: `${inspectorPos.y}%` } : undefined}
+                  className={`absolute z-40 rounded-2xl bg-[#0e0919]/92 backdrop-blur-xl border border-[#a855f7]/45 shadow-[0_14px_38px_rgba(0,0,0,0.65),0_0_24px_rgba(139,92,246,0.18)] px-4 py-2.5 max-w-[calc(100%-24px)] ${
+                    inspectorPos ? '' : 'bottom-2.5 left-1/2 -translate-x-1/2'
+                  } ${draggingHud?.id === '__inspector__' ? 'ring-2 ring-[#c084fc]/60' : ''}`}
+                >
+                  <div className="flex items-center justify-between gap-4 mb-2">
+                    <div
+                      onPointerDown={startInspectorDrag}
+                      title="Przeciągnij, aby przesunąć panel"
+                      className="flex items-center gap-1.5 flex-1 min-w-0 cursor-grab active:cursor-grabbing select-none py-0.5 pr-2 text-[#c4b5fd] hover:text-white transition-colors"
                     >
-                      <div className="w-full flex items-center justify-between gap-2">
-                        <Icon
-                          className={`w-4 h-4 transition-colors ${
-                            on ? 'text-[#d8b4fe]' : 'text-[#6c6082]'
-                          }`}
-                        />
-                        <span
-                          className={`w-7 h-4 rounded-full relative transition-colors shrink-0 ${
-                            on
-                              ? 'bg-[#a875f5] shadow-[0_0_10px_rgba(168,117,245,0.65)]'
-                              : 'bg-white/[0.12]'
-                          }`}
-                        >
-                          <span
-                            className={`absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all duration-200 ${
-                              on ? 'left-3.5' : 'left-0.5'
-                            }`}
-                          />
-                        </span>
-                      </div>
-                      <span className="text-[12px] font-medium tracking-tight leading-none">
-                        {m.label}
+                      <GripHorizontal className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                      <span className="text-[11px] font-semibold text-[#f3e8ff] tracking-wide whitespace-nowrap">
+                        Wygląd elementu
                       </span>
-                    </button>
-                  );
-                })}
-              </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        title="Ustaw taką samą przezroczystość dla wszystkich elementów HUD"
+                        onClick={() => {
+                          const target = getWidgetOpacity(selectedHudId);
+                          const allIds = [
+                            'fps',
+                            'xyz',
+                            'cooldowns',
+                            'potions',
+                            'target',
+                            'scoreboard',
+                            'played',
+                            'hotbar',
+                            ...EXTRA_CHIP_DEFS.map((c) => c.id),
+                          ];
+                          setHudOpacities(Object.fromEntries(allIds.map((id) => [id, target])));
+                          onLog('INFO', 'Ametyst', `Ustawiono przezroczystość tła HUD na ${Math.round(target * 100)}%.`);
+                        }}
+                        className="px-2 py-0.5 rounded-lg bg-[#8b5cf6]/25 hover:bg-[#8b5cf6]/40 border border-[#c4b5fd]/35 text-[10px] font-medium text-[#ede9fe] cursor-pointer whitespace-nowrap"
+                      >
+                        Na wszystkie
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => hideHudWidget(selectedHudId)}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/[0.06] hover:bg-rose-400/25 border border-white/[0.1] text-[10px] text-[#e9d5ff] hover:text-rose-100 cursor-pointer whitespace-nowrap"
+                      >
+                        <EyeOff className="w-3 h-3" />
+                        Ukryj
+                      </button>
+                      <button
+                        type="button"
+                        title="Resetuj pozycję, rozmiar i tło"
+                        onClick={() => {
+                          setHudPositions((prev) => {
+                            const next = { ...prev };
+                            delete next[selectedHudId];
+                            return next;
+                          });
+                          setHudOpacities((prev) => {
+                            const next = { ...prev };
+                            delete next[selectedHudId];
+                            return next;
+                          });
+                          setHudScales((prev) => {
+                            const next = { ...prev };
+                            delete next[selectedHudId];
+                            return next;
+                          });
+                        }}
+                        className="w-6 h-6 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-[#d8b4fe] cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Zamknij edytor elementu"
+                        onClick={() => setSelectedHudId(null)}
+                        className="w-6 h-6 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] flex items-center justify-center text-white cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap sm:flex-nowrap items-center gap-4">
+                    <label className="flex items-center gap-2 text-[10px] text-[#e9d5ff] whitespace-nowrap">
+                      <span>Przezroczystość</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={5}
+                        value={Math.round(getWidgetOpacity(selectedHudId) * 100)}
+                        style={sliderPctStyle(Math.round(getWidgetOpacity(selectedHudId) * 100), 0, 100)}
+                        onChange={(e) =>
+                          setHudOpacities((prev) => ({
+                            ...prev,
+                            [selectedHudId]: Number(e.target.value) / 100,
+                          }))
+                        }
+                        className="ametyst-slider w-24"
+                      />
+                      <span className="font-mono text-[#c4b5fd] w-8 text-right">
+                        {Math.round(getWidgetOpacity(selectedHudId) * 100)}%
+                      </span>
+                    </label>
+
+                    <label className="flex items-center gap-2 text-[10px] text-[#e9d5ff] whitespace-nowrap">
+                      <span>Rozmiar</span>
+                      <input
+                        type="range"
+                        min={60}
+                        max={160}
+                        step={10}
+                        value={Math.round(getWidgetScale(selectedHudId) * 100)}
+                        style={sliderPctStyle(Math.round(getWidgetScale(selectedHudId) * 100), 60, 160)}
+                        onChange={(e) =>
+                          setHudScales((prev) => ({
+                            ...prev,
+                            [selectedHudId]: Number(e.target.value) / 100,
+                          }))
+                        }
+                        className="ametyst-slider w-20"
+                      />
+                      <span className="font-mono text-[#c4b5fd] w-8 text-right">
+                        {getWidgetScale(selectedHudId).toFixed(1)}×
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute bottom-2.5 right-3 z-30 flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#0e0919]/88 backdrop-blur-lg border border-[#a855f7]/35 shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+                >
+                  <span className="text-[10px] font-medium text-[#e9d5ff] whitespace-nowrap">
+                    Przezroczystość GUI
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={Math.round(guiOpacity * 100)}
+                    style={sliderPctStyle(Math.round(guiOpacity * 100), 0, 100)}
+                    onChange={(e) => setGuiOpacity(Number(e.target.value) / 100)}
+                    className="ametyst-slider w-24"
+                  />
+                  <span className="text-[10px] font-mono text-[#c4b5fd] w-8 text-right">
+                    {Math.round(guiOpacity * 100)}%
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>

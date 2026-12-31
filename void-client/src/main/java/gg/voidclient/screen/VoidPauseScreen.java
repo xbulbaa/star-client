@@ -99,7 +99,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
         if (this.client.world != null) this.client.world.disconnect();
         this.client.disconnect();
         VoidTitleScreen title = new VoidTitleScreen();
-        this.client.setScreen(local ? title : new MultiplayerScreen(title));
+        this.client.setScreen(local ? title : new VoidMultiplayerScreen(title));
     }
 
     @Override

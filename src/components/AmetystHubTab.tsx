@@ -25,15 +25,19 @@ import { CAPE_PRESETS, DEFAULT_COSMETICS, getCapePreviewDataUrl } from '../utils
 import { WING_PRESETS, getWingPairPreviewUrl } from '../utils/wingTextures';
 import { DEFAULT_VOID_HUD_MODULES, downloadVoidFabricMod, type VoidHudModuleConfig } from '../utils/voidFabricMod';
 import {
+  JUMP_CIRCLE_PRESETS,
   KILL_ANIMATION_PRESETS,
+  TARGET_GLOW_PRESETS,
   type AuraId,
   type CosmeticState,
   type GameProfile,
   type HeadAccessoryId,
+  type JumpCircleStyleId,
   type KillAnimationId,
   type LauncherSettings,
   type MinecraftAccount,
   type SkinPose,
+  type TargetGlowId,
 } from '../types/launcher';
 
 interface AmetystHubTabProps {
@@ -49,8 +53,16 @@ interface AmetystHubTabProps {
   onLog: (level: 'INFO' | 'WARN', source: string, message: string) => void;
   /** Optional embedded mode when used inside VoidGuiPreviewCard (ESC / Main Menu) */
   embedded?: boolean;
+  initialSection?: HubSection;
   onBack?: () => void;
   backLabel?: string;
+  hudModulesOverride?: VoidHudModuleConfig;
+  onToggleHudModule?: (key: keyof Omit<VoidHudModuleConfig, 'customTitleScreen'>) => void;
+  extraModulesOverride?: Record<string, boolean>;
+  onToggleExtraModule?: (id: string) => void;
+  onOpenHudEditor?: () => void;
+  guiOpacity?: number;
+  onChangeGuiOpacity?: (val: number) => void;
 }
 
 type HubSection =
@@ -90,9 +102,40 @@ const HUD_TOGGLES: Array<{ key: keyof Omit<VoidHudModuleConfig, 'customTitleScre
   { key: 'showCps', label: 'CPS' },
   { key: 'showSprint', label: 'Sprint' },
   { key: 'showZoom', label: 'Zoom' },
-  { key: 'showPotions', label: 'FX' },
+  { key: 'showPotions', label: 'Potions' },
   { key: 'showBiome', label: 'Biome' },
-  { key: 'showCrosshair', label: 'Aim' },
+  { key: 'showCrosshair', label: 'Crosshair' },
+];
+
+const EXTRA_LUNAR_MODULES: Array<{ id: string; label: string; tag: string; defaultOn: boolean }> = [
+  { id: 'cooldowns', label: 'Cooldowns', tag: 'PvP', defaultOn: true },
+  { id: 'target_hud', label: 'Target HUD', tag: 'PvP', defaultOn: true },
+  { id: 'playtime', label: 'Playtime', tag: 'HUD', defaultOn: true },
+  { id: 'scoreboard', label: 'Scoreboard', tag: 'HUD', defaultOn: true },
+  { id: 'armor_pct', label: 'Armor %', tag: 'PvP', defaultOn: true },
+  { id: 'saturation', label: 'Saturation', tag: 'HUD', defaultOn: false },
+  { id: 'nether_coords', label: 'Nether XYZ', tag: 'HUD', defaultOn: false },
+  { id: 'min_fps', label: 'Min FPS', tag: 'HUD', defaultOn: false },
+  { id: 'direction', label: 'Compass', tag: 'HUD', defaultOn: false },
+  { id: 'bps', label: 'Speed BPS', tag: 'HUD', defaultOn: false },
+  { id: 'combo', label: 'Combo', tag: 'PvP', defaultOn: false },
+  { id: 'reach', label: 'Reach', tag: 'PvP', defaultOn: false },
+  { id: 'held_item', label: 'Item Info', tag: 'HUD', defaultOn: false },
+  { id: 'memory', label: 'Memory RAM', tag: 'HUD', defaultOn: false },
+  { id: 'day_counter', label: 'Day Counter', tag: 'HUD', defaultOn: false },
+  { id: 'entities', label: 'Entities', tag: 'HUD', defaultOn: false },
+  { id: 'server_ip', label: 'Server IP', tag: 'HUD', defaultOn: false },
+  { id: 'time_changer', label: 'Time Changer', tag: 'Wiz', defaultOn: false },
+  { id: 'hit_color', label: 'Hit Color', tag: 'PvP', defaultOn: false },
+  { id: 'hurt_cam', label: 'No Hurt Cam', tag: 'PvP', defaultOn: false },
+  { id: 'tnt_timer', label: 'TNT Timer', tag: 'PvP', defaultOn: false },
+  { id: 'pack_display', label: 'Pack Display', tag: 'HUD', defaultOn: false },
+  { id: 'stopwatch', label: 'Stopwatch', tag: 'HUD', defaultOn: false },
+  { id: 'ping_graph', label: 'Ping Graph', tag: 'HUD', defaultOn: false },
+  { id: 'fullbright', label: 'Fullbright', tag: 'Wiz', defaultOn: false },
+  { id: 'low_fire', label: 'Low Fire', tag: 'PvP', defaultOn: true },
+  { id: 'clean_chat', label: 'Clean Chat', tag: 'HUD', defaultOn: false },
+  { id: 'freelook', label: 'Freelook', tag: 'PvP', defaultOn: false },
 ];
 
 const HEAD_ITEMS: Array<{ id: HeadAccessoryId; label: string }> = [
@@ -175,6 +218,279 @@ export function KillAnimationPreview({ animId, trigger }: { animId: KillAnimatio
   );
 }
 
+function JumpCirclePreview({
+  enabled,
+  styleId,
+  size,
+  duration,
+  trigger,
+}: {
+  enabled: boolean;
+  styleId: JumpCircleStyleId;
+  size: number;
+  duration: number;
+  trigger: number;
+}) {
+  const preset = JUMP_CIRCLE_PRESETS.find((p) => p.id === styleId) ?? JUMP_CIRCLE_PRESETS[0];
+  const scaleMax = 1.2 + size * 0.7;
+  const durMs = Math.round(duration * 1000);
+
+  return (
+    <div
+      key={`${styleId}-${trigger}-${enabled ? 'on' : 'off'}`}
+      className="relative h-28 w-full rounded-xl overflow-hidden border border-white/[0.08] flex items-center justify-center"
+      style={{
+        perspective: '340px',
+        background:
+          'linear-gradient(180deg, rgba(16,12,28,0.92) 0%, rgba(28,48,26,0.72) 55%, rgba(34,62,30,0.85) 100%)',
+      }}
+    >
+      {/* Subtle grass grid */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 opacity-20"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px)',
+          backgroundSize: '26px 18px',
+        }}
+      />
+
+      {enabled ? (
+        <>
+          {[0, 1, 2].map((idx) => (
+            <span
+              key={idx}
+              className="pointer-events-none absolute w-24 h-24 rounded-full"
+              style={{
+                border: `3px solid ${idx === 1 ? preset.glow : preset.color}`,
+                boxShadow: `0 0 18px ${preset.glow}, inset 0 0 14px ${preset.color}66`,
+                left: idx === 0 ? '26%' : idx === 1 ? '50%' : '74%',
+                top: idx === 0 ? '54%' : idx === 1 ? '52%' : '48%',
+                marginLeft: '-48px',
+                marginTop: '-48px',
+                ['--jc-scale' as string]: scaleMax - idx * 0.16,
+                animation: `jumpCircleExpand ${durMs}ms ease-out ${idx * 180}ms infinite`,
+              }}
+            />
+          ))}
+        </>
+      ) : (
+        <span className="relative z-10 text-[11px] font-mono text-[#a397ba]">
+          Kółka po skoku wyłączone
+        </span>
+      )}
+
+      <span className="absolute bottom-2 right-2.5 text-[10px] font-mono text-white/70 bg-black/45 px-2 py-0.5 rounded-full border border-white/10">
+        {preset.label} · {size.toFixed(1)}× · {duration.toFixed(1)}s
+      </span>
+    </div>
+  );
+}
+
+function TargetGlowPreview({ effectId }: { effectId: TargetGlowId }) {
+  const preset = TARGET_GLOW_PRESETS.find((p) => p.id === effectId) ?? TARGET_GLOW_PRESETS[0];
+
+  return (
+    <div
+      className="relative h-40 w-full rounded-xl overflow-hidden border border-white/[0.1] flex items-center justify-center"
+      style={{
+        background:
+          'radial-gradient(ellipse 60% 70% at 50% 45%, rgba(64,46,34,0.85) 0%, rgba(28,20,30,0.92) 70%, rgba(12,9,18,0.98) 100%)',
+      }}
+    >
+      {/* Simple Minecraft-like silhouette target */}
+      <div className="relative z-10 flex flex-col items-center">
+        <span className="mb-1.5 px-2 py-0.5 rounded bg-black/55 text-[10px] font-mono text-white/95 border border-white/10">
+          ShadowBot <span className="text-[#6ee7b7]">14</span>
+        </span>
+        {/* Head */}
+        <div className="w-9 h-9 rounded-[3px] bg-[#7c5032] border border-black/40 relative overflow-hidden shadow-[0_0_20px_rgba(0,0,0,0.45)]">
+          <div className="absolute inset-x-0 top-0 h-3 bg-[#1c1614]" />
+          <div className="absolute top-4 left-1.5 w-2 h-1.5 bg-[#f8fafc]"><div className="w-1 h-1 bg-[#1e293b] ml-0.5 mt-0.5" /></div>
+          <div className="absolute top-4 right-1.5 w-2 h-1.5 bg-[#f8fafc]"><div className="w-1 h-1 bg-[#1e293b] ml-0.5 mt-0.5" /></div>
+          <div className="absolute bottom-1.5 left-3 right-3 h-1 bg-[#4a2b18]" />
+        </div>
+        {/* Torso + arms */}
+        <div className="flex items-start -mt-0.5">
+          <div className="w-3 h-10 bg-[#8d5c3b] border border-black/30 rounded-bl-[2px]" />
+          <div className="w-9 h-11 bg-[#3f6212] border border-black/35 relative">
+            <div className="absolute inset-x-1 bottom-0 h-6 bg-[#1d4ed8]/90 rounded-t-[2px]" />
+          </div>
+          <div className="w-3 h-10 bg-[#64748b] border border-black/30 rounded-br-[2px]" />
+        </div>
+      </div>
+
+      {/* Effect layers */}
+      {effectId === 'birds' &&
+        [0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="pointer-events-none absolute z-20"
+            style={{
+              animation: `targetOrbitVertical ${2.8 + i * 0.4}s ease-in-out ${i * -0.9}s infinite`,
+              top: `${32 + i * 16}%`,
+            }}
+          >
+            <svg width="26" height="16" viewBox="0 0 26 16" style={{ animation: 'birdFlap 420ms ease-in-out infinite' }}>
+              <path
+                d="M1 10 C6 2, 10 4, 13 9 C16 4, 20 2, 25 10 C20 8, 16 11, 13 13 C10 11, 6 8, 1 10 Z"
+                fill="#f8fafc"
+                stroke="#cbd5e1"
+                strokeWidth="0.6"
+              />
+            </svg>
+          </div>
+        ))}
+
+      {effectId === 'cards' &&
+        ['♠', '♥', '♦', '♣'].map((suit, i) => (
+          <div
+            key={suit}
+            className="pointer-events-none absolute z-20 w-5 h-7 rounded-[3px] bg-white/95 border border-slate-300 shadow-[0_0_12px_rgba(244,114,182,0.5)] flex items-center justify-center text-[11px] font-bold"
+            style={{
+              color: i === 1 || i === 2 ? '#e11d48' : '#0f172a',
+              animation: `targetOrbitVertical ${3.2}s ease-in-out ${i * -0.8}s infinite`,
+              top: `${28 + (i % 2) * 24}%`,
+            }}
+          >
+            <span style={{ animation: 'cardFloat 1.6s ease-in-out infinite' }}>{suit}</span>
+          </div>
+        ))}
+
+      {effectId === 'wind' &&
+        [0, 1, 2].map((i) => (
+          <span
+            key={i}
+            className="pointer-events-none absolute z-20 rounded-full border-t-2 border-r-2 border-sky-200/80"
+            style={{
+              width: `${76 + i * 24}px`,
+              height: `${32 + i * 10}px`,
+              top: `${32 + i * 14}%`,
+              filter: 'blur(0.5px)',
+              animation: `dustSwirl ${1.8 + i * 0.45}s linear infinite`,
+            }}
+          />
+        ))}
+
+      {effectId === 'dust' && (
+        <div
+          className="pointer-events-none absolute z-20 w-40 h-20 rounded-full"
+          style={{
+            background:
+              'radial-gradient(ellipse at center, rgba(214,180,140,0.45) 0%, rgba(196,158,120,0.22) 48%, transparent 74%)',
+            filter: 'blur(6px)',
+            animation: 'dustSwirl 4s linear infinite',
+          }}
+        />
+      )}
+
+      {effectId === 'dust' &&
+        Array.from({ length: 10 }).map((_, i) => (
+          <span
+            key={i}
+            className="pointer-events-none absolute z-20 w-1.5 h-1.5 rounded-full bg-[#e8cfa8]/85"
+            style={{
+              top: `${24 + (i * 7) % 52}%`,
+              animation: `targetOrbitVertical ${2.2 + (i % 3) * 0.6}s ease-in-out ${i * -0.35}s infinite`,
+            }}
+          />
+        ))}
+
+      {effectId === 'flames' &&
+        [0, 1, 2, 3].map((i) => (
+          <span
+            key={i}
+            className="pointer-events-none absolute z-20 w-3.5 h-5 rounded-full"
+            style={{
+              background: 'radial-gradient(circle at 50% 70%, #fef08a 0%, #fb923c 55%, #dc2626 100%)',
+              boxShadow: '0 0 14px rgba(251,146,60,0.85)',
+              top: `${32 + (i % 2) * 20}%`,
+              animation: `targetOrbitVertical ${2.1 + i * 0.25}s ease-in-out ${i * -0.52}s infinite`,
+            }}
+          />
+        ))}
+
+      {effectId === 'amethyst_shards' &&
+        [0, 1, 2, 3].map((i) => (
+          <span
+            key={i}
+            className="pointer-events-none absolute z-20 w-2.5 h-4 rotate-45 rounded-[2px]"
+            style={{
+              background: 'linear-gradient(135deg, #f3e8ff 0%, #a855f7 100%)',
+              boxShadow: '0 0 14px rgba(196,181,253,0.9)',
+              top: `${28 + (i % 2) * 22}%`,
+              animation: `targetOrbitVertical ${2.6}s ease-in-out ${i * -0.65}s infinite`,
+            }}
+          />
+        ))}
+
+      {effectId === 'aurora_ring' &&
+        [0, 1].map((i) => (
+          <span
+            key={i}
+            className="pointer-events-none absolute z-20 w-32 h-12 rounded-full border-2"
+            style={{
+              borderColor: i === 0 ? '#6ee7b7' : '#c4b5fd',
+              boxShadow: `0 0 16px ${i === 0 ? '#6ee7b7' : '#a78bfa'}`,
+              top: `${38 + i * 10}%`,
+              animation: `dustSwirl ${2.6 + i * 0.8}s linear infinite`,
+            }}
+          />
+        ))}
+
+      {effectId === 'stars' &&
+        [0, 1, 2, 3, 4].map((i) => (
+          <span
+            key={i}
+            className="pointer-events-none absolute z-20 text-sm text-[#fde047] drop-shadow-[0_0_8px_rgba(253,224,71,0.9)]"
+            style={{
+              top: `${24 + (i * 11) % 50}%`,
+              animation: `targetOrbitVertical ${2.5 + (i % 2) * 0.6}s ease-in-out ${i * -0.5}s infinite`,
+            }}
+          >
+            ✦
+          </span>
+        ))}
+
+      {effectId === 'butterflies' &&
+        [0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="pointer-events-none absolute z-20 flex items-center gap-[1px]"
+            style={{
+              top: `${26 + i * 18}%`,
+              animation: `targetOrbitVertical ${3.1 + i * 0.3}s ease-in-out ${i * -1.0}s infinite`,
+            }}
+          >
+            <span
+              className="w-2.5 h-3 rounded-full bg-gradient-to-br from-[#e9d5ff] to-[#6ee7b7] shadow-[0_0_10px_#c4b5fd]"
+              style={{ animation: 'butterflyBeat 300ms ease-in-out infinite' }}
+            />
+            <span
+              className="w-2.5 h-3 rounded-full bg-gradient-to-bl from-[#e9d5ff] to-[#6ee7b7] shadow-[0_0_10px_#c4b5fd]"
+              style={{ animation: 'butterflyBeat 300ms ease-in-out infinite' }}
+            />
+          </div>
+        ))}
+
+      {/* Bottom floating pill matching user's screenshot */}
+      <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/20 shadow-[0_8px_22px_rgba(0,0,0,0.45)]">
+        <span
+          className="w-2.5 h-2.5 rounded-full shrink-0"
+          style={{ backgroundColor: preset.accent, boxShadow: `0 0 8px ${preset.accent}` }}
+        />
+        <div className="leading-tight">
+          <div className="text-[8px] font-mono uppercase tracking-[0.2em] text-[#a7f3d0]">
+            Target Glow
+          </div>
+          <div className="text-xs font-semibold text-white whitespace-nowrap">{preset.label}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AmetystHubTab({
   account,
   cosmetics,
@@ -187,12 +503,59 @@ export function AmetystHubTab({
   onOpenLogin,
   onLog,
   embedded = false,
+  initialSection = 'home',
   onBack,
   backLabel = 'Wróć',
+  hudModulesOverride,
+  onToggleHudModule,
+  extraModulesOverride,
+  onToggleExtraModule,
+  onOpenHudEditor,
+  guiOpacity,
+  onChangeGuiOpacity,
 }: AmetystHubTabProps) {
-  const [section, setSection] = useState<HubSection>('home');
-  const [hudModules, setHudModules] = useState<VoidHudModuleConfig>(DEFAULT_VOID_HUD_MODULES);
+  const [section, setSection] = useState<HubSection>(initialSection);
+  const [internalHudModules, setInternalHudModules] = useState<VoidHudModuleConfig>(() => {
+    try {
+      const saved = localStorage.getItem('ametyst_hud_modules_v2');
+      if (saved) return { ...DEFAULT_VOID_HUD_MODULES, ...JSON.parse(saved) };
+    } catch { /* ignore */ }
+    return DEFAULT_VOID_HUD_MODULES;
+  });
+  const [internalExtraModules, setInternalExtraModules] = useState<Record<string, boolean>>(() => {
+    const base = Object.fromEntries(EXTRA_LUNAR_MODULES.map((m) => [m.id, m.defaultOn]));
+    try {
+      const saved = localStorage.getItem('ametyst_extra_modules_v2');
+      if (saved) return { ...base, ...JSON.parse(saved) };
+    } catch { /* ignore */ }
+    return base;
+  });
+  const hudModules = hudModulesOverride ?? internalHudModules;
+  const extraModules = extraModulesOverride ?? internalExtraModules;
+  const handleToggleHud = (key: keyof Omit<VoidHudModuleConfig, 'customTitleScreen'>) => {
+    if (onToggleHudModule) {
+      onToggleHudModule(key);
+      return;
+    }
+    setInternalHudModules((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try { localStorage.setItem('ametyst_hud_modules_v2', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
+  const handleToggleExtra = (id: string) => {
+    if (onToggleExtraModule) {
+      onToggleExtraModule(id);
+      return;
+    }
+    setInternalExtraModules((prev) => {
+      const next = { ...prev, [id]: !prev[id] };
+      try { localStorage.setItem('ametyst_extra_modules_v2', JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
   const [killPreviewTick, setKillPreviewTick] = useState(0);
+  const [jumpPreviewTick, setJumpPreviewTick] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [wardrobeTab, setWardrobeTab] = useState<'capes' | 'wings' | 'style'>('capes');
   const [pose, setPose] = useState<SkinPose>('idle');
@@ -258,13 +621,15 @@ export function AmetystHubTab({
 
   const searchItems = useMemo(
     () => [
+      { id: 'jump', label: 'Kółka po skoku (Jump Circles)', meta: 'PvP · Wizualne', go: 'pvp' as HubSection },
       { id: 'kill', label: 'Animacja zabójstwa', meta: 'PvP · Wizualne', go: 'pvp' as HubSection },
+      { id: 'glow', label: 'Target Glow (ptaki, karty, wiatr, pył, ogień)', meta: 'Wizualne', go: 'visuals' as HubSection },
       { id: 'aurora', label: 'Niebo zorzy (fioletowo-zielone)', meta: 'Wizualne', go: 'visuals' as HubSection },
       { id: 'skin', label: 'Zmiana skina (.png)', meta: 'Szafa · Kosmetyki', go: 'wardrobe' as HubSection },
       { id: 'cape', label: 'Peleryny', meta: 'Szafa · Kosmetyki', go: 'wardrobe' as HubSection },
       { id: 'wings', label: 'Skrzydła', meta: 'Szafa · Kosmetyki', go: 'wardrobe' as HubSection },
       { id: 'aura', label: 'Aury i nakrycia głowy', meta: 'Szafa · Kosmetyki', go: 'wardrobe' as HubSection },
-      { id: 'hud', label: 'Moduły HUD (12 kart)', meta: 'HUD', go: 'hud' as HubSection },
+      { id: 'hud', label: 'Moduły HUD (40 modułów Lunar)', meta: 'HUD', go: 'hud' as HubSection },
       { id: 'esc', label: 'Klasyczne menu ESC', meta: 'Różne', go: 'misc' as HubSection },
       { id: 'fps', label: 'FPS Boost & optymalizacja', meta: 'Różne', go: 'misc' as HubSection },
       { id: 'profiles', label: 'Profile i instancje', meta: 'Profile', go: 'profiles' as HubSection },
@@ -421,12 +786,117 @@ export function AmetystHubTab({
         </div>
       )}
 
-      {/* ─── PVP (KILL ANIMATION PICKER + LIVE PREVIEW) ─── */}
+      {/* ─── PVP (JUMP CIRCLES + KILL ANIMATION PICKER) ─── */}
       {section === 'pvp' && (
         <div
           key="hub-pvp"
-          className="soft-view-in relative z-10 flex-1 min-h-0 overflow-y-auto max-w-3xl w-full mx-auto space-y-5 pb-4"
+          className="soft-view-in relative z-10 flex-1 min-h-0 overflow-y-auto max-w-3xl w-full mx-auto space-y-4 pb-4"
         >
+          {/* Jump Circles Card */}
+          <div className="glass-dock rounded-2xl p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#faf8ff]" style={{ fontFamily: 'var(--font-display)' }}>
+                  Kółka po skoku (Jump Circles)
+                </h2>
+                <p className="text-xs text-[#9c92b0] mt-0.5">
+                  Świetlisty pierścień rozszerzający się na ziemi dokładnie w miejscu każdego skoku.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setJumpPreviewTick((t) => t + 1)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] text-xs text-[#e9d5ff] cursor-pointer"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  Skok
+                </button>
+                <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.05] border border-white/[0.1] text-xs text-white cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={settings.jumpCirclesEnabled}
+                    onChange={(e) => {
+                      updateSettings('jumpCirclesEnabled', e.target.checked);
+                      onLog('INFO', 'Ametyst', `Jump Circles: ${e.target.checked ? 'WŁĄCZONE' : 'WYŁĄCZONE'}.`);
+                    }}
+                    className="w-3.5 h-3.5 accent-[#c4b5fd]"
+                  />
+                  {settings.jumpCirclesEnabled ? 'ON' : 'OFF'}
+                </label>
+              </div>
+            </div>
+
+            <JumpCirclePreview
+              enabled={settings.jumpCirclesEnabled}
+              styleId={settings.jumpCircleStyle}
+              size={settings.jumpCircleSize}
+              duration={settings.jumpCircleDuration}
+              trigger={jumpPreviewTick}
+            />
+
+            <div className="flex flex-wrap gap-2">
+              {JUMP_CIRCLE_PRESETS.map((jc) => {
+                const active = settings.jumpCircleStyle === jc.id;
+                return (
+                  <button
+                    key={jc.id}
+                    type="button"
+                    onClick={() => {
+                      updateSettings('jumpCircleStyle', jc.id);
+                      setJumpPreviewTick((t) => t + 1);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-xs border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                      active
+                        ? 'bg-[#c4b5fd]/[0.18] border-[#c4b5fd]/65 text-white font-medium'
+                        : 'bg-white/[0.03] border-white/[0.08] text-[#b4abc6] hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: jc.color, boxShadow: `0 0 8px ${jc.glow}` }}
+                    />
+                    {jc.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <label className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#c4b5fd]">
+                  <span>Rozmiar pierścienia</span>
+                  <span className="font-mono">{settings.jumpCircleSize.toFixed(1)}×</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2.0}
+                  step={0.1}
+                  value={settings.jumpCircleSize}
+                  onChange={(e) => updateSettings('jumpCircleSize', Number(e.target.value))}
+                  className="cosmic-slider w-full"
+                />
+              </label>
+              <label className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#6ee7b7]">
+                  <span>Czas zaniku</span>
+                  <span className="font-mono">{settings.jumpCircleDuration.toFixed(1)}s</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={2.5}
+                  step={0.1}
+                  value={settings.jumpCircleDuration}
+                  onChange={(e) => updateSettings('jumpCircleDuration', Number(e.target.value))}
+                  className="cosmic-slider w-full"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Kill Animation Card */}
           <div className="glass-dock rounded-2xl p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -479,12 +949,56 @@ export function AmetystHubTab({
         </div>
       )}
 
-      {/* ─── VISUALS (AURORA SKY, KILL ANIM, MACOS GENIE, ESC STYLE) ─── */}
+      {/* ─── VISUALS (TARGET GLOW ORBITS, AURORA SKY, MACOS GENIE) ─── */}
       {section === 'visuals' && (
         <div
           key="hub-visuals"
-          className="soft-view-in relative z-10 flex-1 min-h-0 overflow-y-auto max-w-2xl w-full mx-auto pb-4"
+          className="soft-view-in relative z-10 flex-1 min-h-0 overflow-y-auto max-w-3xl w-full mx-auto space-y-4 pb-4"
         >
+          {/* Target Glow Card */}
+          <div className="glass-dock rounded-2xl p-5 space-y-4">
+            <div>
+              <h2 className="text-base font-semibold text-[#faf8ff]" style={{ fontFamily: 'var(--font-display)' }}>
+                Target Glow — efekty wokół uderzonego gracza
+              </h2>
+              <p className="text-xs text-[#9c92b0] mt-0.5">
+                Wybierz animację krążącą wokół celu, który trafiłeś: ptaki, karty, wiatr, pył, płomienie i bonusowe efekty Ametyst.
+              </p>
+            </div>
+
+            <TargetGlowPreview effectId={settings.targetGlowEffect} />
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+              {TARGET_GLOW_PRESETS.map((tg) => {
+                const active = settings.targetGlowEffect === tg.id;
+                return (
+                  <button
+                    key={tg.id}
+                    type="button"
+                    onClick={() => {
+                      updateSettings('targetGlowEffect', tg.id);
+                      onLog('INFO', 'Ametyst', `Target Glow: ${tg.label}.`);
+                    }}
+                    className={`p-2.5 rounded-xl text-left transition-all cursor-pointer border ${
+                      active
+                        ? 'bg-[#6ee7b7]/[0.16] border-[#6ee7b7]/65 shadow-[0_0_20px_rgba(110,231,183,0.16)]'
+                        : 'bg-white/[0.025] border-white/[0.07] hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="text-[11px] font-semibold text-[#faf8ff] truncate">{tg.label}</span>
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: tg.accent }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-[#9c92b0] mt-1 leading-tight line-clamp-2">{tg.description}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="glass-dock rounded-2xl p-5 divide-y divide-white/[0.07]">
             <label className="py-4 first:pt-1 flex items-center justify-between gap-5 cursor-pointer">
               <div>
@@ -583,34 +1097,102 @@ export function AmetystHubTab({
         </div>
       )}
 
-      {/* ─── HUD (12 MODULE TOGGLES) ─── */}
+      {/* ─── HUD (EXPANDED LUNAR-STYLE 40 MODULES) ─── */}
       {section === 'hud' && (
         <div
           key="hub-hud"
-          className="soft-view-in relative z-10 flex-1 min-h-0 overflow-y-auto max-w-2xl w-full mx-auto pb-4"
+          className="soft-view-in relative z-10 flex-1 min-h-0 overflow-y-auto max-w-3xl w-full mx-auto space-y-4 pb-4"
         >
           <div className="glass-dock rounded-2xl p-5 space-y-4">
-            <h2 className="text-base font-semibold text-[#faf8ff]" style={{ fontFamily: 'var(--font-display)' }}>
-              Moduły HUD (Prawy Shift)
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#faf8ff]" style={{ fontFamily: 'var(--font-display)' }}>
+                  Mody klienta ({HUD_TOGGLES.length + EXTRA_LUNAR_MODULES.length})
+                </h2>
+                <p className="text-[11px] text-[#9c92b0] mt-0.5">
+                  Włączone mody zapisują się automatycznie i można je przeciągać na ekranie pod Prawym Shiftem.
+                </p>
+              </div>
+              {onOpenHudEditor && (
+                <button
+                  type="button"
+                  onClick={onOpenHudEditor}
+                  className="btn-amethyst px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer"
+                >
+                  Ułóż na ekranie →
+                </button>
+              )}
+            </div>
+
+            {onChangeGuiOpacity && typeof guiOpacity === 'number' && (
+              <div className="flex items-center gap-4 px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+                <span className="text-xs text-[#dfd8ec] whitespace-nowrap">Przezroczystość tła GUI</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={Math.round(guiOpacity * 100)}
+                  style={{ '--pct': `${Math.round(guiOpacity * 100)}%` } as React.CSSProperties}
+                  onChange={(e) => onChangeGuiOpacity(Number(e.target.value) / 100)}
+                  className="ametyst-slider flex-1"
+                />
+                <span className="text-xs font-mono text-[#c4b5fd] w-10 text-right">
+                  {Math.round(guiOpacity * 100)}%
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
               {HUD_TOGGLES.map((m) => {
                 const on = hudModules[m.key];
                 return (
                   <button
                     key={m.key}
                     type="button"
-                    onClick={() => setHudModules((prev) => ({ ...prev, [m.key]: !prev[m.key] }))}
-                    className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                    onClick={() => handleToggleHud(m.key)}
+                    className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all cursor-pointer ${
                       on
                         ? 'bg-[#c4b5fd]/[0.16] border-[#c4b5fd]/45 text-white'
                         : 'bg-white/[0.025] border-white/[0.07] text-[#8e859f]'
                     }`}
                   >
-                    <span className="text-xs font-medium">{m.label}</span>
+                    <span className="text-xs font-medium truncate">{m.label}</span>
                     <span
-                      className={`w-6 h-3.5 rounded-full relative transition-colors ${
+                      className={`w-6 h-3.5 rounded-full relative transition-colors shrink-0 ${
                         on ? 'bg-[#a78bfa]' : 'bg-white/[0.12]'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white transition-all ${
+                          on ? 'left-3' : 'left-0.5'
+                        }`}
+                      />
+                    </span>
+                  </button>
+                );
+              })}
+
+              {EXTRA_LUNAR_MODULES.map((m) => {
+                const on = Boolean(extraModules[m.id]);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleToggleExtra(m.id)}
+                    className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                      on
+                        ? 'bg-[#6ee7b7]/[0.14] border-[#6ee7b7]/45 text-white'
+                        : 'bg-white/[0.025] border-white/[0.07] text-[#8e859f]'
+                    }`}
+                  >
+                    <div className="min-w-0 text-left">
+                      <div className="text-xs font-medium truncate leading-tight">{m.label}</div>
+                      <div className="text-[9px] font-mono text-[#a397ba]">{m.tag}</div>
+                    </div>
+                    <span
+                      className={`w-6 h-3.5 rounded-full relative transition-colors shrink-0 ${
+                        on ? 'bg-[#6ee7b7]' : 'bg-white/[0.12]'
                       }`}
                     >
                       <span

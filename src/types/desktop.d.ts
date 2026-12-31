@@ -17,6 +17,11 @@ export interface DesktopLaunchPayload {
   auroraSky?: boolean;
   killAnimation?: string;
   genieAnimations?: boolean;
+  jumpCirclesEnabled?: boolean;
+  jumpCircleStyle?: string;
+  jumpCircleSize?: number;
+  jumpCircleDuration?: number;
+  targetGlowEffect?: string;
   cosmetics?: {
     capeId: string;
     customCapeDataUrl: string | null;

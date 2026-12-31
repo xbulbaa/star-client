@@ -35,8 +35,11 @@ public final class VoidClientMod implements ClientModInitializer {
     private static int savedFovBeforeZoom = -1;
     private static int auraParticleTick = 0;
     private static boolean appliedNightVision = false;
-    private static net.minecraft.entity.LivingEntity lastAttackedEntity = null;
-    private static long lastAttackedEntityAt = 0L;
+    public static net.minecraft.entity.LivingEntity lastAttackedEntity = null;
+    public static long lastAttackedEntityAt = 0L;
+    private static boolean prevOnGround = true;
+    private static final java.util.List<double[]> activeJumpCircles = new java.util.ArrayList<>();
+    private static int targetGlowTick = 0;
 
     private static KeyBinding openHudMenuKey;
     private static KeyBinding zoomKey;
@@ -163,13 +166,57 @@ public final class VoidClientMod implements ClientModInitializer {
 
                             // Trigger selected kill animation when recently hit entity is defeated
                 if (lastAttackedEntity != null && client.world != null) {
-                    if (System.currentTimeMillis() - lastAttackedEntityAt > 4000L) {
+                    if (System.currentTimeMillis() - lastAttackedEntityAt > 6000L) {
                         lastAttackedEntity = null;
                     } else if (lastAttackedEntity.isDead() || lastAttackedEntity.getHealth() <= 0.0f) {
                         spawnKillAnimation(client, lastAttackedEntity.getX(), lastAttackedEntity.getY() + 1.0, lastAttackedEntity.getZ());
                         lastAttackedEntity = null;
                     }
                 }
+            // Jump Circles: detect jump & spawn expanding ground ring particles
+            if (client.player != null && client.world != null) {
+                boolean onGroundNow = client.player.isOnGround();
+                if (CONFIG.jumpCirclesEnabled && prevOnGround && !onGroundNow && client.player.getVelocity().y > 0.12) {
+                    activeJumpCircles.add(new double[] { client.player.getX(), client.player.getY() + 0.06, client.player.getZ(), (double) System.currentTimeMillis() });
+                    if (activeJumpCircles.size() > 8) activeJumpCircles.remove(0);
+                }
+                prevOnGround = onGroundNow;
+                if (!activeJumpCircles.isEmpty()) {
+                    long jcNow = System.currentTimeMillis();
+                    long lifeMs = Math.max(500L, Math.round(CONFIG.jumpCircleDuration * 1000.0));
+                    java.util.Iterator<double[]> it = activeJumpCircles.iterator();
+                    while (it.hasNext()) {
+                        double[] c = it.next();
+                        double p = (jcNow - c[3]) / (double) lifeMs;
+                        if (p >= 1.0) { it.remove(); continue; }
+                        double radius = (0.28 + p * 1.45) * Math.max(0.5, CONFIG.jumpCircleSize);
+                        int segs = 14;
+                        String st = CONFIG.jumpCircleStyle == null ? "amethyst_ring" : CONFIG.jumpCircleStyle;
+                        for (int i = 0; i < segs; i++) {
+                            double ang = (i / (double) segs) * Math.PI * 2.0 + p * 1.5;
+                            double rx = c[0] + Math.cos(ang) * radius;
+                            double rz = c[2] + Math.sin(ang) * radius;
+                            var pt = switch (st) {
+                                case "aurora" -> (i % 2 == 0) ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.WITCH;
+                                case "neon_violet" -> ParticleTypes.DRAGON_BREATH;
+                                case "crystal_white" -> ParticleTypes.END_ROD;
+                                case "emerald" -> ParticleTypes.HAPPY_VILLAGER;
+                                default -> (i % 3 == 0) ? ParticleTypes.END_ROD : ParticleTypes.PORTAL;
+                            };
+                            client.world.addParticle(pt, rx, c[1], rz, 0.0, 0.01, 0.0);
+                        }
+                    }
+                }
+            }
+            // Target Glow orbiting particles around recently hit living entity
+            if (lastAttackedEntity != null && client.world != null && CONFIG.targetGlowEffect != null && !CONFIG.targetGlowEffect.equals("none")) {
+                if (lastAttackedEntity.isAlive() && System.currentTimeMillis() - lastAttackedEntityAt < 6000L) {
+                    targetGlowTick++;
+                    if (targetGlowTick % 2 == 0) {
+                        spawnTargetGlow(client, lastAttackedEntity.getX(), lastAttackedEntity.getY(), lastAttackedEntity.getZ(), lastAttackedEntity.getHeight());
+                    }
+                }
+            }
             VoidHudRenderer.tickClickCounters(client);
         });
     }
@@ -266,6 +313,36 @@ public final class VoidClientMod implements ClientModInitializer {
                 }
             }
             default -> {}
+        }
+    }
+
+    private static void spawnTargetGlow(MinecraftClient client, double tx, double ty, double tz, double h) {
+        if (client.world == null) return;
+        String eff = CONFIG.targetGlowEffect;
+        double t = System.currentTimeMillis() * 0.0045;
+        int count = switch (eff) {
+            case "dust", "wind" -> 6;
+            case "stars", "flames" -> 4;
+            default -> 3;
+        };
+        for (int i = 0; i < count; i++) {
+            double ang = t + (i * Math.PI * 2.0 / count);
+            double r = eff.equals("wind") ? 0.95 : (eff.equals("dust") ? 0.85 : 0.78);
+            double py = ty + h * (0.28 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.4 + i * 2.0)));
+            double px = tx + Math.cos(ang) * r;
+            double pz = tz + Math.sin(ang) * r;
+            switch (eff) {
+                case "birds" -> client.world.addParticle(ParticleTypes.CLOUD, px, py + 0.25, pz, -Math.sin(ang) * 0.04, 0.01, Math.cos(ang) * 0.04);
+                case "cards" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CRIT : ParticleTypes.ENCHANTED_HIT, px, py, pz, 0.0, 0.02, 0.0);
+                case "wind" -> client.world.addParticle(ParticleTypes.WHITE_ASH, px, ty + 0.2 + (i * h * 0.14), pz, -Math.sin(ang) * 0.09, 0.02, Math.cos(ang) * 0.09);
+                case "dust" -> client.world.addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, ty + h * 0.4, pz, (Math.random() - 0.5) * 0.04, 0.02, (Math.random() - 0.5) * 0.04);
+                case "flames" -> client.world.addParticle(ParticleTypes.FLAME, px, py, pz, 0.0, 0.03, 0.0);
+                case "amethyst_shards" -> client.world.addParticle(ParticleTypes.WITCH, px, py, pz, 0.0, 0.025, 0.0);
+                case "aurora_ring" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, px, ty + h * 0.55, pz, 0.0, 0.01, 0.0);
+                case "stars" -> client.world.addParticle(ParticleTypes.END_ROD, px, py + 0.15, pz, 0.0, 0.02, 0.0);
+                case "butterflies" -> client.world.addParticle(i % 2 == 0 ? ParticleTypes.CHERRY_LEAVES : ParticleTypes.WITCH, px, py + 0.2, pz, 0.0, 0.015, 0.0);
+                default -> {}
+            }
         }
     }
 }
