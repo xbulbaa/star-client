@@ -665,10 +665,7 @@ public final class VoidWidgets {
         int bc = scaleAlpha(botColor, op);
         int rc = scaleAlpha(rimColor, Math.min(1.0f, op * 1.1f));
 
-        // Soft drop shadow beneath
-        if (r >= 2) {
-            ctx.fill(x + r, y + h, x + w - r, y + h + 2, scaleAlpha(0x36000000, op));
-        }
+        // Clean frameless capsule silhouette (no flat protruding bottom bar)
 
         for (int row = 0; row < h; row++) {
             int inset = 0;
@@ -703,7 +700,7 @@ public final class VoidWidgets {
                     double dy = prevRow - (h - r) + 0.5;
                     prevInset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
                 }
-                int rimSpan = Math.max(1, prevInset - inset);
+                int rimSpan = Math.max(1, Math.min(2, prevInset - inset));
                 ctx.fill(lx, y + row, Math.min(rx, lx + rimSpan), y + row + 1, rc);
                 ctx.fill(Math.max(lx, rx - rimSpan), y + row, rx, y + row + 1, rc);
             }

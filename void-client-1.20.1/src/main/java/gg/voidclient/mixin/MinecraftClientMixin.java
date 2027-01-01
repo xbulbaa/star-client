@@ -26,7 +26,6 @@ public abstract class MinecraftClientMixin {
         if (
             VoidClientMod.CONFIG.replaceTitleScreen
                 && screen instanceof TitleScreen
-                && !(screen instanceof VoidTitleScreen)
         ) {
             return new VoidTitleScreen();
         }

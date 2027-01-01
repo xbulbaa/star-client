@@ -48,6 +48,9 @@ public final class VoidWorldVisualsRenderer {
     private static final Identifier TEX_WIND = Identifier.of("void_client", "textures/effects/wind_streak.png");
     private static final Identifier TEX_AURORA = Identifier.of("void_client", "textures/effects/aurora_curtain.png");
     private static final Identifier TEX_RING = Identifier.of("void_client", "textures/effects/magic_ring.png");
+    private static final Identifier TEX_SKY_STARS = Identifier.of("void_client", "textures/sky/sky_stars.png");
+    private static final Identifier TEX_SKY_AURORA = Identifier.of("void_client", "textures/sky/aurora_blue_green.png");
+    private static final Identifier TEX_BLACK_HOLE = Identifier.of("void_client", "textures/sky/black_hole.png");
 
     private VoidWorldVisualsRenderer() {}
 
@@ -65,9 +68,8 @@ public final class VoidWorldVisualsRenderer {
         Vec3d camPos = camera.getPos();
         double t = (System.currentTimeMillis() % 1_000_000L) * 0.001;
 
-        if (cfg.auroraSky) {
-            VertexConsumer auroraVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_AURORA));
-            renderAuroraSky(matrices, auroraVc, cfg, t);
+        if (cfg.auroraSky && mc.world.getDimension().hasSkyLight()) {
+            renderCosmicSkyInWorld(mc, matrices, consumers, camera, cfg, t);
         }
 
         if (cfg.jumpCirclesEnabled) {
@@ -99,80 +101,150 @@ public final class VoidWorldVisualsRenderer {
         }
     }
 
-    private static int[][] auroraPalette(String style) {
-        if (style == null) style = "violet_mint";
+    private static int[] auroraTint(String style) {
+        if (style == null) return new int[] { 255, 255, 255 };
         return switch (style) {
-            case "emerald" -> new int[][] { { 52, 211, 153 }, { 110, 231, 183 }, { 56, 189, 248 } };
-            case "cosmic" -> new int[][] { { 99, 102, 241 }, { 196, 181, 253 }, { 244, 114, 182 } };
-            case "rose" -> new int[][] { { 244, 114, 182 }, { 196, 181, 253 }, { 251, 113, 133 } };
-            case "gold" -> new int[][] { { 251, 191, 36 }, { 253, 224, 71 }, { 196, 181, 253 } };
-            default -> new int[][] { { 110, 231, 183 }, { 167, 139, 250 }, { 216, 180, 254 } };
+            case "violet_mint" -> new int[] { 215, 185, 255 };
+            case "emerald" -> new int[] { 120, 255, 195 };
+            case "cosmic" -> new int[] { 170, 195, 255 };
+            case "rose" -> new int[] { 255, 175, 225 };
+            case "gold" -> new int[] { 255, 230, 145 };
+            default -> new int[] { 255, 255, 255 }; // "blue_green": pure electric cyan-emerald from PNG!
         };
     }
 
-    private static void renderAuroraSky(MatrixStack matrices, VertexConsumer vc, VoidClientConfig cfg, double t) {
-        int[][] pal = auroraPalette(cfg.auroraStyle);
-        float intensity = Math.max(0.2f, Math.min(1.5f, cfg.auroraIntensity));
-        float baseH = Math.max(35f, Math.min(115f, cfg.auroraHeight));
-        double animT = t * Math.max(0.2f, Math.min(2.5f, cfg.auroraSpeed)) * 0.55;
+    private static void renderCosmicSkyInWorld(
+        MinecraftClient mc,
+        MatrixStack matrices,
+        VertexConsumerProvider consumers,
+        Camera camera,
+        VoidClientConfig cfg,
+        double t
+    ) {
+        float viewDistBlocks = mc.options.getViewDistance().getValue() * 16.0f;
+        float farPlane = mc.gameRenderer.getFarPlaneDistance();
+        float skyR = Math.min(Math.max(140.0f, farPlane * 0.85f), Math.max(168.0f, viewDistBlocks + 48.0f));
+        float intensity = Math.max(0.25f, Math.min(1.5f, cfg.auroraIntensity));
+        float heightScale = Math.max(0.6f, Math.min(1.5f, cfg.auroraHeight / 62.0f));
+        double animT = t * Math.max(0.2f, Math.min(2.5f, cfg.auroraSpeed)) * 0.42;
+        int[] tint = auroraTint(cfg.auroraStyle);
 
-        matrices.push();
-        MatrixStack.Entry entry = matrices.peek();
+        VertexConsumerProvider.Immediate imm = (consumers instanceof VertexConsumerProvider.Immediate i) ? i : null;
+        RenderLayer starsLayer = RenderLayer.getEntityCutoutNoCull(TEX_SKY_STARS);
+        RenderLayer auroraLayer = RenderLayer.getEyes(TEX_SKY_AURORA);
+        RenderLayer bhLayer = RenderLayer.getEntityTranslucent(TEX_BLACK_HOLE);
 
-        int bands = 4;
-        int segs = 32;
-        float span = 230f;
-        float ribbonHeight = 40f;
 
-        for (int b = 0; b < bands; b++) {
-            float zBase = -115f + b * 70f;
-            float yOffset = baseH + (b % 2 == 0 ? 0f : 12f);
-            float phase = b * 1.65f;
-            int[] cBot = pal[b % pal.length];
-            int[] cTop = pal[(b + 1) % pal.length];
+            // 1) Full 360-degree pitch-black starry skybox cube (replaces bright day sky & clouds behind terrain!)
+            matrices.push();
+            MatrixStack.Entry skyEntry = matrices.peek();
+            VertexConsumer starVc = consumers.getBuffer(starsLayer);
+            drawSkyCube(starVc, skyEntry, skyR, 1.0f);
+            matrices.pop();
+            if (imm != null) imm.draw(starsLayer);
 
-            for (int i = 0; i < segs; i++) {
-                float u0 = i / (float) segs;
-                float u1 = (i + 1) / (float) segs;
-                float x0 = (u0 - 0.5f) * span;
-                float x1 = (u1 - 0.5f) * span;
+            // 2) Luminous 360-degree blue-green Aurora Borealis curtains soaring over the black starry sky
+            matrices.push();
+            MatrixStack.Entry aurEntry = matrices.peek();
+            VertexConsumer aurVc = consumers.getBuffer(auroraLayer);
+            int ar = clampByte(tint[0] * Math.min(1.0f, 0.82f + 0.18f * intensity));
+            int ag = clampByte(tint[1] * Math.min(1.0f, 0.82f + 0.18f * intensity));
+            int ab = clampByte(tint[2] * Math.min(1.0f, 0.82f + 0.18f * intensity));
+            int aa = clampByte(225f * intensity);
 
-                float wave0 = (float) (Math.sin(u0 * 7.2 + animT + phase) * 18.0 + Math.cos(u0 * 12.5 - animT * 0.7) * 6.5);
-                float wave1 = (float) (Math.sin(u1 * 7.2 + animT + phase) * 18.0 + Math.cos(u1 * 12.5 - animT * 0.7) * 6.5);
-                float z0 = zBase + wave0;
-                float z1 = zBase + wave1;
+            // Outer sweeping crown curtain
+            drawAuroraRing(aurVc, aurEntry, skyR * 0.83f, skyR * 0.08f, skyR * 0.50f * heightScale, 36, animT, 0.0, ar, ag, ab, aa);
+            // Second overlapping higher northern-lights veil for rich depth
+            drawAuroraRing(aurVc, aurEntry, skyR * 0.78f, skyR * 0.22f, skyR * 0.62f * heightScale, 32, -animT * 0.85, 1.9, ar, ag, ab, clampByte(aa * 0.78f));
+            matrices.pop();
+            if (imm != null) imm.draw(auroraLayer);
 
-                float lift0 = (float) Math.sin(u0 * 5.0 + animT * 0.9 + phase) * 4.5f;
-                float lift1 = (float) Math.sin(u1 * 5.0 + animT * 0.9 + phase) * 4.5f;
+            // 3) Majestic tilted glowing Black Hole hovering cleanly high in the night sky
+            float bhDist = skyR * 0.80f;
+            float bhHalf = skyR * 0.155f;
+            float bx = 0.42f * bhDist;
+            float by = 0.46f * bhDist;
+            float bz = -0.78f * bhDist;
+            matrices.push();
+            matrices.translate(bx, by, bz);
+            matrices.multiply(camera.getRotation());
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) (Math.sin(t * 0.18) * 3.0)));
+            VertexConsumer bhVc = consumers.getBuffer(bhLayer);
+            texturedVerticalQuad(bhVc, matrices.peek(), bhHalf, bhHalf, 255, 255, 255, 255);
+            matrices.pop();
+            if (imm != null) imm.draw(bhLayer);
+    }
 
-                float edgeFade0 = (float) Math.sin(u0 * Math.PI);
-                float edgeFade1 = (float) Math.sin(u1 * Math.PI);
-                int aBot0 = clampByte(edgeFade0 * 180f * intensity);
-                int aBot1 = clampByte(edgeFade1 * 180f * intensity);
-                int aTop0 = clampByte(edgeFade0 * 95f * intensity);
-                int aTop1 = clampByte(edgeFade1 * 95f * intensity);
+    private static void drawSkyCube(VertexConsumer vc, MatrixStack.Entry e, float r, float uv) {
+        // +Y (top)
+        quadUv(vc, e, -r,  r, -r,  r,  r, -r,  r,  r,  r, -r,  r,  r, uv, uv, 255, 255, 255, 255, 0f, -1f, 0f);
+        // -Y (bottom)
+        quadUv(vc, e, -r, -r,  r,  r, -r,  r,  r, -r, -r, -r, -r, -r, uv, uv, 255, 255, 255, 255, 0f, 1f, 0f);
+        // -Z (north)
+        quadUv(vc, e, -r, -r, -r,  r, -r, -r,  r,  r, -r, -r,  r, -r, uv, uv, 255, 255, 255, 255, 0f, 0f, 1f);
+        // +Z (south)
+        quadUv(vc, e,  r, -r,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r, uv, uv, 255, 255, 255, 255, 0f, 0f, -1f);
+        // -X (west)
+        quadUv(vc, e, -r, -r,  r, -r, -r, -r, -r,  r, -r, -r,  r,  r, uv, uv, 255, 255, 255, 255, 1f, 0f, 0f);
+        // +X (east)
+        quadUv(vc, e,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r,  r, -r, uv, uv, 255, 255, 255, 255, -1f, 0f, 0f);
+    }
 
-                float yb0 = yOffset + lift0;
-                float yb1 = yOffset + lift1;
-                float yt0 = yb0 + ribbonHeight;
-                float yt1 = yb1 + ribbonHeight;
+    private static void drawAuroraRing(
+        VertexConsumer vc,
+        MatrixStack.Entry e,
+        float baseR,
+        float yBot,
+        float yTop,
+        int segs,
+        double animT,
+        double phase,
+        int r, int g, int b, int a
+    ) {
+        for (int i = 0; i < segs; i++) {
+            float u0 = i / (float) segs;
+            float u1 = (i + 1) / (float) segs;
+            double a0 = u0 * Math.PI * 2.0;
+            double a1 = u1 * Math.PI * 2.0;
 
-                // Continuous UV along ribbon for striated vertical northern-lights rays
-                float tu0 = u0;
-                float tu1 = u1;
+            float wave0 = (float) (Math.sin(a0 * 3.0 + animT + phase) * baseR * 0.08 + Math.cos(a0 * 5.0 - animT * 0.7) * baseR * 0.03);
+            float wave1 = (float) (Math.sin(a1 * 3.0 + animT + phase) * baseR * 0.08 + Math.cos(a1 * 5.0 - animT * 0.7) * baseR * 0.03);
+            float r0 = baseR + wave0;
+            float r1 = baseR + wave1;
 
-                vtx(vc, entry, x0, yb0, z0, tu0, 1f, cBot[0], cBot[1], cBot[2], aBot0, 0f, 0f, 1f);
-                vtx(vc, entry, x1, yb1, z1, tu1, 1f, cBot[0], cBot[1], cBot[2], aBot1, 0f, 0f, 1f);
-                vtx(vc, entry, x1, yt1, z1, tu1, 0f, cTop[0], cTop[1], cTop[2], aTop1, 0f, 0f, 1f);
-                vtx(vc, entry, x0, yt0, z0, tu0, 0f, cTop[0], cTop[1], cTop[2], aTop0, 0f, 0f, 1f);
+            float x0 = (float) Math.cos(a0) * r0;
+            float z0 = (float) Math.sin(a0) * r0;
+            float x1 = (float) Math.cos(a1) * r1;
+            float z1 = (float) Math.sin(a1) * r1;
 
-                vtx(vc, entry, x0, yt0, z0, tu0, 0f, cTop[0], cTop[1], cTop[2], aTop0, 0f, 0f, -1f);
-                vtx(vc, entry, x1, yt1, z1, tu1, 0f, cTop[0], cTop[1], cTop[2], aTop1, 0f, 0f, -1f);
-                vtx(vc, entry, x1, yb1, z1, tu1, 1f, cBot[0], cBot[1], cBot[2], aBot1, 0f, 0f, -1f);
-                vtx(vc, entry, x0, yb0, z0, tu0, 1f, cBot[0], cBot[1], cBot[2], aBot0, 0f, 0f, -1f);
-            }
+            float dy0 = (float) Math.sin(a0 * 2.0 + animT * 0.8 + phase) * 8.0f;
+            float dy1 = (float) Math.sin(a1 * 2.0 + animT * 0.8 + phase) * 8.0f;
+
+            // Sample full aurora_blue_green.png smoothly twice around the 360-degree horizon
+            float tu0 = (u0 * 2.0f) % 1.0f;
+            float tu1 = (u1 * 2.0f) % 1.0f;
+            if (tu1 < tu0) tu1 = 1.0f;
+
+            vtx(vc, e, x0, yBot + dy0, z0, tu0, 1f, r, g, b, a, 0f, 0f, 1f);
+            vtx(vc, e, x1, yBot + dy1, z1, tu1, 1f, r, g, b, a, 0f, 0f, 1f);
+            vtx(vc, e, x1, yTop + dy1, z1, tu1, 0f, r, g, b, a, 0f, 0f, 1f);
+            vtx(vc, e, x0, yTop + dy0, z0, tu0, 0f, r, g, b, a, 0f, 0f, 1f);
+
+            vtx(vc, e, x0, yTop + dy0, z0, tu0, 0f, r, g, b, a, 0f, 0f, -1f);
+            vtx(vc, e, x1, yTop + dy1, z1, tu1, 0f, r, g, b, a, 0f, 0f, -1f);
+            vtx(vc, e, x1, yBot + dy1, z1, tu1, 1f, r, g, b, a, 0f, 0f, -1f);
+            vtx(vc, e, x0, yBot + dy0, z0, tu0, 1f, r, g, b, a, 0f, 0f, -1f);
         }
-        matrices.pop();
+    }
+
+    private static void quadUv(VertexConsumer vc, MatrixStack.Entry e,
+        float x0, float y0, float z0, float x1, float y1, float z1,
+        float x2, float y2, float z2, float x3, float y3, float z3,
+        float maxU, float maxV, int r, int g, int b, int a, float nx, float ny, float nz) {
+        vtx(vc, e, x0, y0, z0, 0f,   maxV, r, g, b, a, nx, ny, nz);
+        vtx(vc, e, x1, y1, z1, maxU, maxV, r, g, b, a, nx, ny, nz);
+        vtx(vc, e, x2, y2, z2, maxU, 0f,   r, g, b, a, nx, ny, nz);
+        vtx(vc, e, x3, y3, z3, 0f,   0f,   r, g, b, a, nx, ny, nz);
     }
 
     private static int[] jumpCircleColor(String style, boolean inner) {

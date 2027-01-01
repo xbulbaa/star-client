@@ -84,8 +84,9 @@ public final class VoidClientConfig {
     public boolean replaceEscMenu = true;
     public boolean fpsBoostEnabled = true;
     public boolean auroraSky = true;
-    public String auroraStyle = "violet_mint";
-    public float auroraIntensity = 0.85f;
+    public int configVersion = 2;
+    public String auroraStyle = "blue_green";
+    public float auroraIntensity = 1.0f;
     public float auroraHeight = 62.0f;
     public float auroraSpeed = 1.0f;
     public boolean genieAnimations = true;
@@ -180,8 +181,9 @@ public final class VoidClientConfig {
         if (!Float.isFinite(jumpCircleDuration)) jumpCircleDuration = 1.2f;
         jumpCircleDuration = Math.max(0.5f, Math.min(2.5f, jumpCircleDuration));
         if (targetGlowEffect == null || targetGlowEffect.isEmpty()) targetGlowEffect = "birds";
-        if (auroraStyle == null || auroraStyle.isEmpty()) auroraStyle = "violet_mint";
-        if (!Float.isFinite(auroraIntensity)) auroraIntensity = 0.85f;
+        if (configVersion < 2) { auroraSky = true; auroraStyle = "blue_green"; auroraIntensity = 1.0f; configVersion = 2; }
+        if (auroraStyle == null || auroraStyle.isEmpty()) auroraStyle = "blue_green";
+        if (!Float.isFinite(auroraIntensity)) auroraIntensity = 1.0f;
         auroraIntensity = Math.max(0.2f, Math.min(1.5f, auroraIntensity));
         if (!Float.isFinite(auroraHeight)) auroraHeight = 62.0f;
         auroraHeight = Math.max(35.0f, Math.min(115.0f, auroraHeight));

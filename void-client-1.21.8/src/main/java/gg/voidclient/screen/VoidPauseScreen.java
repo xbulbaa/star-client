@@ -69,8 +69,8 @@ public final class VoidPauseScreen extends GameMenuScreen {
             this::disconnectToMenu
         ));
 
-        int toggleW = 84;
-        int toggleH = 16;
+        int toggleW = Math.max(96, this.textRenderer.getWidth("Klasyczne GUI") + 22);
+        int toggleH = 17;
         addDrawableChild(new VoidCapsuleButton(
             this.width - toggleW - 10,
             this.height - toggleH - 10,
@@ -101,7 +101,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
-        ctx.fillGradient(0, 0, this.width, this.height, 0x580B0714, 0x9206030D);
+        ctx.fillGradient(0, 0, this.width, this.height, 0x44020509, 0x7E000205);
     }
 
     @Override

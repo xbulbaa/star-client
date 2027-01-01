@@ -6,7 +6,7 @@ import gg.voidclient.screen.VoidWidgets.VoidCapsuleButton;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
@@ -17,7 +17,15 @@ import net.minecraft.text.Text;
  * row 1 = Graj (lavender->white primary) + Serwery (dark frosted glass),
  * row 2 = 4 compact rounded-square icon buttons directly below.
  */
-public final class VoidTitleScreen extends TitleScreen {
+public final class VoidTitleScreen extends Screen {
+    public VoidTitleScreen() {
+        super(Text.literal("Ametyst"));
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return false;
+    }
     private int[][] dockBounds = new int[0][];
     private String[] dockTooltips = new String[0];
 
@@ -95,7 +103,7 @@ public final class VoidTitleScreen extends TitleScreen {
             String user = this.client.getSession() != null ? this.client.getSession().getUsername() : "Gracz";
             String label = "Logged in as " + user;
             int bw = 18 + this.textRenderer.getWidth(label) + 10;
-            VoidWidgets.drawCapsule(ctx, 10, 9, bw, 18, 0xA8161022, 0xB80B0714, 0x44FFFFFF, 1.0f);
+            VoidWidgets.drawCapsule(ctx, 10, 9, bw, 18, 0xB8070B12, 0xCC030508, 0x55FFFFFF, 1.0f);
             VoidWidgets.drawMiniFace(ctx, 16, 14, 8);
             ctx.drawTextWithShadow(this.textRenderer, label, 28, 14, 0xFFEFEAFF);
         }
@@ -103,8 +111,8 @@ public final class VoidTitleScreen extends TitleScreen {
         // Subtle glowing pixel-art Ametyst crystal centered above wordmark
         int cx = this.width / 2;
         int cy = (int) (this.height * 0.30f) + VoidWidgets.floatOffset(0.1f, 1.5f);
-        VoidWidgets.drawGlowCircle(ctx, cx, cy, 24, 0x16C4B5FD);
-        VoidWidgets.drawGlowCircle(ctx, cx, cy, 16, 0x1EA78BFA);
+        int bhSize = Math.max(128, Math.min(200, Math.round(this.height * 0.56f)));
+        VoidCosmicRenderer.renderBlackHole(ctx, cx, cy, bhSize);
         drawAmetystShardLogo(ctx, cx, cy, 3);
 
         // Bold white "Ametyst" wordmark + spaced lavender "C L I E N T"
@@ -112,10 +120,10 @@ public final class VoidTitleScreen extends TitleScreen {
         float titleScale = Math.max(2.0f, Math.min(2.65f, this.height / 110f));
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "Ametyst", cx, wordmarkY, titleScale, 0xFFFFFFFF, true);
         int subY = wordmarkY + Math.round(titleScale * 9.5f) + 3;
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "C  L  I  E  N  T", cx, subY, 0.85f, 0xCCC4B5FD, false);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "C  L  I  E  N  T", cx, subY, 0.85f, 0xD0A5F3FC, false);
 
         // Subtle bottom-left version text
-        ctx.drawText(this.textRenderer, "Ametyst " + VoidClientMod.VERSION + " · " + VoidIntegrations.getMinecraftVersion(), 10, this.height - 14, 0x66DDD6FE, false);
+        ctx.drawText(this.textRenderer, "Ametyst " + VoidClientMod.VERSION + " · " + VoidIntegrations.getMinecraftVersion(), 10, this.height - 14, 0x88E2E8F0, false);
 
         for (Element child : this.children()) {
             if (child instanceof Drawable drawable) {

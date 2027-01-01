@@ -54,8 +54,8 @@ public final class VoidAmetystScreen extends Screen {
     };
     private static final String[] AURAS = { "none", "ice_ring", "stardust" };
     private static final String[] HEADS = { "none", "halo", "crown", "visor" };
-    private static final String[] AURORA_STYLES = { "violet_mint", "emerald", "cosmic", "rose", "gold" };
-    private static final String[] AURORA_LABELS = { "Fiolet i mięta", "Szmaragd", "Kosmos", "Róż", "Złoto" };
+    private static final String[] AURORA_STYLES = { "blue_green", "violet_mint", "emerald", "cosmic", "rose", "gold" };
+    private static final String[] AURORA_LABELS = { "Niebiesko-zielona", "Fiolet i mięta", "Szmaragd", "Kosmos", "Róż", "Złoto" };
 
     private final Screen parent;
     private int page = 0; // 0=home, 1=pvp, 2=visuals, 3=wardrobe, 4=misc, 5=12-card Moduły HUD, 6=all 40
