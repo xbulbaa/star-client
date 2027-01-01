@@ -96,6 +96,16 @@ public final class VoidClientMod implements ClientModInitializer {
                 if (entity instanceof net.minecraft.entity.LivingEntity living) {
                     lastAttackedEntity = living;
                     lastAttackedEntityAt = now;
+                    // Hit spark burst (subtle crisp amethyst shimmer on hit)
+                    if (CONFIG.targetGlowEffect != null && !CONFIG.targetGlowEffect.equals("none")) {
+                        double hx = living.getX();
+                        double hy = living.getY() + living.getHeight() * 0.55;
+                        double hz = living.getZ();
+                        for (int s = 0; s < 5; s++) {
+                            double sa = (s / 5.0) * Math.PI * 2.0 + Math.random() * 0.4;
+                            world.addParticleClient(s % 2 == 0 ? ParticleTypes.WITCH : ParticleTypes.END_ROD, hx, hy, hz, Math.cos(sa) * 0.14, 0.06 + Math.random() * 0.06, Math.sin(sa) * 0.14);
+                        }
+                    }
                 }
             }
             return ActionResult.PASS;
@@ -114,6 +124,10 @@ public final class VoidClientMod implements ClientModInitializer {
                 if (CONFIG.showSprint) {
                     toggleSprintEnabled = !toggleSprintEnabled;
                 }
+            }
+            if (client.world == null) {
+                lastAttackedEntity = null;
+                comboCount = 0;
             }
             if (client.player != null) {
                 if (CONFIG.showSprint && toggleSprintEnabled && client.options.forwardKey.isPressed()) {
@@ -295,36 +309,6 @@ public final class VoidClientMod implements ClientModInitializer {
                 }
             }
             default -> {}
-        }
-    }
-
-    private static void spawnTargetGlow(MinecraftClient client, double tx, double ty, double tz, double h) {
-        if (client.world == null) return;
-        String eff = CONFIG.targetGlowEffect;
-        double t = System.currentTimeMillis() * 0.0045;
-        int count = switch (eff) {
-            case "dust", "wind" -> 6;
-            case "stars", "flames" -> 4;
-            default -> 3;
-        };
-        for (int i = 0; i < count; i++) {
-            double ang = t + (i * Math.PI * 2.0 / count);
-            double r = eff.equals("wind") ? 0.95 : (eff.equals("dust") ? 0.85 : 0.78);
-            double py = ty + h * (0.28 + 0.55 * (0.5 + 0.5 * Math.sin(t * 1.4 + i * 2.0)));
-            double px = tx + Math.cos(ang) * r;
-            double pz = tz + Math.sin(ang) * r;
-            switch (eff) {
-                case "birds" -> client.world.addParticleClient(ParticleTypes.CLOUD, px, py + 0.25, pz, -Math.sin(ang) * 0.04, 0.01, Math.cos(ang) * 0.04);
-                case "cards" -> client.world.addParticleClient(i % 2 == 0 ? ParticleTypes.CRIT : ParticleTypes.ENCHANTED_HIT, px, py, pz, 0.0, 0.02, 0.0);
-                case "wind" -> client.world.addParticleClient(ParticleTypes.WHITE_ASH, px, ty + 0.2 + (i * h * 0.14), pz, -Math.sin(ang) * 0.09, 0.02, Math.cos(ang) * 0.09);
-                case "dust" -> client.world.addParticleClient(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, ty + h * 0.4, pz, (Math.random() - 0.5) * 0.04, 0.02, (Math.random() - 0.5) * 0.04);
-                case "flames" -> client.world.addParticleClient(ParticleTypes.FLAME, px, py, pz, 0.0, 0.03, 0.0);
-                case "amethyst_shards" -> client.world.addParticleClient(ParticleTypes.WITCH, px, py, pz, 0.0, 0.025, 0.0);
-                case "aurora_ring" -> client.world.addParticleClient(i % 2 == 0 ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.PORTAL, px, ty + h * 0.55, pz, 0.0, 0.01, 0.0);
-                case "stars" -> client.world.addParticleClient(ParticleTypes.END_ROD, px, py + 0.15, pz, 0.0, 0.02, 0.0);
-                case "butterflies" -> client.world.addParticleClient(i % 2 == 0 ? ParticleTypes.CHERRY_LEAVES : ParticleTypes.WITCH, px, py + 0.2, pz, 0.0, 0.015, 0.0);
-                default -> {}
-            }
         }
     }
 }

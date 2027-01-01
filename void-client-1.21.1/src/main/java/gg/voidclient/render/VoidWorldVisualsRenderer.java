@@ -12,19 +12,42 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 
 /**
- * Pure 3D world-space visual effects (safe on Fabric 1.20.1 - 1.21.8 & Sodium):
- * - Sweeping Aurora Borealis sky curtains overhead (editable style/height/intensity/speed)
- * - Smooth glowing double-ring Jump Circles on the ground
- * - Articulated 3D orbiting Target Glow effects around recently hit players/mobs
+ * Pure 3D textured world-space visual effects (safe on Fabric 1.20.1 - 1.21.8 & Sodium):
+ * Every effect uses its own crisp 128x128 anti-aliased RGBA PNG texture instead of flat pixels/boxes:
+ *  - Playing cards (Spade, Heart, Diamond, Club + ornate Tarot card back)
+ *  - Flapping white doves & dark obsidian-violet ravens with feathered wing textures
+ *  - Translucent lavender & icy-mint butterflies with sculpted swallowtail wings
+ *  - Faceted glowing amethyst crystal shards, flames, 4-point stars, glow orbs, wind streaks,
+ *    arcane magic rune rings, and striated Aurora Borealis sky curtains.
  */
 public final class VoidWorldVisualsRenderer {
     private static final int GLOW = 0x00F000F0;
+
+    private static final Identifier TEX_CARD_SPADE = Identifier.of("void_client", "textures/effects/card_spade.png");
+    private static final Identifier TEX_CARD_HEART = Identifier.of("void_client", "textures/effects/card_heart.png");
+    private static final Identifier TEX_CARD_DIAMOND = Identifier.of("void_client", "textures/effects/card_diamond.png");
+    private static final Identifier TEX_CARD_CLUB = Identifier.of("void_client", "textures/effects/card_club.png");
+    private static final Identifier TEX_CARD_TAROT = Identifier.of("void_client", "textures/effects/card_tarot.png");
+    private static final Identifier[] CARD_FRONTS = { TEX_CARD_SPADE, TEX_CARD_HEART, TEX_CARD_DIAMOND, TEX_CARD_CLUB };
+
+    private static final Identifier TEX_WING_WHITE = Identifier.of("void_client", "textures/effects/bird_wing_white.png");
+    private static final Identifier TEX_WING_DARK = Identifier.of("void_client", "textures/effects/bird_wing_dark.png");
+    private static final Identifier TEX_BUTTERFLY_VIOLET = Identifier.of("void_client", "textures/effects/butterfly_violet.png");
+    private static final Identifier TEX_BUTTERFLY_MINT = Identifier.of("void_client", "textures/effects/butterfly_mint.png");
+    private static final Identifier TEX_FLAME = Identifier.of("void_client", "textures/effects/flame.png");
+    private static final Identifier TEX_SHARD = Identifier.of("void_client", "textures/effects/amethyst_shard.png");
+    private static final Identifier TEX_STAR = Identifier.of("void_client", "textures/effects/star.png");
+    private static final Identifier TEX_ORB = Identifier.of("void_client", "textures/effects/glow_orb.png");
+    private static final Identifier TEX_WIND = Identifier.of("void_client", "textures/effects/wind_streak.png");
+    private static final Identifier TEX_AURORA = Identifier.of("void_client", "textures/effects/aurora_curtain.png");
+    private static final Identifier TEX_RING = Identifier.of("void_client", "textures/effects/magic_ring.png");
 
     private VoidWorldVisualsRenderer() {}
 
@@ -42,25 +65,36 @@ public final class VoidWorldVisualsRenderer {
         Vec3d camPos = camera.getPos();
         double t = (System.currentTimeMillis() % 1_000_000L) * 0.001;
 
-        VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
-
         if (cfg.auroraSky) {
-            renderAuroraSky(matrices, vc, cfg, t);
+            VertexConsumer auroraVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_AURORA));
+            renderAuroraSky(matrices, auroraVc, cfg, t);
         }
 
         if (cfg.jumpCirclesEnabled) {
             List<double[]> circles = VoidClientMod.getActiveJumpCircles();
             if (!circles.isEmpty()) {
-                renderJumpCircles(matrices, vc, cfg, camPos, circles);
+                VertexConsumer ringVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_RING));
+                renderJumpCircles(matrices, ringVc, cfg, camPos, circles);
             }
         }
 
         LivingEntity target = VoidClientMod.lastAttackedEntity;
-        if (target != null && target.isAlive() && cfg.targetGlowEffect != null && !cfg.targetGlowEffect.equals("none")) {
+        if (target != null && target.isAlive() && target.getWorld() == mc.world && cfg.targetGlowEffect != null && !cfg.targetGlowEffect.equals("none")) {
             long elapsed = System.currentTimeMillis() - VoidClientMod.lastAttackedEntityAt;
             if (elapsed >= 0L && elapsed < 6000L) {
-                float fade = elapsed > 5200L ? Math.max(0.0f, (6000L - elapsed) / 800.0f) : 1.0f;
-                renderTargetGlow(matrices, vc, cfg.targetGlowEffect, camPos, target, t, fade);
+                float fadeIn = Math.min(1.0f, elapsed / 180.0f);
+                float fadeOut = elapsed > 5200L ? Math.max(0.0f, (6000L - elapsed) / 800.0f) : 1.0f;
+                float fade = fadeIn * fadeOut;
+                float pop = elapsed < 300L ? (0.86f + 0.14f * (float) Math.sin((elapsed / 300.0) * Math.PI * 0.5)) : 1.0f;
+                matrices.push();
+                float txp = (float) (target.getX() - camPos.x);
+                float typ = (float) (target.getY() - camPos.y + target.getHeight() * 0.5f);
+                float tzp = (float) (target.getZ() - camPos.z);
+                matrices.translate(txp, typ, tzp);
+                matrices.scale(pop, pop, pop);
+                matrices.translate(-txp, -typ, -tzp);
+                renderTargetGlow(matrices, consumers, camera, cfg.targetGlowEffect, camPos, target, t, fade);
+                matrices.pop();
             }
         }
     }
@@ -72,7 +106,7 @@ public final class VoidWorldVisualsRenderer {
             case "cosmic" -> new int[][] { { 99, 102, 241 }, { 196, 181, 253 }, { 244, 114, 182 } };
             case "rose" -> new int[][] { { 244, 114, 182 }, { 196, 181, 253 }, { 251, 113, 133 } };
             case "gold" -> new int[][] { { 251, 191, 36 }, { 253, 224, 71 }, { 196, 181, 253 } };
-            default -> new int[][] { { 110, 231, 183 }, { 167, 139, 250 }, { 216, 180, 254 } }; // violet_mint
+            default -> new int[][] { { 110, 231, 183 }, { 167, 139, 250 }, { 216, 180, 254 } };
         };
     }
 
@@ -86,12 +120,12 @@ public final class VoidWorldVisualsRenderer {
         MatrixStack.Entry entry = matrices.peek();
 
         int bands = 4;
-        int segs = 28;
-        float span = 220f;
-        float ribbonHeight = 36f;
+        int segs = 32;
+        float span = 230f;
+        float ribbonHeight = 40f;
 
         for (int b = 0; b < bands; b++) {
-            float zBase = -110f + b * 68f;
+            float zBase = -115f + b * 70f;
             float yOffset = baseH + (b % 2 == 0 ? 0f : 12f);
             float phase = b * 1.65f;
             int[] cBot = pal[b % pal.length];
@@ -113,39 +147,31 @@ public final class VoidWorldVisualsRenderer {
 
                 float edgeFade0 = (float) Math.sin(u0 * Math.PI);
                 float edgeFade1 = (float) Math.sin(u1 * Math.PI);
-                float shimmer0 = (float) (0.72 + 0.28 * Math.sin(u0 * 18.0 - animT * 2.2 + phase));
-                float shimmer1 = (float) (0.72 + 0.28 * Math.sin(u1 * 18.0 - animT * 2.2 + phase));
-
-                int aBot0 = clampByte(edgeFade0 * shimmer0 * 155f * intensity);
-                int aBot1 = clampByte(edgeFade1 * shimmer1 * 155f * intensity);
-                int aMid0 = clampByte(edgeFade0 * shimmer0 * 88f * intensity);
-                int aMid1 = clampByte(edgeFade1 * shimmer1 * 88f * intensity);
+                int aBot0 = clampByte(edgeFade0 * 180f * intensity);
+                int aBot1 = clampByte(edgeFade1 * 180f * intensity);
+                int aTop0 = clampByte(edgeFade0 * 95f * intensity);
+                int aTop1 = clampByte(edgeFade1 * 95f * intensity);
 
                 float yb0 = yOffset + lift0;
                 float yb1 = yOffset + lift1;
-                float ym0 = yb0 + ribbonHeight * 0.42f;
-                float ym1 = yb1 + ribbonHeight * 0.42f;
                 float yt0 = yb0 + ribbonHeight;
                 float yt1 = yb1 + ribbonHeight;
 
-                // Lower luminous curtain band (double-sided)
-                doubleSidedGradientQuad(vc, entry,
-                    x0, yb0, z0, x1, yb1, z1, x1, ym1, z1, x0, ym0, z0,
-                    cBot[0], cBot[1], cBot[2], aBot0,
-                    cBot[0], cBot[1], cBot[2], aBot1,
-                    cTop[0], cTop[1], cTop[2], aMid1,
-                    cTop[0], cTop[1], cTop[2], aMid0);
+                // Continuous UV along ribbon for striated vertical northern-lights rays
+                float tu0 = u0;
+                float tu1 = u1;
 
-                // Upper soft fade-out curtain band (double-sided)
-                doubleSidedGradientQuad(vc, entry,
-                    x0, ym0, z0, x1, ym1, z1, x1, yt1, z1, x0, yt0, z0,
-                    cTop[0], cTop[1], cTop[2], aMid0,
-                    cTop[0], cTop[1], cTop[2], aMid1,
-                    cTop[0], cTop[1], cTop[2], 0,
-                    cTop[0], cTop[1], cTop[2], 0);
+                vtx(vc, entry, x0, yb0, z0, tu0, 1f, cBot[0], cBot[1], cBot[2], aBot0, 0f, 0f, 1f);
+                vtx(vc, entry, x1, yb1, z1, tu1, 1f, cBot[0], cBot[1], cBot[2], aBot1, 0f, 0f, 1f);
+                vtx(vc, entry, x1, yt1, z1, tu1, 0f, cTop[0], cTop[1], cTop[2], aTop1, 0f, 0f, 1f);
+                vtx(vc, entry, x0, yt0, z0, tu0, 0f, cTop[0], cTop[1], cTop[2], aTop0, 0f, 0f, 1f);
+
+                vtx(vc, entry, x0, yt0, z0, tu0, 0f, cTop[0], cTop[1], cTop[2], aTop0, 0f, 0f, -1f);
+                vtx(vc, entry, x1, yt1, z1, tu1, 0f, cTop[0], cTop[1], cTop[2], aTop1, 0f, 0f, -1f);
+                vtx(vc, entry, x1, yb1, z1, tu1, 1f, cBot[0], cBot[1], cBot[2], aBot1, 0f, 0f, -1f);
+                vtx(vc, entry, x0, yb0, z0, tu0, 1f, cBot[0], cBot[1], cBot[2], aBot0, 0f, 0f, -1f);
             }
         }
-
         matrices.pop();
     }
 
@@ -156,7 +182,7 @@ public final class VoidWorldVisualsRenderer {
             case "neon_violet" -> inner ? new int[] { 232, 121, 249 } : new int[] { 147, 51, 234 };
             case "crystal_white" -> inner ? new int[] { 248, 250, 252 } : new int[] { 147, 197, 253 };
             case "emerald" -> inner ? new int[] { 110, 231, 183 } : new int[] { 16, 185, 129 };
-            default -> inner ? new int[] { 233, 213, 255 } : new int[] { 168, 85, 247 }; // amethyst_ring
+            default -> inner ? new int[] { 233, 213, 255 } : new int[] { 168, 85, 247 };
         };
     }
 
@@ -167,267 +193,302 @@ public final class VoidWorldVisualsRenderer {
         int[] cInner = jumpCircleColor(cfg.jumpCircleStyle, true);
         int[] cOuter = jumpCircleColor(cfg.jumpCircleStyle, false);
 
-        int segs = 36;
         for (double[] c : circles) {
             if (c == null || c.length < 4) continue;
             double p = (now - c[3]) / (double) lifeMs;
             if (p < 0.0 || p >= 1.0) continue;
-            double ease = 1.0 - Math.pow(1.0 - p, 2.4);
-            float radius = (float) ((0.22 + ease * 1.65) * sizeScale);
-            float alphaFactor = (float) Math.pow(1.0 - p, 1.35);
+            double ease = 1.0 - Math.pow(1.0 - p, 2.3);
+            float radius = (float) ((0.30 + ease * 1.65) * sizeScale);
+            float alphaFactor = (float) Math.pow(1.0 - p, 1.3);
 
             float dx = (float) (c[0] - camPos.x);
-            float dy = (float) (c[1] - camPos.y + 0.03);
+            float dy = (float) (c[1] - camPos.y + 0.035);
             float dz = (float) (c[2] - camPos.z);
 
             matrices.push();
             matrices.translate(dx, dy, dz);
-            MatrixStack.Entry entry = matrices.peek();
-
-            // Outer soft glow ribbon
-            drawFlatRing(vc, entry, Math.max(0.05f, radius - 0.14f), radius + 0.14f, segs,
-                cOuter[0], cOuter[1], cOuter[2], clampByte(115f * alphaFactor));
-            // Crisp bright inner ring
-            drawFlatRing(vc, entry, Math.max(0.04f, radius - 0.035f), radius + 0.035f, segs,
-                cInner[0], cInner[1], cInner[2], clampByte(240f * alphaFactor));
-            // Secondary trailing inner echo ring
-            float echoR = radius * 0.68f;
-            if (echoR > 0.12f) {
-                drawFlatRing(vc, entry, echoR - 0.025f, echoR + 0.025f, segs,
-                    cOuter[0], cOuter[1], cOuter[2], clampByte(160f * alphaFactor));
-            }
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (p * 110.0)));
+            texturedFlatQuad(vc, matrices.peek(), radius, cOuter[0], cOuter[1], cOuter[2], clampByte(215f * alphaFactor));
+            matrices.translate(0f, 0.008f, 0f);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (-p * 180.0)));
+            texturedFlatQuad(vc, matrices.peek(), radius * 0.72f, cInner[0], cInner[1], cInner[2], clampByte(235f * alphaFactor));
             matrices.pop();
         }
     }
 
-    private static void renderTargetGlow(MatrixStack matrices, VertexConsumer vc, String eff, Vec3d camPos, LivingEntity target, double t, float fade) {
+    private static void renderTargetGlow(
+        MatrixStack matrices,
+        VertexConsumerProvider consumers,
+        Camera camera,
+        String eff,
+        Vec3d camPos,
+        LivingEntity target,
+        double t,
+        float fade
+    ) {
         float tx = (float) (target.getX() - camPos.x);
         float ty = (float) (target.getY() - camPos.y);
         float tz = (float) (target.getZ() - camPos.z);
         float h = Math.max(1.2f, target.getHeight());
-        int a255 = clampByte(240f * fade);
-        int aSoft = clampByte(165f * fade);
+        int a255 = clampByte(245f * fade);
+        int aSoft = clampByte(185f * fade);
 
         matrices.push();
         matrices.translate(tx, ty, tz);
 
         switch (eff) {
+            case "cards" -> {
+                // 6 crisp high-res playing cards with ornate Tarot card backs + glowing orb trail
+                for (int i = 0; i < 6; i++) {
+                    double ang = t * 1.9 + i * (Math.PI * 2.0 / 6.0);
+                    float r = 1.02f;
+                    float y = h * (0.42f + 0.28f * (float) Math.sin(t * 1.8 + i * 1.15));
+
+                    // Faint glowing violet motion orb behind each card
+                    VertexConsumer orbVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_ORB));
+                    for (int tr = 1; tr <= 2; tr++) {
+                        double tAng = ang - tr * 0.14;
+                        float tyOff = h * (0.42f + 0.28f * (float) Math.sin(t * 1.8 + i * 1.15 - tr * 0.12));
+                        matrices.push();
+                        matrices.translate((float) Math.cos(tAng) * r, tyOff, (float) Math.sin(tAng) * r);
+                        matrices.multiply(camera.getRotation());
+                        texturedVerticalQuad(orbVc, matrices.peek(), 0.10f - tr * 0.02f, 0.10f - tr * 0.02f, 196, 181, 253, clampByte((110 - tr * 34) * fade));
+                        matrices.pop();
+                    }
+
+                    // Card itself: front suit PNG on +Z, ornate Tarot back PNG on -Z
+                    matrices.push();
+                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
+                    matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) (-ang + Math.PI * 0.5) + (float) (t * 0.9)));
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.sin(t * 2.6 + i) * 12f));
+                    MatrixStack.Entry e = matrices.peek();
+
+                    VertexConsumer frontVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(CARD_FRONTS[i % CARD_FRONTS.length]));
+                    singleSidedQuad(frontVc, e, -0.22f, -0.22f, 0.002f, 0.22f, -0.22f, 0.002f, 0.22f, 0.22f, 0.002f, -0.22f, 0.22f, 0.002f, 255, 255, 255, a255, 0f, 0f, 1f);
+
+                    VertexConsumer backVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_CARD_TAROT));
+                    singleSidedQuad(backVc, e, 0.22f, -0.22f, -0.002f, -0.22f, -0.22f, -0.002f, -0.22f, 0.22f, -0.002f, 0.22f, 0.22f, -0.002f, 255, 255, 255, a255, 0f, 0f, -1f);
+                    matrices.pop();
+                }
+            }
             case "birds" -> {
-                for (int i = 0; i < 3; i++) {
-                    double ang = t * 2.4 + i * (Math.PI * 2.0 / 3.0);
-                    float r = 0.88f;
-                    float y = h * (0.45f + 0.34f * (float) Math.sin(t * 2.1 + i * 2.0));
-                    float flap = (float) Math.sin(t * 14.0 + i * 1.4) * 32f;
+                // Alternating white doves & obsidian-violet ravens with feathered wing textures
+                VertexConsumer bodyVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(VoidCosmeticsManager.getWhiteTexture()));
+                for (int i = 0; i < 4; i++) {
+                    boolean isWhite = (i % 2 == 0);
+                    double ang = t * 2.2 + i * (Math.PI * 0.5);
+                    float r = 0.98f + (i % 2) * 0.14f;
+                    float y = h * (0.58f + 0.32f * (float) Math.sin(t * 2.0 + i * 1.6));
+                    float flap = (float) Math.sin(t * 13.5 + i * 1.5) * 34f;
+
                     matrices.push();
                     matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
                     matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) -ang));
-                    // Body
-                    drawSolidBox(vc, matrices.peek(), -0.025f, -0.02f, -0.08f, 0.025f, 0.02f, 0.08f, 248, 250, 252, a255);
-                    // Flapping white wings
-                    for (int side = -1; side <= 1; side += 2) {
-                        matrices.push();
-                        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * flap));
-                        float wx0 = side < 0 ? -0.22f : 0.02f;
-                        float wx1 = side < 0 ? -0.02f : 0.22f;
-                        doubleSidedQuad(vc, matrices.peek(), wx0, 0f, -0.07f, wx1, 0f, -0.04f, wx1, 0f, 0.06f, wx0, 0f, 0.02f, 248, 250, 252, a255);
-                        matrices.pop();
-                    }
-                    matrices.pop();
-                }
-            }
-            case "cards" -> {
-                for (int i = 0; i < 4; i++) {
-                    double ang = t * 2.1 + i * (Math.PI * 0.5);
-                    float r = 0.92f;
-                    float y = h * (0.38f + 0.28f * (float) Math.sin(t * 1.9 + i * 1.6));
+
+                    int br = isWhite ? 245 : 30, bg = isWhite ? 242 : 24, bb = isWhite ? 255 : 46;
+                    drawSolidBox(bodyVc, matrices.peek(), -0.025f, -0.022f, -0.095f, 0.025f, 0.022f, 0.095f, br, bg, bb, a255);
+
+                    VertexConsumer wingVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(isWhite ? TEX_WING_WHITE : TEX_WING_DARK));
+                    // Right wing (u: 0=root -> 1=tip)
                     matrices.push();
-                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * 160.0 + i * 90.0)));
-                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.sin(t * 3.0 + i) * 14f));
-                    MatrixStack.Entry e = matrices.peek();
-                    doubleSidedQuad(vc, e, -0.10f, -0.14f, 0f, 0.10f, -0.14f, 0f, 0.10f, 0.14f, 0f, -0.10f, 0.14f, 0f, 250, 248, 255, a255);
-                    boolean red = (i == 1 || i == 2);
-                    int er = red ? 225 : 109, eg = red ? 29 : 40, eb = red ? 72 : 217;
-                    doubleSidedQuad(vc, e, -0.04f, -0.05f, 0.008f, 0.04f, -0.05f, 0.008f, 0.04f, 0.05f, 0.008f, -0.04f, 0.05f, 0.008f, er, eg, eb, a255);
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(flap));
+                    wingQuad(wingVc, matrices.peek(), 0.015f, 0.34f, -0.14f, 0.16f, false, a255);
                     matrices.pop();
-                }
-            }
-            case "wind" -> {
-                for (int i = 0; i < 3; i++) {
+                    // Left wing (mirrored)
                     matrices.push();
-                    matrices.translate(0f, h * (0.28f + i * 0.26f), 0f);
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * (140 + i * 35) + i * 120)));
-                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((i - 1) * 14f));
-                    float r = 0.85f + i * 0.14f;
-                    drawArcRibbon(vc, matrices.peek(), r, 0.07f, 12, 186, 230, 253, aSoft);
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-flap));
+                    wingQuad(wingVc, matrices.peek(), -0.015f, -0.34f, -0.14f, 0.16f, true, a255);
                     matrices.pop();
-                }
-            }
-            case "dust" -> {
-                for (int i = 0; i < 10; i++) {
-                    double ang = t * 1.9 + i * (Math.PI * 2.0 / 10.0);
-                    float r = 0.72f + (float) Math.sin(t * 2.4 + i) * 0.26f;
-                    float y = h * (0.12f + (i % 5) * 0.18f) + (float) Math.sin(t * 3.0 + i) * 0.08f;
-                    matrices.push();
-                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * 90 + i * 36)));
-                    drawSolidBox(vc, matrices.peek(), -0.055f, -0.055f, -0.055f, 0.055f, 0.055f, 0.055f, 214, 180, 140, aSoft);
-                    matrices.pop();
-                }
-            }
-            case "flames" -> {
-                for (int i = 0; i < 4; i++) {
-                    double ang = t * 2.8 + i * (Math.PI * 0.5);
-                    float r = 0.78f;
-                    float y = h * (0.24f + 0.48f * (float) (0.5 + 0.5 * Math.sin(t * 3.1 + i * 1.5)));
-                    matrices.push();
-                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * 210 + i * 90)));
-                    drawSolidBox(vc, matrices.peek(), -0.06f, -0.09f, -0.06f, 0.06f, 0.09f, 0.06f, 251, 146, 60, a255);
-                    drawSolidBox(vc, matrices.peek(), -0.03f, -0.02f, -0.03f, 0.03f, 0.13f, 0.03f, 254, 240, 138, a255);
-                    matrices.pop();
-                }
-            }
-            case "amethyst_shards" -> {
-                for (int i = 0; i < 4; i++) {
-                    double ang = t * 2.2 + i * (Math.PI * 0.5);
-                    float r = 0.84f;
-                    float y = h * (0.35f + 0.32f * (float) Math.sin(t * 2.0 + i * 1.7));
-                    matrices.push();
-                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * 140 + i * 90)));
-                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(25f));
-                    drawSolidBox(vc, matrices.peek(), -0.05f, -0.14f, -0.05f, 0.05f, 0.14f, 0.05f, 179, 142, 243, a255);
-                    drawSolidBox(vc, matrices.peek(), -0.03f, -0.09f, -0.03f, 0.03f, 0.09f, 0.03f, 254, 203, 230, a255);
-                    matrices.pop();
-                }
-            }
-            case "aurora_ring" -> {
-                for (int i = 0; i < 2; i++) {
-                    matrices.push();
-                    matrices.translate(0f, h * (0.48f + i * 0.14f), 0f);
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * (95 - i * 40))));
-                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(i == 0 ? 18f : -22f));
-                    int[] col = i == 0 ? new int[] { 110, 231, 183 } : new int[] { 196, 181, 253 };
-                    drawFlatRing(vc, matrices.peek(), 0.78f, 0.96f, 28, col[0], col[1], col[2], aSoft);
-                    matrices.pop();
-                }
-            }
-            case "stars" -> {
-                for (int i = 0; i < 5; i++) {
-                    double ang = t * 2.5 + i * (Math.PI * 2.0 / 5.0);
-                    float r = 0.85f;
-                    float y = h * (0.30f + 0.45f * (float) (0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.2)));
-                    matrices.push();
-                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
-                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * 180 + i * 72)));
-                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(45f));
-                    drawSolidBox(vc, matrices.peek(), -0.06f, -0.06f, -0.06f, 0.06f, 0.06f, 0.06f, 253, 224, 71, a255);
+
                     matrices.pop();
                 }
             }
             case "butterflies" -> {
-                for (int i = 0; i < 3; i++) {
-                    double ang = t * 2.0 + i * (Math.PI * 2.0 / 3.0);
-                    float r = 0.86f;
-                    float y = h * (0.48f + 0.34f * (float) Math.sin(t * 2.6 + i * 2.2));
-                    float flap = (float) Math.sin(t * 18.0 + i * 1.5) * 42f;
+                // Sculpted translucent violet & icy-mint butterflies with flapping textured wings + spark orbs
+                for (int i = 0; i < 5; i++) {
+                    boolean violet = (i % 2 == 0);
+                    double ang = t * 1.9 + i * (Math.PI * 2.0 / 5.0);
+                    float r = 0.88f + 0.12f * (float) Math.sin(t * 2.3 + i);
+                    float y = h * (0.45f + 0.36f * (float) Math.sin(t * 2.5 + i * 1.4));
+                    float flap = (float) Math.sin(t * 17.5 + i * 1.3) * 44f;
+
                     matrices.push();
                     matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
                     matrices.multiply(RotationAxis.POSITIVE_Y.rotation((float) -ang));
-                    for (int side = -1; side <= 1; side += 2) {
-                        matrices.push();
-                        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * flap));
-                        float wx0 = side < 0 ? -0.16f : 0.01f;
-                        float wx1 = side < 0 ? -0.01f : 0.16f;
-                        int[] col = i % 2 == 0 ? new int[] { 216, 180, 254 } : new int[] { 110, 231, 183 };
-                        doubleSidedQuad(vc, matrices.peek(), wx0, 0f, -0.09f, wx1, 0f, -0.05f, wx1, 0f, 0.09f, wx0, 0f, 0.06f, col[0], col[1], col[2], a255);
-                        matrices.pop();
-                    }
+                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-14f));
+
+                    VertexConsumer bfVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(violet ? TEX_BUTTERFLY_VIOLET : TEX_BUTTERFLY_MINT));
+                    // Right wing
+                    matrices.push();
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(flap));
+                    wingQuad(bfVc, matrices.peek(), 0.008f, 0.24f, -0.12f, 0.12f, false, a255);
+                    matrices.pop();
+                    // Left wing
+                    matrices.push();
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-flap));
+                    wingQuad(bfVc, matrices.peek(), -0.008f, -0.24f, -0.12f, 0.12f, true, a255);
+                    matrices.pop();
+                    matrices.pop();
+                }
+            }
+            case "flames" -> {
+                VertexConsumer flameVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_FLAME));
+                for (int i = 0; i < 6; i++) {
+                    double ang = t * 2.6 + i * (Math.PI * 2.0 / 6.0);
+                    float r = 0.80f;
+                    float y = h * (0.24f + 0.50f * (float) (0.5 + 0.5 * Math.sin(t * 3.0 + i * 1.3)));
+                    float sz = 0.22f + 0.05f * (float) Math.sin(t * 7.0 + i);
+                    matrices.push();
+                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
+                    matrices.multiply(camera.getRotation());
+                    texturedVerticalQuad(flameVc, matrices.peek(), sz, sz * 1.15f, 255, 255, 255, a255);
+                    matrices.pop();
+                }
+            }
+            case "amethyst_shards" -> {
+                VertexConsumer shardVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_SHARD));
+                for (int i = 0; i < 5; i++) {
+                    double ang = t * 2.0 + i * (Math.PI * 2.0 / 5.0);
+                    float r = 0.88f;
+                    float y = h * (0.36f + 0.34f * (float) Math.sin(t * 2.1 + i * 1.5));
+                    matrices.push();
+                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
+                    matrices.multiply(camera.getRotation());
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.sin(t * 2.4 + i) * 26f));
+                    texturedVerticalQuad(shardVc, matrices.peek(), 0.24f, 0.24f, 255, 255, 255, a255);
+                    matrices.pop();
+                }
+            }
+            case "stars" -> {
+                VertexConsumer starVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_STAR));
+                for (int i = 0; i < 6; i++) {
+                    double ang = t * 2.4 + i * (Math.PI * 2.0 / 6.0);
+                    float r = 0.90f;
+                    float y = h * (0.30f + 0.46f * (float) (0.5 + 0.5 * Math.sin(t * 2.3 + i * 1.1)));
+                    float sz = 0.20f + 0.06f * (float) Math.sin(t * 6.0 + i * 1.7);
+                    matrices.push();
+                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
+                    matrices.multiply(camera.getRotation());
+                    matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) (t * 45 + i * 60)));
+                    texturedVerticalQuad(starVc, matrices.peek(), sz, sz, 255, 250, 220, a255);
+                    matrices.pop();
+                }
+            }
+            case "dust" -> {
+                VertexConsumer orbVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_ORB));
+                for (int i = 0; i < 12; i++) {
+                    double ang = t * 1.8 + i * (Math.PI * 2.0 / 12.0);
+                    float r = 0.72f + (float) Math.sin(t * 2.2 + i) * 0.26f;
+                    float y = h * (0.14f + (i % 6) * 0.14f) + (float) Math.sin(t * 2.9 + i) * 0.08f;
+                    float sz = 0.09f + 0.04f * (float) (0.5 + 0.5 * Math.sin(t * 4.5 + i));
+                    int rr = i % 2 == 0 ? 236 : 216;
+                    int gg = i % 2 == 0 ? 202 : 180;
+                    int bb = i % 2 == 0 ? 148 : 254;
+                    matrices.push();
+                    matrices.translate((float) Math.cos(ang) * r, y, (float) Math.sin(ang) * r);
+                    matrices.multiply(camera.getRotation());
+                    texturedVerticalQuad(orbVc, matrices.peek(), sz, sz, rr, gg, bb, aSoft);
+                    matrices.pop();
+                }
+            }
+            case "wind" -> {
+                VertexConsumer windVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_WIND));
+                for (int i = 0; i < 3; i++) {
+                    matrices.push();
+                    matrices.translate(0f, h * (0.28f + i * 0.26f), 0f);
+                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * (145 + i * 35) + i * 120)));
+                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees((i - 1) * 14f));
+                    drawTexturedArcRibbon(windVc, matrices.peek(), 0.88f + i * 0.12f, 0.14f, 16, 200, 238, 255, aSoft);
+                    matrices.pop();
+                }
+            }
+            case "aurora_ring" -> {
+                VertexConsumer ringVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_RING));
+                for (int i = 0; i < 2; i++) {
+                    matrices.push();
+                    matrices.translate(0f, h * (0.48f + i * 0.16f), 0f);
+                    matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (t * (i == 0 ? 85 : -65))));
+                    matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(i == 0 ? 18f : -22f));
+                    int[] col = i == 0 ? new int[] { 110, 231, 183 } : new int[] { 216, 180, 254 };
+                    texturedFlatQuad(ringVc, matrices.peek(), 1.05f, col[0], col[1], col[2], a255);
                     matrices.pop();
                 }
             }
             default -> {}
         }
-
         matrices.pop();
     }
 
-    private static void drawArcRibbon(VertexConsumer vc, MatrixStack.Entry e, float r, float halfH, int segs, int cr, int cg, int cb, int a) {
-        double maxAng = Math.PI * 1.15;
+    private static void drawTexturedArcRibbon(VertexConsumer vc, MatrixStack.Entry e, float r, float halfH, int segs, int cr, int cg, int cb, int a) {
+        double maxAng = Math.PI * 1.25;
         for (int i = 0; i < segs; i++) {
-            double a0 = (i / (double) segs) * maxAng;
-            double a1 = ((i + 1) / (double) segs) * maxAng;
-            float x0 = (float) Math.cos(a0) * r;
-            float z0 = (float) Math.sin(a0) * r;
-            float x1 = (float) Math.cos(a1) * r;
-            float z1 = (float) Math.sin(a1) * r;
-            int sa0 = clampByte(a * (float) Math.sin((i / (double) segs) * Math.PI));
-            int sa1 = clampByte(a * (float) Math.sin(((i + 1) / (double) segs) * Math.PI));
-            doubleSidedGradientQuad(vc, e,
-                x0, -halfH, z0, x1, -halfH, z1, x1, halfH, z1, x0, halfH, z0,
-                cr, cg, cb, sa0, cr, cg, cb, sa1, cr, cg, cb, sa1, cr, cg, cb, sa0);
+            float u0 = i / (float) segs;
+            float u1 = (i + 1) / (float) segs;
+            double a0 = u0 * maxAng;
+            double a1 = u1 * maxAng;
+            float x0 = (float) Math.cos(a0) * r, z0 = (float) Math.sin(a0) * r;
+            float x1 = (float) Math.cos(a1) * r, z1 = (float) Math.sin(a1) * r;
+            vtx(vc, e, x0, -halfH, z0, u0, 1f, cr, cg, cb, a, 0f, 0f, 1f);
+            vtx(vc, e, x1, -halfH, z1, u1, 1f, cr, cg, cb, a, 0f, 0f, 1f);
+            vtx(vc, e, x1, halfH, z1, u1, 0f, cr, cg, cb, a, 0f, 0f, 1f);
+            vtx(vc, e, x0, halfH, z0, u0, 0f, cr, cg, cb, a, 0f, 0f, 1f);
+
+            vtx(vc, e, x0, halfH, z0, u0, 0f, cr, cg, cb, a, 0f, 0f, -1f);
+            vtx(vc, e, x1, halfH, z1, u1, 0f, cr, cg, cb, a, 0f, 0f, -1f);
+            vtx(vc, e, x1, -halfH, z1, u1, 1f, cr, cg, cb, a, 0f, 0f, -1f);
+            vtx(vc, e, x0, -halfH, z0, u0, 1f, cr, cg, cb, a, 0f, 0f, -1f);
         }
     }
 
-    private static void drawFlatRing(VertexConsumer vc, MatrixStack.Entry e, float rIn, float rOut, int segs, int r, int g, int b, int a) {
-        for (int i = 0; i < segs; i++) {
-            double a0 = (i / (double) segs) * Math.PI * 2.0;
-            double a1 = ((i + 1) / (double) segs) * Math.PI * 2.0;
-            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
-            float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
-            doubleSidedQuad(vc, e,
-                c0 * rIn, 0f, s0 * rIn,
-                c0 * rOut, 0f, s0 * rOut,
-                c1 * rOut, 0f, s1 * rOut,
-                c1 * rIn, 0f, s1 * rIn,
-                r, g, b, a);
-        }
+    private static void wingQuad(VertexConsumer vc, MatrixStack.Entry e, float xRoot, float xTip, float zBack, float zFront, boolean mirror, int a) {
+        float uRoot = 0f, uTip = 1f;
+        // Upper face (+Y)
+        vtx(vc, e, xRoot, 0f, zBack, uRoot, 0f, 255, 255, 255, a, 0f, 1f, 0f);
+        vtx(vc, e, xTip,  0f, zBack, uTip,  0f, 255, 255, 255, a, 0f, 1f, 0f);
+        vtx(vc, e, xTip,  0f, zFront, uTip, 1f, 255, 255, 255, a, 0f, 1f, 0f);
+        vtx(vc, e, xRoot, 0f, zFront, uRoot, 1f, 255, 255, 255, a, 0f, 1f, 0f);
+        // Lower face (-Y)
+        vtx(vc, e, xRoot, 0f, zFront, uRoot, 1f, 255, 255, 255, a, 0f, -1f, 0f);
+        vtx(vc, e, xTip,  0f, zFront, uTip,  1f, 255, 255, 255, a, 0f, -1f, 0f);
+        vtx(vc, e, xTip,  0f, zBack,  uTip,  0f, 255, 255, 255, a, 0f, -1f, 0f);
+        vtx(vc, e, xRoot, 0f, zBack,  uRoot, 0f, 255, 255, 255, a, 0f, -1f, 0f);
+    }
+
+    private static void texturedVerticalQuad(VertexConsumer vc, MatrixStack.Entry e, float hw, float hh, int r, int g, int b, int a) {
+        singleSidedQuad(vc, e, -hw, -hh, 0f, hw, -hh, 0f, hw, hh, 0f, -hw, hh, 0f, r, g, b, a, 0f, 0f, 1f);
+        singleSidedQuad(vc, e, hw, -hh, 0f, -hw, -hh, 0f, -hw, hh, 0f, hw, hh, 0f, r, g, b, a, 0f, 0f, -1f);
+    }
+
+    private static void texturedFlatQuad(VertexConsumer vc, MatrixStack.Entry e, float half, int r, int g, int b, int a) {
+        // Upper
+        vtx(vc, e, -half, 0f, -half, 0f, 0f, r, g, b, a, 0f, 1f, 0f);
+        vtx(vc, e, -half, 0f,  half, 0f, 1f, r, g, b, a, 0f, 1f, 0f);
+        vtx(vc, e,  half, 0f,  half, 1f, 1f, r, g, b, a, 0f, 1f, 0f);
+        vtx(vc, e,  half, 0f, -half, 1f, 0f, r, g, b, a, 0f, 1f, 0f);
+        // Lower
+        vtx(vc, e,  half, 0f, -half, 1f, 0f, r, g, b, a, 0f, -1f, 0f);
+        vtx(vc, e,  half, 0f,  half, 1f, 1f, r, g, b, a, 0f, -1f, 0f);
+        vtx(vc, e, -half, 0f,  half, 0f, 1f, r, g, b, a, 0f, -1f, 0f);
+        vtx(vc, e, -half, 0f, -half, 0f, 0f, r, g, b, a, 0f, -1f, 0f);
     }
 
     private static void drawSolidBox(VertexConsumer vc, MatrixStack.Entry e, float x0, float y0, float z0, float x1, float y1, float z1, int r, int g, int b, int a) {
-        quad(vc, e, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, r, g, b, a, 0f, 0f, 1f);
-        quad(vc, e, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, r, g, b, a, 0f, 0f, -1f);
-        quad(vc, e, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, r, g, b, a, -1f, 0f, 0f);
-        quad(vc, e, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, r, g, b, a, 1f, 0f, 0f);
-        quad(vc, e, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, r, g, b, a, 0f, 1f, 0f);
-        quad(vc, e, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, r, g, b, a, 0f, -1f, 0f);
+        singleSidedQuad(vc, e, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, r, g, b, a, 0f, 0f, 1f);
+        singleSidedQuad(vc, e, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, r, g, b, a, 0f, 0f, -1f);
+        singleSidedQuad(vc, e, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, r, g, b, a, -1f, 0f, 0f);
+        singleSidedQuad(vc, e, x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, r, g, b, a, 1f, 0f, 0f);
+        singleSidedQuad(vc, e, x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, r, g, b, a, 0f, 1f, 0f);
+        singleSidedQuad(vc, e, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, r, g, b, a, 0f, -1f, 0f);
     }
 
-    private static void doubleSidedQuad(VertexConsumer vc, MatrixStack.Entry e,
-        float x0, float y0, float z0, float x1, float y1, float z1,
-        float x2, float y2, float z2, float x3, float y3, float z3,
-        int r, int g, int b, int a) {
-        quad(vc, e, x0, y0, z0, x1, y1, z1, x2, y2, z2, x3, y3, z3, r, g, b, a, 0f, 1f, 0f);
-        quad(vc, e, x3, y3, z3, x2, y2, z2, x1, y1, z1, x0, y0, z0, r, g, b, a, 0f, -1f, 0f);
-    }
-
-    private static void doubleSidedGradientQuad(VertexConsumer vc, MatrixStack.Entry e,
-        float x0, float y0, float z0, float x1, float y1, float z1,
-        float x2, float y2, float z2, float x3, float y3, float z3,
-        int r0, int g0, int b0, int a0,
-        int r1, int g1, int b1, int a1,
-        int r2, int g2, int b2, int a2,
-        int r3, int g3, int b3, int a3) {
-        vtx(vc, e, x0, y0, z0, 0f, 0f, r0, g0, b0, a0, 0f, 0f, 1f);
-        vtx(vc, e, x1, y1, z1, 1f, 0f, r1, g1, b1, a1, 0f, 0f, 1f);
-        vtx(vc, e, x2, y2, z2, 1f, 1f, r2, g2, b2, a2, 0f, 0f, 1f);
-        vtx(vc, e, x3, y3, z3, 0f, 1f, r3, g3, b3, a3, 0f, 0f, 1f);
-
-        vtx(vc, e, x3, y3, z3, 0f, 1f, r3, g3, b3, a3, 0f, 0f, -1f);
-        vtx(vc, e, x2, y2, z2, 1f, 1f, r2, g2, b2, a2, 0f, 0f, -1f);
-        vtx(vc, e, x1, y1, z1, 1f, 0f, r1, g1, b1, a1, 0f, 0f, -1f);
-        vtx(vc, e, x0, y0, z0, 0f, 0f, r0, g0, b0, a0, 0f, 0f, -1f);
-    }
-
-    private static void quad(VertexConsumer vc, MatrixStack.Entry e,
+    private static void singleSidedQuad(VertexConsumer vc, MatrixStack.Entry e,
         float x0, float y0, float z0, float x1, float y1, float z1,
         float x2, float y2, float z2, float x3, float y3, float z3,
         int r, int g, int b, int a, float nx, float ny, float nz) {
-        vtx(vc, e, x0, y0, z0, 0f, 0f, r, g, b, a, nx, ny, nz);
-        vtx(vc, e, x1, y1, z1, 1f, 0f, r, g, b, a, nx, ny, nz);
-        vtx(vc, e, x2, y2, z2, 1f, 1f, r, g, b, a, nx, ny, nz);
-        vtx(vc, e, x3, y3, z3, 0f, 1f, r, g, b, a, nx, ny, nz);
+        vtx(vc, e, x0, y0, z0, 0f, 1f, r, g, b, a, nx, ny, nz);
+        vtx(vc, e, x1, y1, z1, 1f, 1f, r, g, b, a, nx, ny, nz);
+        vtx(vc, e, x2, y2, z2, 1f, 0f, r, g, b, a, nx, ny, nz);
+        vtx(vc, e, x3, y3, z3, 0f, 0f, r, g, b, a, nx, ny, nz);
     }
 
     private static void vtx(VertexConsumer vc, MatrixStack.Entry entry,

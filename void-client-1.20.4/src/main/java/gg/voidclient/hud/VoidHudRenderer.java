@@ -44,6 +44,8 @@ public final class VoidHudRenderer {
     private static double prevX = 0, prevZ = 0;
     private static boolean hasPrevPos = false;
     private static double smoothBps = 0.0;
+    private static float ghostTargetHp = 1.0f;
+    private static int lastTargetId = -1;
 
     private static final String[] CARDINALS = { "S", "SW", "W", "NW", "N", "NE", "E", "SE" };
 
@@ -320,7 +322,8 @@ public final class VoidHudRenderer {
         if (cfg.showHudBg && op > 0.01f) {
             drawPill(ctx, 0, 0, rawW, rawH, VoidClientConfig.applyAlpha(0xDD0D0916, op), VoidClientConfig.applyAlpha(0x77A78BFA, Math.max(0.2f, op)));
         }
-        ctx.drawTextWithShadow(tr, "Cooldowns", 7, 5, 0xFFE9D5FF);
+        gg.voidclient.screen.VoidWidgets.drawIcon(ctx, gg.voidclient.screen.VoidWidgets.ICON_CLOCK, 11, 9, 0xFFC4B5FD);
+        ctx.drawTextWithShadow(tr, "Cooldowns", 19, 5, 0xFFE9D5FF);
         int ry = 18;
         for (String[] row : cdRows) {
             ctx.drawTextWithShadow(tr, row[0], 7, ry + 2, 0xFFE2DAF2);
@@ -336,7 +339,8 @@ public final class VoidHudRenderer {
     private static void renderTargetHud(DrawContext ctx, TextRenderer tr, VoidClientConfig cfg, int screenW, int screenH) {
         if (!cfg.showTargetHud) return;
         net.minecraft.entity.LivingEntity target = VoidClientMod.lastAttackedEntity;
-        if (target == null || !target.isAlive()) return;
+        MinecraftClient mcRef = MinecraftClient.getInstance();
+        if (target == null || !target.isAlive() || mcRef.world == null || target.getWorld() != mcRef.world) return;
         long elapsed = System.currentTimeMillis() - VoidClientMod.lastAttackedEntityAt;
         if (elapsed > 6000L) return;
 
@@ -344,6 +348,12 @@ public final class VoidHudRenderer {
         float maxHp = Math.max(1.0f, target.getMaxHealth());
         float absorb = Math.max(0.0f, target.getAbsorptionAmount());
         float ratio = Math.max(0.0f, Math.min(1.0f, hp / maxHp));
+        if (target.getId() != lastTargetId) {
+            lastTargetId = target.getId();
+            ghostTargetHp = ratio;
+        }
+        ghostTargetHp = ratio > ghostTargetHp ? ratio : (ghostTargetHp + (ratio - ghostTargetHp) * 0.11f);
+        float hitFlash = elapsed < 180L ? (1.0f - elapsed / 180.0f) : 0.0f;
 
         float scale = cfg.getHudScale("target");
         float op = cfg.getHudOpacity("target");
@@ -362,7 +372,8 @@ public final class VoidHudRenderer {
         drawPill(ctx, 0, 0, rawW, rawH, VoidClientConfig.applyAlpha(0xE60E0A18, finalOp), VoidClientConfig.applyAlpha(0xB8C4B5FD, Math.max(0.2f, fade)));
 
         // Rounded avatar initial badge matching screenshot 2
-        drawPill(ctx, 6, 5, 20, 20, VoidClientConfig.applyAlpha(0xFF7C5032, fade), VoidClientConfig.applyAlpha(0x55FFFFFF, fade));
+        int avBg = hitFlash > 0.05f ? gg.voidclient.screen.VoidWidgets.lerpArgb(0xFF7C5032, 0xFFF43F5E, hitFlash * 0.72f) : 0xFF7C5032;
+        drawPill(ctx, 6, 5, 20, 20, VoidClientConfig.applyAlpha(avBg, fade), VoidClientConfig.applyAlpha(hitFlash > 0.1f ? 0xFFFDA4AF : 0x55FFFFFF, fade));
         String name = target.getName() != null ? target.getName().getString() : "Gracz";
         if (name.isEmpty()) name = "Gracz";
         String initial = name.substring(0, 1).toUpperCase(Locale.ROOT);
@@ -381,6 +392,10 @@ public final class VoidHudRenderer {
         int barY = 19;
         int barH = 5;
         drawPill(ctx, barX, barY, barW, barH, VoidClientConfig.applyAlpha(0x38FFFFFF, fade), 0);
+        int ghostW = Math.round(barW * Math.max(ratio, ghostTargetHp));
+        if (ghostW > Math.round(barW * ratio) + 1) {
+            ctx.fill(barX, barY, barX + ghostW, barY + barH, VoidClientConfig.applyAlpha(0xAAFDA4AF, fade));
+        }
         int fillW = Math.round(barW * ratio);
         if (fillW >= 3) {
             int cLeft = ratio < 0.25f ? 0xFFF43F5E : (ratio < 0.5f ? 0xFFF59E0B : 0xFFA78BFA);
@@ -435,12 +450,13 @@ public final class VoidHudRenderer {
         if (cfg.showHudBg && op > 0.01f) {
             drawPill(ctx, 0, 0, rawW, rawH, VoidClientConfig.applyAlpha(0xDD0D0916, op), VoidClientConfig.applyAlpha(0x66C4B5FD, Math.max(0.18f, op)));
         }
-        ctx.drawTextWithShadow(tr, "Potions", 7, 5, 0xFFE9D5FF);
+        gg.voidclient.screen.VoidWidgets.drawIcon(ctx, gg.voidclient.screen.VoidWidgets.ICON_POTIONS, 11, 9, 0xFF6EE7B7);
+        ctx.drawTextWithShadow(tr, "Potions", 19, 5, 0xFFE9D5FF);
         int ry = 18;
         for (String[] row : rows) {
             ctx.drawTextWithShadow(tr, row[0], 7, ry + 2, 0xFFF8FAFC);
             int tw = tr.getWidth(row[1]) + 8;
-            int pillBg = row[1].equals("∞") ? 0xFF059669 : 0xFF5B21B6;
+            int pillBg = 0xCC1E182A;
             drawPill(ctx, rawW - tw - 6, ry, tw, 11, VoidClientConfig.applyAlpha(pillBg, Math.max(0.6f, op)), 0x44FFFFFF);
             ctx.drawText(tr, row[1], rawW - tw - 2, ry + 2, 0xFFFFFFFF, false);
             ry += 14;
@@ -468,7 +484,8 @@ public final class VoidHudRenderer {
             boolean spDown = !preview && mc != null && mc.options.jumpKey.isPressed();
             drawKey3D(ctx, tr, 0, 40, 28, 16, preview ? "LPM" : String.valueOf(leftCps()), lDown, ksOp);
             drawKey3D(ctx, tr, 30, 40, 28, 16, preview ? "PPM" : String.valueOf(rightCps()), rDown, ksOp);
-            drawKey3D(ctx, tr, 0, 58, 58, 14, "───", spDown, ksOp);
+            drawKey3D(ctx, tr, 0, 58, 58, 14, "", spDown, ksOp);
+            ctx.fill(14, 64, 44, 66, spDown ? 0xFFFFFFFF : VoidClientConfig.applyAlpha(0xFFE9D5FF, Math.max(0.45f, ksOp)));
         }
         ctx.getMatrices().pop();
     }
@@ -490,11 +507,11 @@ public final class VoidHudRenderer {
     }
 
     public static int[] sampleScoreboardSize(TextRenderer tr, VoidClientConfig cfg) {
-        int maxW = cfg.scoreboardHideTitle ? 80 : tr.getWidth("ANARCHIA.GG");
+        int maxW = cfg.scoreboardHideTitle ? 80 : tr.getWidth("AMETYST.GG");
         String[] sample = {
             "Twoje rangi:",
-            "» Brak | anarchia.gg/shop",
-            "AnarchiaSMP: 14949",
+            "» Brak | ametyst.gg",
+            "AmetystSMP: 14949",
             "BoxPVP: 289",
             "OneBlock: 459",
             "Duels: 254",

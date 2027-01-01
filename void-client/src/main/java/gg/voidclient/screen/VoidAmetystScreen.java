@@ -4,6 +4,8 @@ import gg.voidclient.VoidClientMod;
 import gg.voidclient.config.VoidClientConfig;
 import gg.voidclient.screen.VoidWidgets.Style;
 import gg.voidclient.screen.VoidWidgets.Void3DButton;
+import gg.voidclient.screen.VoidWidgets.VoidCapsuleButton;
+import gg.voidclient.screen.VoidWidgets.VoidHudCard;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.Drawable;
 import net.minecraft.client.gui.Element;
@@ -13,12 +15,11 @@ import net.minecraft.text.Text;
 import java.util.Locale;
 
 /**
- * Aurora-inspired Ametyst Hub matching the launcher preview 1:1:
- * - Home: 5 large glass category tiles (PvP, HUD, Wizualne, Gracz, Różne) + 4 utility tiles (Szafa, Mody, Konta, Edytor)
- * - PvP: Animacja zabójstwa + Jump Circles (live animated ring preview!)
- * - Wizualne: Target Glow (all 10 effects with live animated orbit preview!) + Niebo zorzy + Genie
- * - HUD: Full Lunar-style modules toggle grid (page 5)
- * - Szafa: 3D Kosmetyki picker (peleryny, skrzydła, aury, nakrycia głowy)
+ * Ametyst Hub & Moduły HUD matching the attached 12-card 4x3 screenshot 1:1:
+ * - page 5 (Moduły HUD): 4x3 grid of rounded frosted glass cards with vector icon + iOS purple toggle switch
+ *   (FPS, XYZ, Keys, Ping, Clock, Armor, CPS, Sprint, Zoom, FX, Biome, Aim) + < Ametyst · Moduły HUD header
+ * - page 6: All 40 extra modules grid
+ * - page 2: Target Glow + editable Aurora sky controls (style, intensity, height, speed)
  */
 public final class VoidAmetystScreen extends Screen {
     private static final String[] KILL_ANIMS = {
@@ -57,7 +58,9 @@ public final class VoidAmetystScreen extends Screen {
     private static final String[] AURORA_LABELS = { "Fiolet i mięta", "Szmaragd", "Kosmos", "Róż", "Złoto" };
 
     private final Screen parent;
-    private int page = 0; // 0=home, 1=pvp, 2=visuals, 3=wardrobe, 4=misc, 5=hud modules
+    private int page = 0; // 0=home, 1=pvp, 2=visuals, 3=wardrobe, 4=misc, 5=12-card Moduły HUD, 6=all 40
+
+    private int backBtnX, backBtnY, backBtnS = 16;
 
     public VoidAmetystScreen(Screen parent) {
         this(parent, 0);
@@ -90,13 +93,66 @@ public final class VoidAmetystScreen extends Screen {
         this.clearChildren();
         VoidWidgets.markScreenOpen();
         VoidClientConfig cfg = VoidClientMod.CONFIG;
+        int cx = this.width / 2;
 
-        addDrawableChild(new Void3DButton(
-            12, 10, 74, 18,
-            Text.literal(page == 0 ? "Wróć" : "Ametyst"),
-            Style.GLASS, 0.0f,
+        if (page == 5) {
+            // Exact 4x3 rounded glass card grid with vector icons + iOS purple toggle switches
+            String header = "Ametyst · Moduły HUD";
+            int totalHeaderW = 20 + this.textRenderer.getWidth(header);
+            backBtnX = cx - totalHeaderW / 2 - 2;
+            backBtnY = 12;
+
+            int cols = 4;
+            int rows = 3;
+            int gap = 7;
+            int cardW = Math.min(76, Math.max(54, (this.width - 56 - gap * (cols - 1)) / cols));
+            int cardH = Math.min(46, Math.max(38, (this.height - 82 - gap * (rows - 1)) / rows));
+            int gridW = cols * cardW + (cols - 1) * gap;
+            int gridH = rows * cardH + (rows - 1) * gap;
+            int gx0 = cx - gridW / 2;
+            int gy0 = Math.max(36, (this.height - gridH) / 2 + 2);
+
+            String[] cardNames = { "FPS", "XYZ", "Keys", "Ping", "Clock", "Armor", "CPS", "Sprint", "Zoom", "FX", "Biome", "Aim" };
+            int[] cardIcons = {
+                VoidWidgets.ICON_FPS, VoidWidgets.ICON_XYZ, VoidWidgets.ICON_KEYS, VoidWidgets.ICON_PING,
+                VoidWidgets.ICON_CLOCK, VoidWidgets.ICON_ARMOR, VoidWidgets.ICON_CPS, VoidWidgets.ICON_SPRINT,
+                VoidWidgets.ICON_ZOOM, VoidWidgets.ICON_POTIONS, VoidWidgets.ICON_BIOME, VoidWidgets.ICON_CROSSHAIR
+            };
+            for (int i = 0; i < 12; i++) {
+                final int idx = i;
+                int c = i % cols;
+                int r = i / cols;
+                addDrawableChild(new VoidHudCard(
+                    gx0 + c * (cardW + gap),
+                    gy0 + r * (cardH + gap),
+                    cardW, cardH,
+                    cardNames[i], cardIcons[i],
+                    () -> getModuleFlag(cfg, idx),
+                    val -> { setModuleFlag(cfg, idx, val); cfg.save(); }
+                ));
+            }
+
+            // Subtle compact pill below grid for remaining modules
+            int moreW = 112;
+            int moreY = Math.min(this.height - 20, gy0 + gridH + 10);
+            addDrawableChild(new VoidCapsuleButton(
+                cx - moreW / 2, moreY, moreW, 16,
+                Text.literal("Więcej modułów (40)"),
+                Style.GLASS, VoidWidgets.ICON_NONE,
+                () -> { page = 6; this.init(); }
+            ));
+            return;
+        }
+
+        addDrawableChild(new VoidCapsuleButton(
+            12, 10, 68, 17,
+            Text.literal(page == 0 ? "Wróć" : (page == 6 ? "12 kart" : "Ametyst")),
+            Style.GLASS, VoidWidgets.ICON_NONE,
             () -> {
-                if (page != 0) {
+                if (page == 6) {
+                    page = 5;
+                    this.init();
+                } else if (page != 0) {
                     page = 0;
                     this.init();
                 } else if (this.client != null) {
@@ -105,7 +161,6 @@ public final class VoidAmetystScreen extends Screen {
             }
         ));
 
-        int cx = this.width / 2;
         if (page == 0) {
             int tileW = Math.min(72, Math.max(54, (this.width - 60) / 5 - 8));
             int tileH = 54;
@@ -121,88 +176,93 @@ public final class VoidAmetystScreen extends Screen {
             addDrawableChild(new Void3DButton(startX + (tileW + gap) * 4, row1Y, tileW, tileH, Text.literal("Różne"), Style.GLASS, 0.9f, VoidWidgets.ICON_GEAR, () -> { page = 4; this.init(); }));
 
             int uW = Math.min(62, Math.max(48, tileW - 10));
-            int uH = 28;
+            int uH = 26;
             int uGap = 6;
             int uTotal = uW * 4 + uGap * 3;
             int uX = cx - uTotal / 2;
             int row2Y = row1Y + tileH + 14;
 
-            addDrawableChild(new Void3DButton(uX, row2Y, uW, uH, Text.literal("Szafa"), Style.PRIMARY, 0.2f, () -> { page = 3; this.init(); }));
-            addDrawableChild(new Void3DButton(uX + (uW + uGap), row2Y, uW, uH, Text.literal("Mody"), Style.GLASS, 0.4f, () -> { if (this.client != null) this.client.setScreen(new VoidModsScreen(this)); }));
-            addDrawableChild(new Void3DButton(uX + (uW + uGap) * 2, row2Y, uW, uH, Text.literal("Konta"), Style.GLASS, 0.6f, () -> { if (this.client != null) this.client.setScreen(new VoidAccountsScreen(this)); }));
-            addDrawableChild(new Void3DButton(uX + (uW + uGap) * 3, row2Y, uW, uH, Text.literal("Edytor"), Style.GLASS, 0.8f, () -> { if (this.client != null) this.client.setScreen(new VoidHudEditorScreen(this)); }));
+            addDrawableChild(new VoidCapsuleButton(uX, row2Y, uW, uH, Text.literal("Szafa"), Style.PRIMARY, VoidWidgets.ICON_NONE, 6, () -> { page = 3; this.init(); }));
+            addDrawableChild(new VoidCapsuleButton(uX + (uW + uGap), row2Y, uW, uH, Text.literal("Mody"), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> { if (this.client != null) this.client.setScreen(new VoidModsScreen(this)); }));
+            addDrawableChild(new VoidCapsuleButton(uX + (uW + uGap) * 2, row2Y, uW, uH, Text.literal("Konta"), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> { if (this.client != null) this.client.setScreen(new VoidAccountsScreen(this)); }));
+            addDrawableChild(new VoidCapsuleButton(uX + (uW + uGap) * 3, row2Y, uW, uH, Text.literal("Edytor"), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> { if (this.client != null) this.client.setScreen(new VoidHudModulesScreen(this)); }));
             return;
         }
 
-        int bw = Math.min(240, this.width - 40);
+        int bw = Math.min(248, this.width - 40);
         int bx = cx - bw / 2;
-        int by = page == 1 || page == 2 ? Math.max(114, this.height / 2 - 20) : Math.max(54, this.height / 2 - 64);
-        int bh = 20;
+        int by = page == 1 || page == 2 ? Math.max(106, this.height / 2 - 20) : Math.max(52, this.height / 2 - 64);
+        int bh = 19;
         int gap = 5;
 
-        if (page == 1) { // PvP: Jump Circles + Kill Animation
-            addDrawableChild(new Void3DButton(bx, by, bw, bh, Text.literal("Kółka po skoku: " + (cfg.jumpCirclesEnabled ? "ON" : "OFF")), cfg.jumpCirclesEnabled ? Style.PRIMARY : Style.GLASS, 0.0f, () -> {
+        if (page == 1) {
+            addDrawableChild(new VoidCapsuleButton(bx, by, bw, bh, Text.literal("Kółka po skoku: " + (cfg.jumpCirclesEnabled ? "ON" : "OFF")), cfg.jumpCirclesEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.jumpCirclesEnabled = !cfg.jumpCirclesEnabled; cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap), bw, bh, Text.literal("Styl kółek: " + labelOf(JUMP_STYLES, JUMP_LABELS, cfg.jumpCircleStyle)), Style.GLASS, 0.2f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap), bw, bh, Text.literal("Styl kółek: " + labelOf(JUMP_STYLES, JUMP_LABELS, cfg.jumpCircleStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.jumpCircleStyle = cycle(JUMP_STYLES, cfg.jumpCircleStyle); cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal(String.format(Locale.ROOT, "Rozmiar: %.1fx  ·  Czas: %.1fs", cfg.jumpCircleSize, cfg.jumpCircleDuration)), Style.GLASS, 0.4f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal(String.format(Locale.ROOT, "Rozmiar: %.1fx  ·  Czas: %.1fs", cfg.jumpCircleSize, cfg.jumpCircleDuration)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 float s = cfg.jumpCircleSize + 0.3f;
                 cfg.jumpCircleSize = s > 2.0f ? 0.7f : s;
                 cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal("Animacja zabójstwa: " + labelOf(KILL_ANIMS, KILL_LABELS, cfg.killAnimation)), Style.GLASS, 0.6f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal("Animacja zabójstwa: " + labelOf(KILL_ANIMS, KILL_LABELS, cfg.killAnimation)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.killAnimation = cycle(KILL_ANIMS, cfg.killAnimation); cfg.save(); this.init();
             }));
-        } else if (page == 2) { // Wizualne: Target Glow + Aurora + Genie
-            addDrawableChild(new Void3DButton(bx, by, bw, bh, Text.literal("Target Glow: " + labelOf(TARGET_GLOWS, TARGET_GLOW_LABELS, cfg.targetGlowEffect)), Style.PRIMARY, 0.0f, () -> {
+        } else if (page == 2) {
+            addDrawableChild(new VoidCapsuleButton(bx, by, bw, bh, Text.literal("Target Glow: " + labelOf(TARGET_GLOWS, TARGET_GLOW_LABELS, cfg.targetGlowEffect)), Style.PRIMARY, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.targetGlowEffect = cycle(TARGET_GLOWS, cfg.targetGlowEffect); cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap), bw, bh, Text.literal("Niebo zorzy: " + (cfg.auroraSky ? "ON" : "OFF")), cfg.auroraSky ? Style.PRIMARY : Style.GLASS, 0.2f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap), bw, bh, Text.literal("Niebo zorzy: " + (cfg.auroraSky ? "ON" : "OFF") + "  ·  " + labelOf(AURORA_STYLES, AURORA_LABELS, cfg.auroraStyle)), cfg.auroraSky ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.auroraSky = !cfg.auroraSky; cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal("Animacje GUI (Genie): " + (cfg.genieAnimations ? "ON" : "OFF")), cfg.genieAnimations ? Style.PRIMARY : Style.GLASS, 0.4f, () -> {
-                cfg.genieAnimations = !cfg.genieAnimations; cfg.save(); this.init();
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal("Kolor zorzy: " + labelOf(AURORA_STYLES, AURORA_LABELS, cfg.auroraStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
+                cfg.auroraStyle = cycle(AURORA_STYLES, cfg.auroraStyle); cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal("Motyw akcentu: #" + (cfg.accentTheme + 1)), Style.GLASS, 0.6f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal(String.format(Locale.ROOT, "Zorza: Moc %d%% · Wys %.0f · Pręd %.1fx", Math.round(cfg.auroraIntensity * 100f), cfg.auroraHeight, cfg.auroraSpeed)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
+                float next = cfg.auroraIntensity + 0.2f;
+                cfg.auroraIntensity = next > 1.25f ? 0.35f : next;
+                cfg.save(); this.init();
+            }));
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 4, bw, bh, Text.literal("Motyw akcentu: #" + (cfg.accentTheme + 1) + "  ·  Genie: " + (cfg.genieAnimations ? "ON" : "OFF")), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.accentTheme = (cfg.accentTheme + 1) % 5; cfg.save(); this.init();
             }));
-        } else if (page == 3) { // Szafa
-            addDrawableChild(new Void3DButton(bx, by, bw, bh, Text.literal("Kosmetyki 3D: " + (cfg.cosmeticsEnabled ? "ON" : "OFF")), cfg.cosmeticsEnabled ? Style.PRIMARY : Style.GLASS, 0.0f, () -> {
+        } else if (page == 3) {
+            addDrawableChild(new VoidCapsuleButton(bx, by, bw, bh, Text.literal("Kosmetyki 3D: " + (cfg.cosmeticsEnabled ? "ON" : "OFF")), cfg.cosmeticsEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.cosmeticsEnabled = !cfg.cosmeticsEnabled; cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap), bw, bh, Text.literal("Peleryna: " + cfg.capeId), Style.GLASS, 0.2f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap), bw, bh, Text.literal("Peleryna: " + cfg.capeId), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.capeId = cycle(CAPES, cfg.capeId); cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal("Skrzydła: " + cfg.wings), Style.GLASS, 0.4f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal("Skrzydła: " + cfg.wings), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.wings = cycle(WINGS, cfg.wings); cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal("Aura: " + cfg.aura), Style.GLASS, 0.6f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal("Aura: " + cfg.aura), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.aura = cycle(AURAS, cfg.aura); cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 4, bw, bh, Text.literal("Nakrycie głowy: " + cfg.headAccessory), Style.GLASS, 0.8f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 4, bw, bh, Text.literal("Nakrycie głowy: " + cfg.headAccessory), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.headAccessory = cycle(HEADS, cfg.headAccessory); cfg.save(); this.init();
             }));
-        } else if (page == 4) { // Różne
-            addDrawableChild(new Void3DButton(bx, by, bw, bh, Text.literal("FPS Boost: " + (cfg.fpsBoostEnabled ? "ON" : "OFF")), cfg.fpsBoostEnabled ? Style.PRIMARY : Style.GLASS, 0.0f, () -> {
+        } else if (page == 4) {
+            addDrawableChild(new VoidCapsuleButton(bx, by, bw, bh, Text.literal("FPS Boost: " + (cfg.fpsBoostEnabled ? "ON" : "OFF")), cfg.fpsBoostEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.fpsBoostEnabled = !cfg.fpsBoostEnabled; cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap), bw, bh, Text.literal("Menu ESC: " + (cfg.replaceEscMenu ? "Ametyst" : "Klasyczne")), Style.GLASS, 0.2f, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap), bw, bh, Text.literal("Menu ESC: " + (cfg.replaceEscMenu ? "Ametyst" : "Klasyczne")), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
                 cfg.replaceEscMenu = !cfg.replaceEscMenu; cfg.save(); this.init();
             }));
-            addDrawableChild(new Void3DButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal("Edytuj układ HUD"), Style.PRIMARY, 0.4f, () -> {
-                if (this.client != null) this.client.setScreen(new VoidHudEditorScreen(this));
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal("Edytuj układ HUD (Prawy Shift)"), Style.PRIMARY, VoidWidgets.ICON_NONE, 6, () -> {
+                if (this.client != null) this.client.setScreen(new VoidHudModulesScreen(this));
             }));
-        } else if (page == 5) { // Full Lunar-style modules grid
+        } else if (page == 6) {
             int cols = this.width >= 440 ? 4 : 3;
             int gW = Math.min(100, (this.width - 40 - (cols - 1) * 5) / cols);
             int gH = 18;
             int gx0 = cx - (cols * gW + (cols - 1) * 5) / 2;
-            int gy0 = 42;
+            int gy0 = 38;
             String[] labels = {
                 "FPS", "XYZ", "Keys", "Ping", "Clock", "Armor", "CPS", "Sprint",
-                "Zoom", "Potions", "Biome", "Crosshair", "Cooldowns", "Target HUD", "Playtime", "Scoreboard",
+                "Zoom", "FX / Potions", "Biome", "Aim", "Cooldowns", "Target HUD", "Playtime", "Scoreboard",
                 "Armor %", "Saturation", "Nether XYZ", "Min FPS", "Compass", "BPS", "Combo", "Reach",
                 "Item Info", "RAM", "Day", "Entities", "Server IP", "Time", "Hit Color", "Hurt Cam",
                 "TNT Timer", "Pack", "Stopwatch", "Ping Graph", "Fullbright", "Low Fire", "Clean Chat", "Jump Circles"
@@ -213,15 +273,26 @@ public final class VoidAmetystScreen extends Screen {
                 int r = i / cols;
                 int px = gx0 + c * (gW + 5);
                 int py = gy0 + r * (gH + 4);
-                if (py + gH > this.height - 10) break;
+                if (py + gH > this.height - 8) break;
                 boolean on = getModuleFlag(cfg, idx);
-                addDrawableChild(new Void3DButton(px, py, gW, gH, Text.literal(labels[i]), on ? Style.PRIMARY : Style.GLASS, i * 0.02f, () -> {
-                    toggleModuleFlag(cfg, idx);
+                addDrawableChild(new VoidCapsuleButton(px, py, gW, gH, Text.literal(labels[i]), on ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                    setModuleFlag(cfg, idx, !getModuleFlag(cfg, idx));
                     cfg.save();
                     this.init();
                 }));
             }
         }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (page == 5 && button == 0) {
+            if (mouseX >= backBtnX && mouseX <= backBtnX + backBtnS && mouseY >= backBtnY && mouseY <= backBtnY + backBtnS) {
+                if (this.client != null) this.client.setScreen(parent);
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
     }
 
     private boolean getModuleFlag(VoidClientConfig c, int i) {
@@ -269,48 +340,48 @@ public final class VoidAmetystScreen extends Screen {
         };
     }
 
-    private void toggleModuleFlag(VoidClientConfig c, int i) {
+    private void setModuleFlag(VoidClientConfig c, int i, boolean v) {
         switch (i) {
-            case 0 -> c.showFps = !c.showFps;
-            case 1 -> c.showCoords = !c.showCoords;
-            case 2 -> c.showKeystrokes = !c.showKeystrokes;
-            case 3 -> c.showPing = !c.showPing;
-            case 4 -> c.showClock = !c.showClock;
-            case 5 -> c.showArmor = !c.showArmor;
-            case 6 -> c.showCps = !c.showCps;
-            case 7 -> c.showSprint = !c.showSprint;
-            case 8 -> c.showZoom = !c.showZoom;
-            case 9 -> c.showPotions = !c.showPotions;
-            case 10 -> c.showBiome = !c.showBiome;
-            case 11 -> c.showCrosshair = !c.showCrosshair;
-            case 12 -> c.showCooldowns = !c.showCooldowns;
-            case 13 -> c.showTargetHud = !c.showTargetHud;
-            case 14 -> c.showPlaytime = !c.showPlaytime;
-            case 15 -> c.showScoreboard = !c.showScoreboard;
-            case 16 -> c.showArmorPercent = !c.showArmorPercent;
-            case 17 -> c.showSaturation = !c.showSaturation;
-            case 18 -> c.showNetherCoords = !c.showNetherCoords;
-            case 19 -> c.showMinFps = !c.showMinFps;
-            case 20 -> c.showDirection = !c.showDirection;
-            case 21 -> c.showBps = !c.showBps;
-            case 22 -> c.showCombo = !c.showCombo;
-            case 23 -> c.showReach = !c.showReach;
-            case 24 -> c.showHeldItem = !c.showHeldItem;
-            case 25 -> c.showMemory = !c.showMemory;
-            case 26 -> c.showDayCounter = !c.showDayCounter;
-            case 27 -> c.showEntities = !c.showEntities;
-            case 28 -> c.showServerIp = !c.showServerIp;
-            case 29 -> c.showTimeChanger = !c.showTimeChanger;
-            case 30 -> c.showHitColor = !c.showHitColor;
-            case 31 -> c.showHurtCam = !c.showHurtCam;
-            case 32 -> c.showTntTimer = !c.showTntTimer;
-            case 33 -> c.showPackDisplay = !c.showPackDisplay;
-            case 34 -> c.showStopwatch = !c.showStopwatch;
-            case 35 -> c.showPingGraph = !c.showPingGraph;
-            case 36 -> c.showFullbright = !c.showFullbright;
-            case 37 -> c.showLowFire = !c.showLowFire;
-            case 38 -> c.chatClean = !c.chatClean;
-            default -> c.jumpCirclesEnabled = !c.jumpCirclesEnabled;
+            case 0 -> c.showFps = v;
+            case 1 -> c.showCoords = v;
+            case 2 -> c.showKeystrokes = v;
+            case 3 -> c.showPing = v;
+            case 4 -> c.showClock = v;
+            case 5 -> c.showArmor = v;
+            case 6 -> c.showCps = v;
+            case 7 -> c.showSprint = v;
+            case 8 -> c.showZoom = v;
+            case 9 -> c.showPotions = v;
+            case 10 -> c.showBiome = v;
+            case 11 -> c.showCrosshair = v;
+            case 12 -> c.showCooldowns = v;
+            case 13 -> c.showTargetHud = v;
+            case 14 -> c.showPlaytime = v;
+            case 15 -> c.showScoreboard = v;
+            case 16 -> c.showArmorPercent = v;
+            case 17 -> c.showSaturation = v;
+            case 18 -> c.showNetherCoords = v;
+            case 19 -> c.showMinFps = v;
+            case 20 -> c.showDirection = v;
+            case 21 -> c.showBps = v;
+            case 22 -> c.showCombo = v;
+            case 23 -> c.showReach = v;
+            case 24 -> c.showHeldItem = v;
+            case 25 -> c.showMemory = v;
+            case 26 -> c.showDayCounter = v;
+            case 27 -> c.showEntities = v;
+            case 28 -> c.showServerIp = v;
+            case 29 -> c.showTimeChanger = v;
+            case 30 -> c.showHitColor = v;
+            case 31 -> c.showHurtCam = v;
+            case 32 -> c.showTntTimer = v;
+            case 33 -> c.showPackDisplay = v;
+            case 34 -> c.showStopwatch = v;
+            case 35 -> c.showPingGraph = v;
+            case 36 -> c.showFullbright = v;
+            case 37 -> c.showLowFire = v;
+            case 38 -> c.chatClean = v;
+            default -> c.jumpCirclesEnabled = v;
         }
     }
 
@@ -319,6 +390,47 @@ public final class VoidAmetystScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        if (page == 5) {
+            // Subtle dark amethyst backdrop matching Moduły HUD 1:1
+            VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
+            ctx.fillGradient(0, 0, this.width, this.height, 0x700B0714, 0xA406030D);
+
+            int cx = this.width / 2;
+            // Corner FPS & PING glass badges
+            int fps = this.client != null ? this.client.getCurrentFps() : 240;
+            int fpsBadgeW = Math.max(36, this.textRenderer.getWidth(String.valueOf(fps)) + 12);
+            VoidWidgets.drawRoundedRect(ctx, 10, 9, fpsBadgeW, 22, 5, 0xAA161022, 0xB80B0714, 0x44FFFFFF, 1.0f);
+            ctx.drawText(this.textRenderer, "FPS", 15, 12, 0xAAEDE9FE, false);
+            ctx.drawTextWithShadow(this.textRenderer, String.valueOf(fps), 15, 20, 0xFFFFFFFF);
+
+            int pingVal = 0;
+            if (this.client != null && this.client.player != null && this.client.getNetworkHandler() != null) {
+                var pEntry = this.client.getNetworkHandler().getPlayerListEntry(this.client.player.getUuid());
+                if (pEntry != null) pingVal = Math.max(0, pEntry.getLatency());
+            }
+            String pingStr = pingVal + "ms";
+            int pwBadge = Math.max(36, this.textRenderer.getWidth(pingStr) + 12);
+            VoidWidgets.drawRoundedRect(ctx, this.width - pwBadge - 10, 9, pwBadge, 22, 5, 0xAA161022, 0xB80B0714, 0x44FFFFFF, 1.0f);
+            ctx.drawText(this.textRenderer, "PING", this.width - pwBadge - 5, 12, 0xAAEDE9FE, false);
+            ctx.drawTextWithShadow(this.textRenderer, pingStr, this.width - pwBadge - 5, 20, 0xFFFFFFFF);
+
+            // Centered "<  Ametyst · Moduły HUD" header
+            String header = "Ametyst · Moduły HUD";
+            int tw = this.textRenderer.getWidth(header);
+            int totalHeaderW = 20 + tw;
+            backBtnX = cx - totalHeaderW / 2 - 2;
+            backBtnY = 12;
+            boolean hovBack = mouseX >= backBtnX && mouseX <= backBtnX + backBtnS && mouseY >= backBtnY && mouseY <= backBtnY + backBtnS;
+            VoidWidgets.drawRoundedRect(ctx, backBtnX, backBtnY, backBtnS, backBtnS, 4, hovBack ? 0xEE2C2042 : 0xCC181224, 0xDD0F0B18, hovBack ? 0xAAC4B5FD : 0x55FFFFFF, 1.0f);
+            VoidWidgets.drawBackChevron(ctx, backBtnX + backBtnS / 2, backBtnY + backBtnS / 2, 0xFFF5F3FF);
+            ctx.drawTextWithShadow(this.textRenderer, header, backBtnX + backBtnS + 6, backBtnY + 4, 0xFFFFFFFF);
+
+            for (Element child : this.children()) {
+                if (child instanceof Drawable drawable) drawable.render(ctx, mouseX, mouseY, delta);
+            }
+            return;
+        }
+
         VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
         int cx = this.width / 2;
 
@@ -327,7 +439,7 @@ public final class VoidAmetystScreen extends Screen {
             case 2 -> "Wizualne · Target Glow & Zorza";
             case 3 -> "Szafa · Kosmetyki 3D";
             case 4 -> "Różne · Optymalizacja";
-            case 5 -> "Moduły HUD · Styl Lunar (40)";
+            case 6 -> "Wszystkie moduły HUD (40)";
             default -> "Ametyst";
         };
         int ty = page == 0 ? Math.max(22, this.height / 2 - 74) : 14;
@@ -338,26 +450,24 @@ public final class VoidAmetystScreen extends Screen {
             String sub = VoidClientMod.CONFIG.auroraSky ? "aurora · client" : "client";
             VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, sub, cx, ty + 20, 0.85f, 0xBB6EE7B7, false);
         } else if (page == 1) {
-            // Live Jump Circle expanding rings preview
-            int pw = Math.min(240, this.width - 40);
+            int pw = Math.min(248, this.width - 40);
             int px = cx - pw / 2;
-            int py = 34;
-            int ph = 66;
-            ctx.fillGradient(px, py, px + pw, py + ph, 0xAA100C1C, 0xCC1E3A1E);
+            int py = 32;
+            int ph = 64;
+            VoidWidgets.drawRoundedRect(ctx, px, py, pw, ph, 7, 0xAA100C1C, 0xCC1E3A1E, 0x66C4B5FD, 1.0f);
             if (VoidClientMod.CONFIG.jumpCirclesEnabled) {
                 int col = JUMP_COLORS[indexOf(JUMP_STYLES, VoidClientMod.CONFIG.jumpCircleStyle)];
                 double t = (System.currentTimeMillis() % 1800L) / 1800.0;
                 for (int r = 0; r < 3; r++) {
                     double p = (t + r * 0.33) % 1.0;
-                    int rx = (int) (10 + p * 46 * VoidClientMod.CONFIG.jumpCircleSize);
+                    int rx = (int) (10 + p * 44 * VoidClientMod.CONFIG.jumpCircleSize);
                     int ry = Math.max(4, rx / 3);
                     int ox = px + pw / 2 + (r - 1) * 44;
-                    int oy = py + ph / 2 + 6;
-                    int segs = 24;
+                    int oy = py + ph / 2 + 5;
                     int a = (int) ((1.0 - p) * 230) << 24;
                     int c = a | (col & 0x00FFFFFF);
-                    for (int s = 0; s < segs; s++) {
-                        double ang = (s / (double) segs) * Math.PI * 2.0;
+                    for (int s = 0; s < 24; s++) {
+                        double ang = (s / 24.0) * Math.PI * 2.0;
                         int dx = ox + (int) Math.round(Math.cos(ang) * rx);
                         int dy = oy + (int) Math.round(Math.sin(ang) * ry);
                         ctx.fill(dx - 1, dy - 1, dx + 2, dy + 1, c);
@@ -366,17 +476,14 @@ public final class VoidAmetystScreen extends Screen {
             }
             ctx.drawTextWithShadow(this.textRenderer, labelOf(JUMP_STYLES, JUMP_LABELS, VoidClientMod.CONFIG.jumpCircleStyle), px + 8, py + ph - 12, 0xFFE9D5FF);
         } else if (page == 2) {
-            // Live Target Glow orbiting preview
-            int pw = Math.min(240, this.width - 40);
+            int pw = Math.min(248, this.width - 40);
             int px = cx - pw / 2;
-            int py = 34;
-            int ph = 66;
-            ctx.fillGradient(px, py, px + pw, py + ph, 0xAA241820, 0xDD0D0A14);
-            // Mini target character
-            ctx.fill(cx - 8, py + 14, cx + 8, py + 30, 0xFF7C5032);
-            ctx.fill(cx - 8, py + 14, cx + 8, py + 19, 0xFF1C1614);
-            ctx.fill(cx - 8, py + 30, cx + 8, py + 48, 0xFF3F6212);
-            // Orbiting particles matching selected Target Glow
+            int py = 32;
+            int ph = 64;
+            VoidWidgets.drawRoundedRect(ctx, px, py, pw, ph, 7, 0xAA241820, 0xDD0D0A14, 0x66C4B5FD, 1.0f);
+            ctx.fill(cx - 8, py + 13, cx + 8, py + 29, 0xFF7C5032);
+            ctx.fill(cx - 8, py + 13, cx + 8, py + 18, 0xFF1C1614);
+            ctx.fill(cx - 8, py + 29, cx + 8, py + 47, 0xFF3F6212);
             int gIdx = indexOf(TARGET_GLOWS, VoidClientMod.CONFIG.targetGlowEffect);
             if (gIdx > 0) {
                 int gCol = TARGET_GLOW_COLORS[gIdx];
@@ -385,7 +492,7 @@ public final class VoidAmetystScreen extends Screen {
                 for (int i = 0; i < cnt; i++) {
                     double ang = tt + (i * Math.PI * 2.0 / cnt);
                     int ox = cx + (int) Math.round(Math.cos(ang) * 34);
-                    int oy = py + 30 + (int) Math.round(Math.sin(ang * 1.4) * 14);
+                    int oy = py + 29 + (int) Math.round(Math.sin(ang * 1.4) * 14);
                     ctx.fill(ox - 2, oy - 2, ox + 2, oy + 2, gCol);
                 }
             }
@@ -394,9 +501,7 @@ public final class VoidAmetystScreen extends Screen {
         }
 
         for (Element child : this.children()) {
-            if (child instanceof Drawable drawable) {
-                drawable.render(ctx, mouseX, mouseY, delta);
-            }
+            if (child instanceof Drawable drawable) drawable.render(ctx, mouseX, mouseY, delta);
         }
     }
 

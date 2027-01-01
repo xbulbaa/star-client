@@ -596,7 +596,7 @@ function applyModernFixFastStartConfig(instanceDir) {
     fs.mkdirSync(cfgDir, { recursive: true });
     const cfgPath = path.join(cfgDir, 'modernfix-mixins.properties');
     const props = [
-      '# Managed by VOID CLIENT Ultimate FPS Boost & Fast Startup',
+      '# Managed by Ametyst FPS Boost & Fast Startup',
       'mixin.perf.dynamic_resources=true',
       'mixin.perf.faster_item_rendering=true',
       'mixin.perf.deduplicate_location=true',
@@ -957,7 +957,7 @@ async function createWindow() {
   }
 
   mainWindow = new BrowserWindow({
-    title: 'VOID CLIENT',
+    title: 'Ametyst',
     width: 1280,
     height: 800,
     minWidth: 960,
@@ -1338,27 +1338,27 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
         if (status === 'installed_jar') {
           send('singularity:log', {
             level: 'MODS',
-            source: 'VOID CLIENT',
-            message: 'Załadowano wbudowany VOID CLIENT (kosmiczne menu + bezramkowe ESC 3D + 12 modułów HUD, EQ domyślne).',
+            source: 'AMETYST',
+            message: 'Załadowano wbudowany Ametyst Client (minimalne menu + ESC + Moduły HUD + tekstury 3D).',
           });
         } else if (status === 'skipped_version_mismatch') {
           send('singularity:log', {
             level: 'WARN',
-            source: 'VOID CLIENT',
-            message: `Mod GUI VOID CLIENT (Fabric 1.21.4 oraz 1.21.6–1.21.8) został automatycznie pominięty dla Minecraft ${safeVersion}, aby uniknąć crasha.`,
+            source: 'AMETYST',
+            message: `Mod Ametyst (Fabric 1.21.4 oraz 1.21.6–1.21.8) został automatycznie pominięty dla Minecraft ${safeVersion}, aby uniknąć crasha.`,
           });
         } else if (status === 'synced_source') {
           send('singularity:log', {
             level: 'INFO',
-            source: 'VOID CLIENT',
-            message: `Zapisano źródła VOID CLIENT w ${path.join(root, 'singularity-void-mod')}.`,
+            source: 'AMETYST',
+            message: `Zapisano źródła Ametyst w ${path.join(root, 'singularity-void-mod')}.`,
           });
         }
       } catch (err) {
         send('singularity:log', {
           level: 'WARN',
-          source: 'VOID CLIENT',
-          message: `Nie udało się zsynchronizować VOID CLIENT: ${err && err.message ? err.message : 'błąd zapisu'}.`,
+          source: 'AMETYST',
+          message: `Nie udało się zsynchronizować Ametyst: ${err && err.message ? err.message : 'błąd zapisu'}.`,
         });
       }
     } else {
@@ -1366,8 +1366,8 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       if (removed > 0) {
         send('singularity:log', {
           level: 'INFO',
-          source: 'VOID CLIENT',
-          message: `Usunięto wyłączony mod VOID CLIENT z tego profilu (${removed}).`,
+          source: 'AMETYST',
+          message: `Usunięto wyłączony mod Ametyst z tego profilu (${removed}).`,
         });
       }
     }
@@ -1443,7 +1443,7 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
             modCacheDirty = true;
             send('singularity:log', {
               level: 'MODS',
-              source: 'VOID CLIENT',
+              source: 'AMETYST',
               message: `Automatycznie pobrano wymaganą bibliotekę ${targetFile}.`,
             });
           }

@@ -2,18 +2,19 @@ package gg.voidclient.screen;
 
 import gg.voidclient.VoidClientMod;
 import gg.voidclient.screen.VoidWidgets.Style;
-import gg.voidclient.screen.VoidWidgets.Void3DButton;
+import gg.voidclient.screen.VoidWidgets.VoidCapsuleButton;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.MessageScreen;
-import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.text.Text;
 
 /**
- * Compact minimalist Ametyst ESC pause menu:
- * Wróć do gry, Ustawienia, Mod Menu, muted-red Wyjdź + small bottom-right
- * button to switch live back to classic Minecraft ESC GUI.
+ * Compact 4-button capsule ESC pause menu matching the reference 1:1:
+ *   1. Wróć do gry (soft lavender->white pill, dark text + play icon)
+ *   2. Ustawienia  (dark frosted capsule)
+ *   3. Mod Menu    (dark frosted capsule)
+ *   4. Wyjdź       (muted warm rose-brown capsule)
  */
 public final class VoidPauseScreen extends GameMenuScreen {
     public VoidPauseScreen() {
@@ -24,18 +25,18 @@ public final class VoidPauseScreen extends GameMenuScreen {
     protected void init() {
         this.clearChildren();
         VoidWidgets.markScreenOpen();
+
         int btnW = 148;
-        int primaryH = 22;
-        int secondaryH = 20;
-        int gap = 6;
-        int totalH = primaryH + gap + (secondaryH + gap) * 3 + secondaryH;
+        int btnH = 22;
+        int gap = 7;
+        int totalH = btnH * 4 + gap * 3;
         int x = (this.width - btnW) / 2;
         int y = (this.height - totalH) / 2;
 
-        addDrawableChild(new Void3DButton(
-            x, y, btnW, primaryH,
+        addDrawableChild(new VoidCapsuleButton(
+            x, y, btnW, btnH,
             Text.literal("Wróć do gry"),
-            Style.PRIMARY, 0.0f, VoidWidgets.ICON_PLAY,
+            Style.PRIMARY, VoidWidgets.ICON_PLAY,
             () -> {
                 if (this.client != null) {
                     this.client.setScreen(null);
@@ -43,47 +44,39 @@ public final class VoidPauseScreen extends GameMenuScreen {
                 }
             }
         ));
-        y += primaryH + gap;
+        y += btnH + gap;
 
-        addDrawableChild(new Void3DButton(
-            x, y, btnW, secondaryH,
-            Text.literal("Ametyst"),
-            Style.GLASS, 0.2f, VoidWidgets.ICON_POTIONS,
-            () -> { if (this.client != null) this.client.setScreen(new VoidAmetystScreen(this)); }
-        ));
-        y += secondaryH + gap;
-
-        addDrawableChild(new Void3DButton(
-            x, y, btnW, secondaryH,
+        addDrawableChild(new VoidCapsuleButton(
+            x, y, btnW, btnH,
             Text.literal("Ustawienia"),
-            Style.GLASS, 0.35f,
+            Style.GLASS, VoidWidgets.ICON_NONE,
             () -> { if (this.client != null) this.client.setScreen(new OptionsScreen(this, this.client.options)); }
         ));
-        y += secondaryH + gap;
+        y += btnH + gap;
 
-        addDrawableChild(new Void3DButton(
-            x, y, btnW, secondaryH,
+        addDrawableChild(new VoidCapsuleButton(
+            x, y, btnW, btnH,
             Text.literal("Mod Menu"),
-            Style.GLASS, 0.7f, VoidWidgets.ICON_GRID,
+            Style.GLASS, VoidWidgets.ICON_NONE,
             () -> { if (this.client != null) this.client.setScreen(new VoidModsScreen(this)); }
         ));
-        y += secondaryH + gap;
+        y += btnH + gap;
 
-        addDrawableChild(new Void3DButton(
-            x, y, btnW, secondaryH,
+        addDrawableChild(new VoidCapsuleButton(
+            x, y, btnW, btnH,
             Text.literal("Wyjdź"),
-            Style.DANGER, 1.05f,
+            Style.DANGER, VoidWidgets.ICON_NONE,
             this::disconnectToMenu
         ));
 
-        int toggleW = 88;
-        int toggleH = 18;
-        addDrawableChild(new Void3DButton(
+        int toggleW = 84;
+        int toggleH = 16;
+        addDrawableChild(new VoidCapsuleButton(
             this.width - toggleW - 10,
             this.height - toggleH - 10,
             toggleW, toggleH,
             Text.literal("Klasyczne GUI"),
-            Style.GLASS, 1.4f,
+            Style.GLASS, VoidWidgets.ICON_NONE,
             () -> {
                 VoidClientMod.CONFIG.replaceEscMenu = false;
                 VoidClientMod.CONFIG.save();
@@ -100,11 +93,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
         if (this.client.world != null) {
             this.client.world.disconnect(Text.translatable("multiplayer.disconnect.generic"));
         }
-        if (local) {
-            this.client.disconnect(new MessageScreen(Text.translatable("menu.savingLevel")), false);
-        } else {
-            this.client.disconnect(new MessageScreen(Text.translatable("menu.disconnect")), false);
-        }
+        this.client.disconnect(new MessageScreen(Text.translatable("menu.savingLevel")), false);
         VoidTitleScreen title = new VoidTitleScreen();
         this.client.setScreen(local ? title : new VoidMultiplayerScreen(title));
     }
@@ -112,7 +101,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
     @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
-        ctx.fillGradient(0, 0, this.width, this.height, 0x620B0714, 0x9A06030D);
+        ctx.fillGradient(0, 0, this.width, this.height, 0x580B0714, 0x9206030D);
     }
 
     @Override

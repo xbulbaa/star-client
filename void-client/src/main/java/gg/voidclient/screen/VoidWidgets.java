@@ -641,4 +641,304 @@ public final class VoidWidgets {
             appendDefaultNarrations(builder);
         }
     }
+
+    /**
+     * Draw a smooth rounded rectangle (true circular corners) with vertical gradient fill and crisp 1px rim.
+     */
+    public static void drawRoundedRect(
+        DrawContext ctx,
+        int x,
+        int y,
+        int w,
+        int h,
+        int radius,
+        int topColor,
+        int botColor,
+        int rimColor,
+        float opacity
+    ) {
+        if (w <= 2 || h <= 2) return;
+        float op = Math.max(0.0f, Math.min(1.0f, opacity));
+        if (op <= 0.01f) return;
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        int tc = scaleAlpha(topColor, op);
+        int bc = scaleAlpha(botColor, op);
+        int rc = scaleAlpha(rimColor, Math.min(1.0f, op * 1.1f));
+
+        // Soft drop shadow beneath
+        if (r >= 2) {
+            ctx.fill(x + r, y + h, x + w - r, y + h + 2, scaleAlpha(0x36000000, op));
+        }
+
+        for (int row = 0; row < h; row++) {
+            int inset = 0;
+            if (row < r) {
+                double dy = r - row - 0.5;
+                inset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+            } else if (row >= h - r) {
+                double dy = row - (h - r) + 0.5;
+                inset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+            }
+            int lx = x + inset;
+            int rx = x + w - inset;
+            if (rx <= lx) continue;
+
+            float t = h <= 1 ? 0f : row / (float) (h - 1);
+            int fillCol = lerpArgb(tc, bc, t);
+
+            // Outer top/bottom rim rows
+            if (row == 0 || row == h - 1) {
+                ctx.fill(lx, y + row, rx, y + row + 1, rc);
+                continue;
+            }
+            ctx.fill(lx, y + row, rx, y + row + 1, fillCol);
+            // Side rim edges matching rounded curvature
+            if (((rc >>> 24) & 0xFF) > 0) {
+                int prevInset = 0;
+                int prevRow = row - 1;
+                if (prevRow < r) {
+                    double dy = r - prevRow - 0.5;
+                    prevInset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+                } else if (prevRow >= h - r) {
+                    double dy = prevRow - (h - r) + 0.5;
+                    prevInset = r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy)));
+                }
+                int rimSpan = Math.max(1, prevInset - inset);
+                ctx.fill(lx, y + row, Math.min(rx, lx + rimSpan), y + row + 1, rc);
+                ctx.fill(Math.max(lx, rx - rimSpan), y + row, rx, y + row + 1, rc);
+            }
+            // Subtle top inner glass specular highlight
+            if (row == 1 && rx - lx > 6) {
+                ctx.fill(lx + 2, y + row, rx - 2, y + row + 1, scaleAlpha(0x38FFFFFF, op));
+            }
+        }
+    }
+
+    /**
+     * Draw a full semicircular capsule pill button/chip.
+     */
+    public static void drawCapsule(
+        DrawContext ctx,
+        int x,
+        int y,
+        int w,
+        int h,
+        int topColor,
+        int botColor,
+        int rimColor,
+        float opacity
+    ) {
+        drawRoundedRect(ctx, x, y, w, h, h / 2, topColor, botColor, rimColor, opacity);
+    }
+
+    /**
+     * Draw a sleek rounded iOS/macOS purple toggle switch matching the Moduły HUD mockup.
+     */
+    public static void drawToggleSwitch(DrawContext ctx, int x, int y, int w, int h, boolean on) {
+        if (on) {
+            // Soft outer glow
+            drawRoundedRect(ctx, x - 1, y - 1, w + 2, h + 2, (h + 2) / 2, 0x36C4B5FD, 0x368B5CF6, 0x00000000, 1.0f);
+            drawCapsule(ctx, x, y, w, h, 0xFFD8B4FE, 0xFF8B5CF6, 0xDDE9D5FF, 1.0f);
+        } else {
+            drawCapsule(ctx, x, y, w, h, 0xAA3B2F52, 0xBB251C36, 0x55A79CB8, 1.0f);
+        }
+        int kd = Math.max(4, h - 4);
+        int ky = y + (h - kd) / 2;
+        int kx = on ? (x + w - kd - 2) : (x + 2);
+        // Circular knob
+        int r = kd / 2;
+        int knobTop = on ? 0xFFFFFFFF : 0xFFC7BCD9;
+        int knobBot = on ? 0xFFEDE9FE : 0xFF9689AD;
+        drawRoundedRect(ctx, kx, ky, kd, kd, Math.max(2, r), knobTop, knobBot, on ? 0xFFFFFFFF : 0x44FFFFFF, 1.0f);
+    }
+
+    public static void drawBackChevron(DrawContext ctx, int cx, int cy, int color) {
+        ctx.fill(cx + 1, cy - 3, cx + 2, cy - 2, color);
+        ctx.fill(cx, cy - 2, cx + 1, cy - 1, color);
+        ctx.fill(cx - 1, cy - 1, cx, cy, color);
+        ctx.fill(cx - 2, cy, cx - 1, cy + 1, color);
+        ctx.fill(cx - 1, cy + 1, cx, cy + 2, color);
+        ctx.fill(cx, cy + 2, cx + 1, cy + 3, color);
+        ctx.fill(cx + 1, cy + 3, cx + 2, cy + 4, color);
+    }
+
+    public static int lerpArgb(int c1, int c2, float t) {
+        float k = Math.max(0.0f, Math.min(1.0f, t));
+        int a1 = (c1 >>> 24) & 0xFF, r1 = (c1 >>> 16) & 0xFF, g1 = (c1 >>> 8) & 0xFF, b1 = c1 & 0xFF;
+        int a2 = (c2 >>> 24) & 0xFF, r2 = (c2 >>> 16) & 0xFF, g2 = (c2 >>> 8) & 0xFF, b2 = c2 & 0xFF;
+        int a = Math.round(a1 + (a2 - a1) * k);
+        int r = Math.round(r1 + (r2 - r1) * k);
+        int g = Math.round(g1 + (g2 - g1) * k);
+        int b = Math.round(b1 + (b2 - b1) * k);
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
+    public static void drawGlowCircle(DrawContext ctx, int cx, int cy, int radius, int color) {
+        int r = Math.max(1, radius);
+        for (int row = -r; row <= r; row++) {
+            double inside = r * r - row * row;
+            if (inside < 0) continue;
+            int half = (int) Math.round(Math.sqrt(inside));
+            ctx.fill(cx - half, cy + row, cx + half + 1, cy + row + 1, color);
+        }
+    }
+
+    public static final class VoidCapsuleButton extends ClickableWidget {
+        private final Style style;
+        private final Runnable onPress;
+        private final int iconId;
+        private final int cornerRadius;
+        private float hoverAnim = 0.0f;
+
+        public VoidCapsuleButton(int x, int y, int width, int height, Text message, Style style, int iconId, Runnable onPress) {
+            this(x, y, width, height, message, style, iconId, height / 2, onPress);
+        }
+
+        public VoidCapsuleButton(int x, int y, int width, int height, Text message, Style style, int iconId, int cornerRadius, Runnable onPress) {
+            super(x, y, width, height, message);
+            this.style = style;
+            this.iconId = iconId;
+            this.cornerRadius = cornerRadius;
+            this.onPress = onPress;
+        }
+
+        @Override
+        protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+            boolean hovered = this.isHovered();
+            hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.28f;
+            int growX = Math.round(hoverAnim * 1.5f);
+            int rx = getX() - growX;
+            int ry = getY();
+            int rw = getWidth() + growX * 2;
+            int rh = getHeight();
+            int rad = Math.min(cornerRadius, rh / 2);
+
+            int top, bot, rim, textCol;
+            boolean shadow;
+            if (style == Style.PRIMARY) {
+                top = hovered ? 0xFFF3EEFF : 0xFFE9DFFF;
+                bot = hovered ? 0xFFC4B5FD : 0xFFA78BFA;
+                rim = hovered ? 0xFFFFFFFF : 0xE6EDE9FE;
+                textCol = 0xFF130D22;
+                shadow = false;
+            } else if (style == Style.DANGER) {
+                top = hovered ? 0xDD6B434B : 0xCC53353C;
+                bot = hovered ? 0xE8442930 : 0xDC342027;
+                rim = hovered ? 0xCCE5B8C2 : 0x77C89BA6;
+                textCol = 0xFFF7ECEF;
+                shadow = true;
+            } else {
+                top = hovered ? 0xE22B2040 : 0xCE1D152C;
+                bot = hovered ? 0xEC181226 : 0xDE110C1B;
+                rim = hovered ? 0xCCDDD6FE : 0x66C4B5FD;
+                textCol = 0xFFF5F3FF;
+                shadow = true;
+            }
+
+            if (style == Style.PRIMARY && hovered) {
+                drawRoundedRect(ctx, rx - 2, ry - 2, rw + 4, rh + 4, rad + 2, 0x2AC4B5FD, 0x2A8B5CF6, 0x00000000, 1.0f);
+            }
+            drawRoundedRect(ctx, rx, ry, rw, rh, rad, top, bot, rim, 1.0f);
+
+            TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+            String label = getMessage().getString();
+            int iconCol = style == Style.PRIMARY ? 0xFF130D22 : (hovered ? 0xFFFFFFFF : 0xFFE9D5FF);
+
+            if (style == Style.ICON || label.isEmpty()) {
+                if (iconId != ICON_NONE) {
+                    drawIcon(ctx, iconId, rx + rw / 2, ry + rh / 2, iconCol);
+                }
+                return;
+            }
+
+            int gap = iconId != ICON_NONE ? 12 : 0;
+            int totalW = tr.getWidth(label) + gap;
+            int tx = rx + (rw - totalW) / 2;
+            int ty = ry + (rh - tr.fontHeight) / 2 + 1;
+            if (iconId != ICON_NONE) {
+                drawIcon(ctx, iconId, tx + 3, ry + rh / 2, iconCol);
+                tx += gap;
+            }
+            if (shadow) {
+                ctx.drawTextWithShadow(tr, label, tx, ty, textCol);
+            } else {
+                ctx.drawText(tr, label, tx, ty, textCol, false);
+            }
+        }
+
+        @Override
+        public void onClick(double mouseX, double mouseY) {
+            if (this.active && this.onPress != null) this.onPress.run();
+        }
+
+        @Override
+        protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+            appendDefaultNarrations(builder);
+        }
+    }
+
+    /**
+     * Rounded glass module card for the 4x3 Moduły HUD screen:
+     * vector icon top-left, rounded iOS purple toggle switch top-right, centered label below.
+     */
+    public static final class VoidHudCard extends ClickableWidget {
+        private final String label;
+        private final int iconId;
+        private final java.util.function.BooleanSupplier getter;
+        private final java.util.function.Consumer<Boolean> setter;
+
+        public VoidHudCard(
+            int x, int y, int width, int height,
+            String label, int iconId,
+            java.util.function.BooleanSupplier getter,
+            java.util.function.Consumer<Boolean> setter
+        ) {
+            super(x, y, width, height, Text.literal(label));
+            this.label = label;
+            this.iconId = iconId;
+            this.getter = getter;
+            this.setter = setter;
+        }
+
+        @Override
+        protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+            boolean on = getter.getAsBoolean();
+            boolean hov = this.isHovered();
+            int rx = getX();
+            int ry = getY();
+            int rw = getWidth();
+            int rh = getHeight();
+
+            int top = hov ? 0xDD281D3D : (on ? 0xCA1F1631 : 0xBA140F20);
+            int bot = hov ? 0xE8160F24 : (on ? 0xD8120C1E : 0xCA0B0813);
+            int rim = hov ? 0xB8E9D5FF : (on ? 0x80C4B5FD : 0x3DFFFFFF);
+
+            drawRoundedRect(ctx, rx, ry, rw, rh, 6, top, bot, rim, Math.max(0.55f, VoidClientMod.CONFIG.guiOpacity));
+
+            int iconColor = on ? 0xFFF5F3FF : 0xFF9489A8;
+            drawIcon(ctx, iconId, rx + 13, ry + 13, iconColor);
+
+            int sw = Math.min(24, Math.max(18, rw / 3));
+            int sh = 11;
+            int sx = rx + rw - sw - 7;
+            int sy = ry + 8;
+            drawToggleSwitch(ctx, sx, sy, sw, sh, on);
+
+            TextRenderer tr = MinecraftClient.getInstance().textRenderer;
+            int tw = tr.getWidth(label);
+            int tx = rx + (rw - tw) / 2;
+            int ty = ry + rh - tr.fontHeight - 6;
+            ctx.drawTextWithShadow(tr, label, tx, ty, on ? 0xFFFFFFFF : 0xFFB7ADCA);
+        }
+
+        @Override
+        public void onClick(double mouseX, double mouseY) {
+            setter.accept(!getter.getAsBoolean());
+        }
+
+        @Override
+        protected void appendClickableNarrations(NarrationMessageBuilder builder) {
+            appendDefaultNarrations(builder);
+        }
+    }
 }

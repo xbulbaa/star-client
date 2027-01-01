@@ -483,10 +483,19 @@ public final class VoidMultiplayerScreen extends Screen {
                 ctx.drawTextWithShadow(this.textRenderer, sName, textX, textMid - 10, TEXT_WHITE);
                 ctx.drawText(this.textRenderer, sAddr, textX, textMid + 2, 0xEEFFFFFF, false);
 
-                // Right classic ping indicator
-                String pingTxt = info.ping > 0 ? (info.ping + " ms") : "Online";
+                // Right ping + clean signal bars
+                boolean hasPing = info.ping > 0;
+                String pingTxt = hasPing ? (info.ping + " ms") : "—";
+                int pCol = !hasPing ? 0xAAFFFFFF : (info.ping < 80 ? 0xFF6EE7B7 : (info.ping < 180 ? 0xFFFBBF24 : 0xFFFB7185));
+                int barsX = curX + curW - 22;
+                int barsY = textMid - 2;
+                int activeBars = !hasPing ? 0 : (info.ping < 60 ? 4 : (info.ping < 120 ? 3 : (info.ping < 220 ? 2 : 1)));
+                for (int b = 0; b < 4; b++) {
+                    int bh = 3 + b * 2;
+                    ctx.fill(barsX + b * 4, barsY - bh, barsX + b * 4 + 2, barsY, b < activeBars ? pCol : 0x44FFFFFF);
+                }
                 int pw = this.textRenderer.getWidth(pingTxt);
-                ctx.drawText(this.textRenderer, pingTxt, curX + curW - pw - 8, textMid - 9, TEXT_WHITE, false);
+                ctx.drawText(this.textRenderer, pingTxt, barsX - pw - 6, textMid - 9, pCol, false);
 
                 ry += curH + rowGap;
             }
