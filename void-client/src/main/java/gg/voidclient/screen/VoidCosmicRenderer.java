@@ -5,10 +5,10 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.util.Identifier;
 
 /**
- * Static Ametyst menu backdrop matching the reference 1:1:
- *  - Always shows the calm blurred amethyst geode mineshaft with warm lanterns
- *  - NEVER changes with in-game sky/aurora settings
- *  - NO black hole in menus (black hole lives exclusively in the 3D in-game sky!)
+ * Obsidian Crystal 2.0 menu backdrop:
+ *  - Keeps the calm fixed blurred amethyst geode mineshaft with warm lanterns
+ *  - NEVER changes with in-game sky/aurora settings & NO black hole in menus
+ *  - Crisp obsidian atmospheric veil + feathered side framing + parallax dust motes
  */
 public final class VoidCosmicRenderer {
     private static final Identifier TEX_GEODE_BG = Identifier.of("void_client", "textures/sky/title_geode_bg.png");
@@ -21,12 +21,8 @@ public final class VoidCosmicRenderer {
         ctx.drawTexture(RenderLayer::getGuiTextured, id, x, y, 0.0f, 0.0f, w, h, w, h);
     }
 
-    /**
-     * Render the fixed blurred amethyst geode background (scaled smoothly to cover viewport).
-     */
     public static void renderSpace(DrawContext ctx, int width, int height, int mouseX, int mouseY) {
-        ctx.fill(0, 0, width, height, 0xFF0A0612);
-        // Aspect-cover scaling so geode beams & lanterns never stretch awkwardly
+        ctx.fill(0, 0, width, height, 0xFF07070C);
         float targetAspect = 16.0f / 9.0f;
         float viewAspect = width / (float) Math.max(1, height);
         int dw, dh;
@@ -37,22 +33,22 @@ public final class VoidCosmicRenderer {
             dh = height;
             dw = Math.round(height * targetAspect);
         }
-        int dx = (width - dw) / 2;
-        int dy = (height - dh) / 2;
-        blit(ctx, TEX_GEODE_BG, dx, dy, dw, dh);
-        // Subtle animated atmospheric vignette pulse so frosted glass & white text feel deeply layered
+        blit(ctx, TEX_GEODE_BG, (width - dw) / 2, (height - dh) / 2, dw, dh);
+
+        // Clean slate-obsidian veil (less muddy purple, crisper contrast for pearl UI)
         double t = VoidWidgets.animTime();
-        int topA = Math.round(52.0f + (float) Math.sin(t * 0.7) * 6.0f);
-        int botA = Math.round(84.0f + (float) Math.cos(t * 0.55) * 8.0f);
-        ctx.fillGradient(0, 0, width, height, (topA << 24) | 0x080410, (botA << 24) | 0x05020A);
-        // Smooth feathered horizontal side vignette (no hard vertical seam!)
-        int sideW = Math.max(24, width / 7);
+        int topA = Math.round(78.0f + (float) Math.sin(t * 0.65) * 6.0f);
+        int botA = Math.round(118.0f + (float) Math.cos(t * 0.5) * 8.0f);
+        ctx.fillGradient(0, 0, width, height, (topA << 24) | 0x07080E, (botA << 24) | 0x05050A);
+
+        // Smooth feathered horizontal vignette
+        int sideW = Math.max(28, width / 6);
         int strips = 8;
         for (int i = 0; i < strips; i++) {
             float k = 1.0f - (i + 0.5f) / strips;
-            int sa = Math.round(42.0f * k * k);
+            int sa = Math.round(58.0f * k * k);
             if (sa <= 1) continue;
-            int col = (sa << 24) | 0x05020A;
+            int col = (sa << 24) | 0x05050A;
             int sx0 = (i * sideW) / strips;
             int sx1 = ((i + 1) * sideW) / strips;
             if (sx1 > sx0) {
@@ -60,21 +56,18 @@ public final class VoidCosmicRenderer {
                 ctx.fill(width - sx1, 0, width - sx0, height, col);
             }
         }
-        // Subtle floating ambient amethyst dust motes
-        VoidWidgets.drawAmbientMotes(ctx, width, height, 0.34f);
+
+        // Subtle animated drifting crystal dust motes
+        VoidWidgets.drawAmbientMotes(ctx, width, height, 0.36f);
     }
 
-    /**
-     * Smooth breathing feathered lavender glow behind the amethyst crystal logo (no stepped circles, no black hole).
-     */
     public static void renderCrystalGlow(DrawContext ctx, int cx, int cy, int size) {
         double t = VoidWidgets.animTime();
-        float pulse = 1.0f + 0.08f * (float) Math.sin(t * 1.65);
+        float pulse = 1.0f + 0.08f * (float) Math.sin(t * 1.6);
         int s = Math.max(32, Math.round(size * pulse));
         blit(ctx, TEX_CRYSTAL_GLOW, cx - s / 2, cy - s / 2, s, s);
-        // Soft inner pearl core shimmer pulsing gently out of phase
-        int innerR = Math.max(10, Math.round(size * (0.20f + 0.03f * (float) Math.sin(t * 2.4 + 0.8))));
-        int coreA = Math.round(22.0f + 12.0f * (float) (0.5 + 0.5 * Math.sin(t * 2.4)));
-        VoidWidgets.drawGlowCircle(ctx, cx, cy, innerR, (coreA << 24) | 0xF5ECFF);
+        int ir = Math.max(8, Math.round(size * (0.18f + 0.03f * (float) Math.sin(t * 2.3))));
+        int ia = Math.round(24.0f + 12.0f * (float) (0.5 + 0.5 * Math.sin(t * 2.3)));
+        VoidWidgets.drawGlowCircle(ctx, cx, cy, ir, (ia << 24) | 0xF5F3FF);
     }
 }

@@ -1,26 +1,40 @@
 package gg.voidclient.screen;
 
 import gg.voidclient.VoidClientMod;
-import gg.voidclient.screen.VoidWidgets.Style;
-import gg.voidclient.screen.VoidWidgets.VoidCapsuleButton;
 import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.Drawable;
-import net.minecraft.client.gui.Element;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
+
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 /**
- * Minimal frameless Ametyst title screen matching the reference 1:1:
- *  - Fixed blurred amethyst geode mineshaft background (never changes, no black hole!)
- *  - Clean borderless circular avatar + "Logged in as <user>" top-left
- *  - Glowing amethyst crystal + "Ametyst" + spaced lavender "C L I E N T"
- *  - Graj (luminous lavender) + Serwery (dark frosted glass) + 4 clean icon buttons
+ * Ametyst Obsidian 2.0 Title Screen — Complete Ground-Up Redesign:
+ *  - Split cinematic layout: sleek left frosted-obsidian command rail + open geode showcase
+ *  - Keeps fixed blurred amethyst geode background (NO black hole in menus!)
+ *  - Vertical architectural nav list with icons, hover wipe, and sliding chevrons
+ *  - Anchored bottom profile card (clickable -> Accounts) + compact exit button
  */
 public final class VoidTitleScreen extends Screen {
-    private int[][] dockBounds = new int[0][];
-    private String[] dockTooltips = new String[0];
+    private static final DateTimeFormatter CLOCK_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final String[] NAV_LABELS = { "Graj", "Serwery", "Ametyst", "Mod Menu", "Konta", "Ustawienia" };
+    private static final int[] NAV_ICONS = {
+        VoidWidgets.ICON_PLAY,
+        VoidWidgets.ICON_GLOBE,
+        VoidWidgets.ICON_POTIONS,
+        VoidWidgets.ICON_GRID,
+        VoidWidgets.ICON_USER,
+        VoidWidgets.ICON_GEAR
+    };
+
+    private int sideW;
+    private int navX, navW, navStartY, navH = 21, navGap = 4;
+    private int profX, profY, profW, profH = 26;
+    private int exitX, exitY, exitS = 22;
+    private final float[] navHover = new float[NAV_LABELS.length];
 
     public VoidTitleScreen() {
         super(Text.literal("Ametyst"));
@@ -35,63 +49,64 @@ public final class VoidTitleScreen extends Screen {
     protected void init() {
         this.clearChildren();
         VoidWidgets.markScreenOpen();
+        sideW = Math.min(182, Math.max(142, Math.round(this.width * 0.34f)));
+        navX = 12;
+        navW = sideW - 24;
+        int totalNavH = NAV_LABELS.length * navH + (NAV_LABELS.length - 1) * navGap;
+        navStartY = Math.max(76, (this.height - totalNavH) / 2 + 8);
+        profX = 12;
+        profY = this.height - profH - 12;
+        profW = sideW - 24 - exitS - 5;
+        exitX = profX + profW + 5;
+        exitY = profY + (profH - exitS) / 2;
+    }
 
-        int gap = 7;
-        int btnW = Math.min(108, Math.max(86, (this.width - gap - 64) / 2));
-        int btnH = 22;
-        int rowW = btnW * 2 + gap;
-        int rx = (this.width - rowW) / 2;
-        int y = (int) (this.height * 0.60f);
+    private boolean hit(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
 
-        addDrawableChild(new VoidCapsuleButton(
-            rx, y, btnW, btnH,
-            Text.literal("Graj"),
-            Style.PRIMARY, VoidWidgets.ICON_NONE, 5,
-            () -> { if (this.client != null) this.client.setScreen(new SelectWorldScreen(this)); }
-        ));
-        addDrawableChild(new VoidCapsuleButton(
-            rx + btnW + gap, y, btnW, btnH,
-            Text.literal("Serwery"),
-            Style.GLASS, VoidWidgets.ICON_NONE, 5,
-            () -> { if (this.client != null) this.client.setScreen(new VoidMultiplayerScreen(this)); }
-        ));
+    private void triggerNav(int idx) {
+        if (this.client == null) return;
+        switch (idx) {
+            case 0 -> this.client.setScreen(new SelectWorldScreen(this));
+            case 1 -> this.client.setScreen(new VoidMultiplayerScreen(this));
+            case 2 -> this.client.setScreen(new VoidAmetystScreen(this));
+            case 3 -> this.client.setScreen(new VoidModsScreen(this));
+            case 4 -> this.client.setScreen(new VoidAccountsScreen(this));
+            case 5 -> this.client.setScreen(new OptionsScreen(this, this.client.options));
+            default -> {}
+        }
+    }
 
-        int iconSize = 20;
-        int iconGap = 6;
-        int dockW = iconSize * 4 + iconGap * 3;
-        int dx = (this.width - dockW) / 2;
-        int dy = y + btnH + 7;
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            for (int i = 0; i < NAV_LABELS.length; i++) {
+                int ny = navStartY + i * (navH + navGap);
+                if (hit(mouseX, mouseY, navX, ny, navW, navH)) {
+                    triggerNav(i);
+                    return true;
+                }
+            }
+            if (hit(mouseX, mouseY, profX, profY, profW, profH)) {
+                if (this.client != null) this.client.setScreen(new VoidAccountsScreen(this));
+                return true;
+            }
+            if (hit(mouseX, mouseY, exitX, exitY, exitS, exitS)) {
+                if (this.client != null) this.client.scheduleStop();
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
 
-        dockBounds = new int[][] {
-            { dx, dy, iconSize, iconSize },
-            { dx + (iconSize + iconGap), dy, iconSize, iconSize },
-            { dx + (iconSize + iconGap) * 2, dy, iconSize, iconSize },
-            { dx + (iconSize + iconGap) * 3, dy, iconSize, iconSize },
-        };
-        dockTooltips = new String[] { "Konta", "Mody", "Ustawienia", "Ametyst" };
-
-        addDrawableChild(new VoidCapsuleButton(
-            dx, dy, iconSize, iconSize, Text.empty(), Style.ICON, VoidWidgets.ICON_USER, 5,
-            () -> { if (this.client != null) this.client.setScreen(new VoidAccountsScreen(this)); }
-        ));
-        addDrawableChild(new VoidCapsuleButton(
-            dx + (iconSize + iconGap), dy, iconSize, iconSize, Text.empty(), Style.ICON, VoidWidgets.ICON_GRID, 5,
-            () -> { if (this.client != null) this.client.setScreen(new VoidModsScreen(this)); }
-        ));
-        addDrawableChild(new VoidCapsuleButton(
-            dx + (iconSize + iconGap) * 2, dy, iconSize, iconSize, Text.empty(), Style.ICON, VoidWidgets.ICON_GEAR, 5,
-            () -> { if (this.client != null) this.client.setScreen(new OptionsScreen(this, this.client.options)); }
-        ));
-        addDrawableChild(new VoidCapsuleButton(
-            dx + (iconSize + iconGap) * 3, dy, iconSize, iconSize, Text.empty(), Style.ICON, VoidWidgets.ICON_POTIONS, 5,
-            () -> { if (this.client != null) this.client.setScreen(new VoidAmetystScreen(this)); }
-        ));
-
-        // Subtle tiny bottom-right exit icon button
-        addDrawableChild(new VoidCapsuleButton(
-            this.width - 28, this.height - 26, 18, 18, Text.empty(), Style.DANGER, VoidWidgets.ICON_POWER, 5,
-            () -> { if (this.client != null) this.client.scheduleStop(); }
-        ));
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+            triggerNav(0);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -101,104 +116,108 @@ public final class VoidTitleScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
 
-        float intro = VoidWidgets.genieProgress(0.0f);
-        float introLift = 1.0f - intro;
-        float logoBob = (float) Math.sin(VoidWidgets.animTime() * 1.45) * 1.8f;
+        float openP = VoidWidgets.genieProgress(0.0f);
+        int slideX = Math.round((1.0f - openP) * -18.0f);
 
-        // Clean borderless top-left user badge matching reference 1:1 (subtle fade-in)
-        if (this.client != null) {
-            String user = this.client.getSession() != null ? this.client.getSession().getUsername() : "Gracz";
-            int ux = 13;
-            int uy = 13 + Math.round(introLift * 4.0f);
-            VoidWidgets.drawGlowCircle(ctx, ux + 4, uy + 4, 7, VoidWidgets.scaleAlpha(0x28C4B5FD, intro));
-            VoidWidgets.drawMiniFace(ctx, ux, uy, 8);
-            int tx = 27;
-            String prefix = "Logged in as ";
-            ctx.drawTextWithShadow(this.textRenderer, prefix, tx, uy, VoidWidgets.scaleAlpha(0xB8E5E0EE, Math.max(0.15f, intro)));
-            ctx.drawTextWithShadow(this.textRenderer, user, tx + this.textRenderer.getWidth(prefix), uy, VoidWidgets.scaleAlpha(0xFFFFFFFF, Math.max(0.15f, intro)));
+        // Full-height sleek frosted obsidian command sidebar (left) with soft right falloff
+        ctx.fillGradient(0, 0, sideW + slideX, this.height, 0xDF0A0B12, 0xEB07070D);
+        // Subtle frosted right border hairline + animated prism edge
+        ctx.fill(sideW + slideX - 1, 0, sideW + slideX, this.height, 0x22FFFFFF);
+        VoidWidgets.drawActiveRail(ctx, sideW + slideX - 2, Math.max(12, this.height / 5), Math.max(24, this.height * 3 / 5));
+        // Soft right outer drop shadow fade
+        for (int s = 0; s < 10; s++) {
+            int sa = Math.round(36.0f * (1.0f - s / 10.0f));
+            ctx.fill(sideW + slideX + s, 0, sideW + slideX + s + 1, this.height, (sa << 24) | 0x000000);
         }
 
-        // Smooth breathing lavender halo + gently floating pixel-art Ametyst crystal (NO black hole!)
-        int cx = this.width / 2;
-        int cy = (int) (this.height * 0.28f) + Math.round(logoBob + introLift * 10.0f);
-        VoidCosmicRenderer.renderCrystalGlow(ctx, cx, cy, 90);
-        drawAmetystShardLogo(ctx, cx, cy, 3);
+        // Brand lockup at top of sidebar: glowing crystal + bold AMETYST + CLIENT tag
+        int bx = navX + slideX;
+        int logoBob = Math.round((float) Math.sin(VoidWidgets.animTime() * 1.5) * 1.4f);
+        VoidCosmicRenderer.renderCrystalGlow(ctx, bx + 16, 30 + logoBob, 52);
+        VoidWidgets.drawAmetystCrystal(ctx, bx + 16, 30 + logoBob, 2);
+        VoidWidgets.drawScaledText(ctx, this.textRenderer, "AMETYST", bx + 35, 19, 1.35f, VoidWidgets.TEXT_MAIN, true);
+        VoidWidgets.drawScaledText(ctx, this.textRenderer, "CLIENT  ·  " + VoidClientMod.VERSION, bx + 36, 33, 0.72f, 0xB8C4B5FD, false);
+        VoidWidgets.drawAuroraAccentBar(ctx, bx, 52, navW, 1);
 
-        // Bold white "Ametyst" wordmark + spaced lavender "C L I E N T" with smooth staggered entrance
-        float tProg = VoidWidgets.genieProgress(0.6f);
-        float sProg = VoidWidgets.genieProgress(1.1f);
-        int wordmarkY = (int) (this.height * 0.42f) + Math.round((1.0f - tProg) * 8.0f);
-        float titleScale = Math.max(2.0f, Math.min(2.6f, this.height / 108f));
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "Ametyst", cx, wordmarkY, titleScale, VoidWidgets.scaleAlpha(0xFFFFFFFF, Math.max(0.12f, tProg)), true);
-        int subY = wordmarkY + Math.round(titleScale * 9.5f) + 4 + Math.round((1.0f - sProg) * 5.0f);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "C  L  I  E  N  T", cx, subY, 0.85f, VoidWidgets.scaleAlpha(0xE0D6C0FF, Math.max(0.12f, sProg)), false);
-        // Ultra-delicate animated aurora hairline accent beneath subtitle
-        int accentW = Math.round(64 * Math.max(0.1f, sProg));
-        VoidWidgets.drawAuroraAccentBar(ctx, cx - accentW / 2, subY + 11, accentW, 1);
+        // Clean vertical navigation stack
+        for (int i = 0; i < NAV_LABELS.length; i++) {
+            float st = VoidWidgets.genieProgress(0.4f + i * 0.35f);
+            int ny = navStartY + i * (navH + navGap) + Math.round((1.0f - st) * 6.0f);
+            int rx = bx;
+            boolean hov = hit(mouseX, mouseY, navX, navStartY + i * (navH + navGap), navW, navH);
+            navHover[i] += ((hov ? 1.0f : 0.0f) - navHover[i]) * 0.24f;
+            float h = navHover[i];
+            float op = Math.max(0.08f, st);
 
-        // Ultra-subtle bottom-left version label
-        ctx.drawText(this.textRenderer, "Ametyst " + VoidClientMod.VERSION, 10, this.height - 13, 0x52E2DCF0, false);
-
-        for (Element child : this.children()) {
-            if (child instanceof Drawable drawable) {
-                drawable.render(ctx, mouseX, mouseY, delta);
+            if (i == 0) {
+                // Hero pearl-white primary action
+                VoidWidgets.drawSoftGlowBorder(ctx, rx, ny, navW, navH, 5, (Math.round((34.0f + 36.0f * h) * op) << 24) | 0xC4B5FD, 3);
+                VoidWidgets.drawRoundedRect(ctx, rx, ny, navW, navH, 5,
+                    VoidWidgets.lerpArgb(0xFFF6F5FF, 0xFFFFFFFF, h),
+                    VoidWidgets.lerpArgb(0xFFD9D3FA, 0xFFEDE9FE, h),
+                    0xFFFFFFFF, op);
+                float cyc = (float) ((VoidWidgets.animTime() * 0.22) % 1.0);
+                if (cyc < 0.35f) {
+                    VoidWidgets.drawShimmerSweep(ctx, rx, ny, navW, navH, 5, cyc / 0.35f, 0.65f * op);
+                }
+                VoidWidgets.drawIcon(ctx, NAV_ICONS[i], rx + 12, ny + navH / 2, VoidWidgets.scaleAlpha(VoidWidgets.INK_DARK, op));
+                ctx.drawText(this.textRenderer, NAV_LABELS[i], rx + 24, ny + 7, VoidWidgets.scaleAlpha(VoidWidgets.INK_DARK, op), false);
+                VoidWidgets.drawRightChevron(ctx, rx + navW - 10 + Math.round(h * 2.0f), ny + navH / 2, VoidWidgets.scaleAlpha(VoidWidgets.INK_DARK, (0.55f + 0.45f * h) * op));
+            } else {
+                // Sleek obsidian glass nav item with hover wipe & sliding active bar
+                int top = VoidWidgets.lerpArgb(0x6612131C, 0xDC202334, h);
+                int bot = VoidWidgets.lerpArgb(0x660B0C13, 0xE6141624, h);
+                int rim = VoidWidgets.lerpArgb(0x16FFFFFF, 0x70C4B5FD, h);
+                VoidWidgets.drawRoundedRect(ctx, rx, ny, navW, navH, 5, top, bot, rim, op);
+                if (h > 0.08f) {
+                    VoidWidgets.drawActiveRail(ctx, rx + 1, ny + 4, navH - 8);
+                    float hs = (float) ((VoidWidgets.animTime() * 0.65 + i * 0.14) % 1.25) - 0.12f;
+                    VoidWidgets.drawShimmerSweep(ctx, rx, ny, navW, navH, 5, hs, h * 0.42f * op);
+                }
+                int iconCol = VoidWidgets.lerpArgb(VoidWidgets.TEXT_DIM, 0xFFE9D5FF, h);
+                int txtCol = VoidWidgets.lerpArgb(VoidWidgets.TEXT_MUTED, VoidWidgets.TEXT_MAIN, h);
+                VoidWidgets.drawIcon(ctx, NAV_ICONS[i], rx + 12, ny + navH / 2, VoidWidgets.scaleAlpha(iconCol, op));
+                ctx.drawTextWithShadow(this.textRenderer, NAV_LABELS[i], rx + 24, ny + 7, VoidWidgets.scaleAlpha(txtCol, op));
+                if (h > 0.05f) {
+                    VoidWidgets.drawRightChevron(ctx, rx + navW - 10 + Math.round(h * 2.0f), ny + navH / 2, VoidWidgets.scaleAlpha(0xFFC4B5FD, h * op));
+                }
             }
         }
 
-        // Sleek frosted glass hover tooltip under 4-icon dock with soft ambient bloom
-        for (int i = 0; i < dockBounds.length; i++) {
-            int[] b = dockBounds[i];
-            if (mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3]) {
-                String tip = dockTooltips[i];
-                int tw = this.textRenderer.getWidth(tip) + 12;
-                int tx = Math.max(4, Math.min(this.width - tw - 4, b[0] + b[2] / 2 - tw / 2));
-                int ty = b[1] + b[3] + 6;
-                if (ty + 14 > this.height - 4) ty = b[1] - 17;
-                VoidWidgets.drawSoftGlowBorder(ctx, tx, ty, tw, 13, 4, 0x38B89EFF, 2);
-                VoidWidgets.drawRoundedRect(ctx, tx, ty, tw, 13, 4, 0xF01C142B, 0xF40F0A1A, 0x99D8B4FE, 1.0f);
-                ctx.drawText(this.textRenderer, tip, tx + 6, ty + 3, 0xFFF7F5FA, false);
-                break;
-            }
-        }
+        // Bottom anchored profile chip + compact exit button
+        String user = (this.client != null && this.client.getSession() != null) ? this.client.getSession().getUsername() : "Gracz";
+        boolean hovProf = hit(mouseX, mouseY, profX, profY, profW, profH);
+        VoidWidgets.drawRoundedRect(ctx, profX + slideX, profY, profW, profH, 6,
+            hovProf ? 0xE01C1E2D : 0xB811121B,
+            hovProf ? 0xEA11121D : 0xCC0A0B11,
+            hovProf ? 0x77C4B5FD : 0x22FFFFFF, 1.0f);
+        VoidWidgets.drawAvatarWithDot(ctx, profX + slideX + 7, profY + 5, 16, true);
+        int maxUserW = Math.max(24, profW - 32);
+        String shortUser = this.textRenderer.getWidth(user) > maxUserW ? user.substring(0, Math.min(user.length(), 10)) + ".." : user;
+        ctx.drawTextWithShadow(this.textRenderer, shortUser, profX + slideX + 28, profY + 5, VoidWidgets.TEXT_MAIN);
+        ctx.drawText(this.textRenderer, "Online", profX + slideX + 28, profY + 15, 0xFF34D399, false);
+
+        boolean hovExit = hit(mouseX, mouseY, exitX, exitY, exitS, exitS);
+        VoidWidgets.drawRoundedRect(ctx, exitX + slideX, exitY, exitS, exitS, 6,
+            hovExit ? 0xE64B1C28 : 0xB8211016,
+            hovExit ? 0xEE2B0E17 : 0xCC12080C,
+            hovExit ? 0xD8FB7185 : 0x44FB7185, 1.0f);
+        VoidWidgets.drawIcon(ctx, VoidWidgets.ICON_POWER, exitX + slideX + exitS / 2, exitY + exitS / 2, hovExit ? 0xFFFFFFFF : 0xFFFB7185);
+
+        // Right-side open geode showcase: minimal floating top-right clock & MC version pill
+        String clock = LocalTime.now().format(CLOCK_FMT);
+        String meta = clock + "  ·  MC " + VoidIntegrations.getMinecraftVersion();
+        int mw = this.textRenderer.getWidth(meta) + 16;
+        VoidWidgets.drawCapsule(ctx, this.width - mw - 12, 12, mw, 16, 0x8A0D0E16, 0xA008090E, 0x26FFFFFF, Math.max(0.2f, openP));
+        ctx.drawText(this.textRenderer, meta, this.width - mw - 4, 16, VoidWidgets.scaleAlpha(0xDDE4E6F2, Math.max(0.2f, openP)), false);
+
+        // Subtle serene bottom-right mark letting the amethyst geode dominate
+        String tag = "AMETYST STUDIO";
+        VoidWidgets.drawScaledText(ctx, this.textRenderer, tag, this.width - Math.round(this.textRenderer.getWidth(tag) * 0.72f) - 14, this.height - 14, 0.72f, 0x52FFFFFF, false);
     }
 
     @Override
     public boolean shouldPause() {
         return false;
-    }
-
-    private static final int[] AMETYST_PALETTE = {
-        0xFF6F4FAB, 0xFFFECBE6, 0xFF54398A, 0xFFFFFDD5, 0xFFCFA0F3, 0xFFB38EF3, 0xFF8D6ACC
-    };
-    private static final String[] AMETYST_SPRITE = {
-        ".......00000.",
-        ".......11112.",
-        "......011342.",
-        ".....0153462.",
-        "....04140662.",
-        "...05416062..",
-        "..05543602...",
-        ".06661562....",
-        ".2065652.....",
-        ".222065......",
-        ".220262......",
-        "..2260.......",
-        "...00........"
-    };
-
-    private void drawAmetystShardLogo(DrawContext ctx, int cx, int cy, int pxSize) {
-        int ox = cx - (13 * pxSize) / 2;
-        int oy = cy - (13 * pxSize) / 2;
-        for (int y = 0; y < AMETYST_SPRITE.length; y++) {
-            String row = AMETYST_SPRITE[y];
-            for (int x = 0; x < row.length(); x++) {
-                char ch = row.charAt(x);
-                if (ch == '.') continue;
-                int idx = ch - '0';
-                if (idx >= 0 && idx < AMETYST_PALETTE.length) {
-                    ctx.fill(ox + x * pxSize, oy + y * pxSize, ox + x * pxSize + pxSize, oy + y * pxSize + pxSize, AMETYST_PALETTE[idx]);
-                }
-            }
-        }
     }
 }

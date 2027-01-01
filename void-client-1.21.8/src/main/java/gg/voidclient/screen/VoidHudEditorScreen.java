@@ -70,7 +70,7 @@ public final class VoidHudEditorScreen extends Screen {
     }
 
     public VoidHudEditorScreen(@Nullable Screen parent) {
-        super(Text.literal("VOID · Edytor pozycji HUD"));
+        super(Text.literal("AMETYST · Studio HUD"));
         this.parent = parent;
     }
 
