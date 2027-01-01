@@ -181,60 +181,65 @@ public final class VoidWorldVisualsRenderer {
     ) {
         float viewDistBlocks = mc.options.getViewDistance().getValue() * 16.0f;
         float farPlane = mc.gameRenderer.getFarPlaneDistance();
-        float skyR = Math.min(Math.max(140.0f, farPlane * 0.85f), Math.max(168.0f, viewDistBlocks + 48.0f));
+        // Keep the entire spherical dome strictly inside farPlane and strictly behind loaded chunks
+        float skyR = Math.min(farPlane * 0.85f, Math.max(viewDistBlocks + 48.0f, 160.0f));
         float intensity = Math.max(0.25f, Math.min(1.5f, cfg.auroraIntensity));
         float heightScale = Math.max(0.6f, Math.min(1.5f, cfg.auroraHeight / 62.0f));
         double animT = t * Math.max(0.2f, Math.min(2.5f, cfg.auroraSpeed)) * 0.42;
 
         boolean pureBlack = "pure_black".equals(cfg.skyBgStyle);
+        boolean isStars = cfg.skyBgStyle == null || "stars".equals(cfg.skyBgStyle);
         Identifier bgTex = skyBgTexture(cfg.skyBgStyle);
         boolean isBlueGreen = cfg.auroraStyle == null || "blue_green".equals(cfg.auroraStyle);
         Identifier aurTex = isBlueGreen ? TEX_SKY_AURORA : TEX_AURORA_MASK;
         int[] tint = auroraTint(cfg.auroraStyle);
 
         VertexConsumerProvider.Immediate imm = (consumers instanceof VertexConsumerProvider.Immediate i) ? i : null;
-        RenderLayer starsLayer = RenderLayer.getEntityCutoutNoCull(bgTex);
+        // Emissive unlit layers eliminate directional cube-face brightness seams & dark overhead patches
+        RenderLayer starsLayer = RenderLayer.getEntityTranslucentEmissive(bgTex);
         RenderLayer auroraLayer = RenderLayer.getEyes(aurTex);
-        RenderLayer bhLayer = RenderLayer.getEntityTranslucent(blackHoleTexture(cfg.blackHoleStyle));
+        RenderLayer bhLayer = RenderLayer.getEntityTranslucentEmissive(blackHoleTexture(cfg.blackHoleStyle));
 
         float oldFogStart = RenderSystem.getShaderFogStart();
         float oldFogEnd = RenderSystem.getShaderFogEnd();
         RenderSystem.setShaderFogStart(1_000_000.0f);
         RenderSystem.setShaderFogEnd(1_000_001.0f);
         try {
-            // 1) Live-switching 360-degree sky background cube
+            // 1) Seamless 360-degree spherical sky dome (zero corners, zero directional seams, zero far-plane holes)
             matrices.push();
             MatrixStack.Entry skyEntry = matrices.peek();
             VertexConsumer starVc = consumers.getBuffer(starsLayer);
             if (pureBlack) {
-                drawSkyCubeColored(starVc, skyEntry, skyR, 1.0f, 0, 0, 0, 255);
+                drawSkySphereColored(starVc, skyEntry, skyR, 40, 20, 1, 0, 0, 0, 255);
             } else {
-                drawSkyCubeColored(starVc, skyEntry, skyR, 1.0f, 255, 255, 255, 255);
+                drawSkySphereColored(starVc, skyEntry, skyR, 40, 20, isStars ? 2 : 1, 255, 255, 255, 255);
             }
             matrices.pop();
             if (imm != null) imm.draw(starsLayer);
 
-            // 2) Live-switching additive glowing Aurora Borealis curtains (uses pure-white mask for vivid custom colors!)
+            // 2) Spherical-curved additive Aurora Borealis ribbons (strictly inside skyR, never clips ceiling!)
             if (cfg.auroraEnabled) {
                 matrices.push();
                 MatrixStack.Entry aurEntry = matrices.peek();
                 VertexConsumer aurVc = consumers.getBuffer(auroraLayer);
-                float br = Math.min(1.0f, 0.78f + 0.22f * intensity);
+                float br = Math.min(1.0f, 0.48f + 0.36f * intensity);
                 int ar = clampByte(tint[0] * br);
                 int ag = clampByte(tint[1] * br);
                 int ab = clampByte(tint[2] * br);
-                int aa = clampByte(230f * intensity);
+                int aa = clampByte(220f * Math.min(1.0f, intensity));
 
-                drawAuroraRing(aurVc, aurEntry, skyR * 0.83f, skyR * 0.08f, skyR * 0.50f * heightScale, 36, animT, 0.0, ar, ag, ab, aa);
-                drawAuroraRing(aurVc, aurEntry, skyR * 0.78f, skyR * 0.22f, skyR * 0.62f * heightScale, 32, -animT * 0.85, 1.9, ar, ag, ab, clampByte(aa * 0.76f));
+                float elevTop1 = Math.min(1.12f, 0.52f * heightScale);
+                float elevTop2 = Math.min(1.22f, 0.66f * heightScale);
+                drawAuroraArcSphere(aurVc, aurEntry, skyR * 0.86f, 0.08f, elevTop1, 40, animT, 0.0, ar, ag, ab, aa);
+                drawAuroraArcSphere(aurVc, aurEntry, skyR * 0.81f, 0.16f, elevTop2, 36, -animT * 0.85, 1.9, ar, ag, ab, clampByte(aa * 0.72f));
                 matrices.pop();
                 if (imm != null) imm.draw(auroraLayer);
             }
 
-            // 3) Live-switching floating Black Hole (cyan / gold Gargantua / violet void)
+            // 3) Live-switching floating Black Hole (strictly inside aurora & sky dome)
             if (cfg.blackHoleEnabled) {
-                float bhDist = skyR * 0.80f;
-                float bhHalf = skyR * 0.16f;
+                float bhDist = skyR * 0.74f;
+                float bhHalf = skyR * 0.15f;
                 float bx = 0.42f * bhDist;
                 float by = 0.45f * bhDist;
                 float bz = -0.78f * bhDist;
@@ -253,69 +258,98 @@ public final class VoidWorldVisualsRenderer {
         }
     }
 
-    private static void drawSkyCubeColored(VertexConsumer vc, MatrixStack.Entry e, float r, float uv, int cr, int cg, int cb, int ca) {
-        quadUv(vc, e, -r,  r, -r,  r,  r, -r,  r,  r,  r, -r,  r,  r, uv, uv, cr, cg, cb, ca, 0f, -1f, 0f);
-        quadUv(vc, e, -r, -r,  r,  r, -r,  r,  r, -r, -r, -r, -r, -r, uv, uv, cr, cg, cb, ca, 0f, 1f, 0f);
-        quadUv(vc, e, -r, -r, -r,  r, -r, -r,  r,  r, -r, -r,  r, -r, uv, uv, cr, cg, cb, ca, 0f, 0f, 1f);
-        quadUv(vc, e,  r, -r,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r, uv, uv, cr, cg, cb, ca, 0f, 0f, -1f);
-        quadUv(vc, e, -r, -r,  r, -r, -r, -r, -r,  r, -r, -r,  r,  r, uv, uv, cr, cg, cb, ca, 1f, 0f, 0f);
-        quadUv(vc, e,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r,  r, -r, uv, uv, cr, cg, cb, ca, -1f, 0f, 0f);
+    private static void drawSkySphereColored(
+        VertexConsumer vc,
+        MatrixStack.Entry e,
+        float radius,
+        int lonSegs,
+        int latSegs,
+        int uRepeat,
+        int cr, int cg, int cb, int ca
+    ) {
+        // Uniform upward normal keeps shading 100% consistent across all rings (no zenith seam)
+        int segsPerTile = Math.max(1, lonSegs / Math.max(1, uRepeat));
+        for (int lat = 0; lat < latSegs; lat++) {
+            float v0 = lat / (float) latSegs;       // 0 = zenith (+90 deg)
+            float v1 = (lat + 1) / (float) latSegs; // 1 = nadir (-90 deg)
+            double phi0 = Math.PI * 0.5 - v0 * Math.PI;
+            double phi1 = Math.PI * 0.5 - v1 * Math.PI;
+            float cos0 = (float) Math.cos(phi0);
+            float sin0 = (float) Math.sin(phi0);
+            float cos1 = (float) Math.cos(phi1);
+            float sin1 = (float) Math.sin(phi1);
+            float y0 = sin0 * radius;
+            float y1 = sin1 * radius;
+
+            for (int lon = 0; lon < lonSegs; lon++) {
+                // Segment-local [0, 1] UVs work cleanly even with CLAMP_TO_EDGE wrapping
+                int tileIdx = lon % segsPerTile;
+                float u0 = tileIdx / (float) segsPerTile;
+                float u1 = (tileIdx + 1) / (float) segsPerTile;
+                double theta0 = (lon / (double) lonSegs) * Math.PI * 2.0;
+                double theta1 = ((lon + 1) / (double) lonSegs) * Math.PI * 2.0;
+                float c0 = (float) Math.cos(theta0), s0 = (float) Math.sin(theta0);
+                float c1 = (float) Math.cos(theta1), s1 = (float) Math.sin(theta1);
+
+                float x00 = c0 * cos0 * radius, z00 = s0 * cos0 * radius;
+                float x10 = c1 * cos0 * radius, z10 = s1 * cos0 * radius;
+                float x11 = c1 * cos1 * radius, z11 = s1 * cos1 * radius;
+                float x01 = c0 * cos1 * radius, z01 = s0 * cos1 * radius;
+
+                // Inward-facing quad winding
+                vtx(vc, e, x01, y1, z01, u0, v1, cr, cg, cb, ca, 0f, 1f, 0f);
+                vtx(vc, e, x11, y1, z11, u1, v1, cr, cg, cb, ca, 0f, 1f, 0f);
+                vtx(vc, e, x10, y0, z10, u1, v0, cr, cg, cb, ca, 0f, 1f, 0f);
+                vtx(vc, e, x00, y0, z00, u0, v0, cr, cg, cb, ca, 0f, 1f, 0f);
+            }
+        }
     }
 
-    private static void drawAuroraRing(
+    private static void drawAuroraArcSphere(
         VertexConsumer vc,
         MatrixStack.Entry e,
         float baseR,
-        float yBot,
-        float yTop,
+        float elevBotBase,
+        float elevTopBase,
         int segs,
         double animT,
         double phase,
         int r, int g, int b, int a
     ) {
+        int segsPerTile = Math.max(1, segs / 2);
         for (int i = 0; i < segs; i++) {
-            float u0 = i / (float) segs;
-            float u1 = (i + 1) / (float) segs;
-            double a0 = u0 * Math.PI * 2.0;
-            double a1 = u1 * Math.PI * 2.0;
+            int tileIdx = i % segsPerTile;
+            float tu0 = tileIdx / (float) segsPerTile;
+            float tu1 = (tileIdx + 1) / (float) segsPerTile;
+            double a0 = (i / (double) segs) * Math.PI * 2.0;
+            double a1 = ((i + 1) / (double) segs) * Math.PI * 2.0;
 
-            float wave0 = (float) (Math.sin(a0 * 3.0 + animT + phase) * baseR * 0.08 + Math.cos(a0 * 5.0 - animT * 0.7) * baseR * 0.03);
-            float wave1 = (float) (Math.sin(a1 * 3.0 + animT + phase) * baseR * 0.08 + Math.cos(a1 * 5.0 - animT * 0.7) * baseR * 0.03);
-            float r0 = baseR + wave0;
-            float r1 = baseR + wave1;
+            float waveR0 = (float) (Math.sin(a0 * 3.0 + animT + phase) * 0.025 + Math.cos(a0 * 5.0 - animT * 0.7) * 0.012);
+            float waveR1 = (float) (Math.sin(a1 * 3.0 + animT + phase) * 0.025 + Math.cos(a1 * 5.0 - animT * 0.7) * 0.012);
+            float r0 = baseR * (1.0f + waveR0);
+            float r1 = baseR * (1.0f + waveR1);
 
-            float x0 = (float) Math.cos(a0) * r0;
-            float z0 = (float) Math.sin(a0) * r0;
-            float x1 = (float) Math.cos(a1) * r1;
-            float z1 = (float) Math.sin(a1) * r1;
+            float dEl0 = (float) Math.sin(a0 * 2.0 + animT * 0.8 + phase) * 0.045f;
+            float dEl1 = (float) Math.sin(a1 * 2.0 + animT * 0.8 + phase) * 0.045f;
+            float eBot0 = Math.max(0.02f, elevBotBase + dEl0);
+            float eBot1 = Math.max(0.02f, elevBotBase + dEl1);
+            float eTop0 = Math.min(1.24f, Math.max(eBot0 + 0.16f, elevTopBase + dEl0));
+            float eTop1 = Math.min(1.24f, Math.max(eBot1 + 0.16f, elevTopBase + dEl1));
 
-            float dy0 = (float) Math.sin(a0 * 2.0 + animT * 0.8 + phase) * 8.0f;
-            float dy1 = (float) Math.sin(a1 * 2.0 + animT * 0.8 + phase) * 8.0f;
+            float cb0 = (float) Math.cos(eBot0), sb0 = (float) Math.sin(eBot0);
+            float cb1 = (float) Math.cos(eBot1), sb1 = (float) Math.sin(eBot1);
+            float ct0 = (float) Math.cos(eTop0), st0 = (float) Math.sin(eTop0);
+            float ct1 = (float) Math.cos(eTop1), st1 = (float) Math.sin(eTop1);
 
-            float tu0 = (u0 * 2.0f) % 1.0f;
-            float tu1 = (u1 * 2.0f) % 1.0f;
-            if (tu1 < tu0) tu1 = 1.0f;
+            float ca0 = (float) Math.cos(a0), sa0 = (float) Math.sin(a0);
+            float ca1 = (float) Math.cos(a1), sa1 = (float) Math.sin(a1);
 
-            vtx(vc, e, x0, yBot + dy0, z0, tu0, 1f, r, g, b, a, 0f, 0f, 1f);
-            vtx(vc, e, x1, yBot + dy1, z1, tu1, 1f, r, g, b, a, 0f, 0f, 1f);
-            vtx(vc, e, x1, yTop + dy1, z1, tu1, 0f, r, g, b, a, 0f, 0f, 1f);
-            vtx(vc, e, x0, yTop + dy0, z0, tu0, 0f, r, g, b, a, 0f, 0f, 1f);
-
-            vtx(vc, e, x0, yTop + dy0, z0, tu0, 0f, r, g, b, a, 0f, 0f, -1f);
-            vtx(vc, e, x1, yTop + dy1, z1, tu1, 0f, r, g, b, a, 0f, 0f, -1f);
-            vtx(vc, e, x1, yBot + dy1, z1, tu1, 1f, r, g, b, a, 0f, 0f, -1f);
-            vtx(vc, e, x0, yBot + dy0, z0, tu0, 1f, r, g, b, a, 0f, 0f, -1f);
+            // Single-sided inward spherical ribbon (no double-additive blowout, never clips sky ceiling!)
+            vtx(vc, e, ca0 * cb0 * r0, sb0 * r0, sa0 * cb0 * r0, tu0, 1f, r, g, b, a, 0f, 1f, 0f);
+            vtx(vc, e, ca1 * cb1 * r1, sb1 * r1, sa1 * cb1 * r1, tu1, 1f, r, g, b, a, 0f, 1f, 0f);
+            vtx(vc, e, ca1 * ct1 * r1, st1 * r1, sa1 * ct1 * r1, tu1, 0f, r, g, b, a, 0f, 1f, 0f);
+            vtx(vc, e, ca0 * ct0 * r0, st0 * r0, sa0 * ct0 * r0, tu0, 0f, r, g, b, a, 0f, 1f, 0f);
         }
-    }
-
-    private static void quadUv(VertexConsumer vc, MatrixStack.Entry e,
-        float x0, float y0, float z0, float x1, float y1, float z1,
-        float x2, float y2, float z2, float x3, float y3, float z3,
-        float maxU, float maxV, int r, int g, int b, int a, float nx, float ny, float nz) {
-        vtx(vc, e, x0, y0, z0, 0f,   maxV, r, g, b, a, nx, ny, nz);
-        vtx(vc, e, x1, y1, z1, maxU, maxV, r, g, b, a, nx, ny, nz);
-        vtx(vc, e, x2, y2, z2, maxU, 0f,   r, g, b, a, nx, ny, nz);
-        vtx(vc, e, x3, y3, z3, 0f,   0f,   r, g, b, a, nx, ny, nz);
     }
 
     private static int[] jumpCircleColor(String style, boolean inner) {
