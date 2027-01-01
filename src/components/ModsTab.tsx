@@ -9,6 +9,7 @@ import {
   X,
   Package,
   Power,
+  RefreshCw,
 } from 'lucide-react';
 import type {
   InstalledMod,
@@ -28,6 +29,11 @@ interface ModsTabProps {
   onInstallMod: (mod: InstalledMod) => void;
   onRemoveMod: (projectId: string) => void;
   onToggleMod: (projectId: string) => void;
+  onToggleAutoUpdateMods: (next: boolean) => void;
+  onCheckUpdates: () => void;
+  isCheckingUpdates: boolean;
+  lastUpdateCheck: number | null;
+  lastUpdateSummary: string | null;
   onLog: (level: 'INFO' | 'WARN' | 'ERROR' | 'MODS', source: string, message: string) => void;
 }
 
@@ -69,6 +75,7 @@ function ModIcon({ url, title }: { url: string | null; title: string }) {
 
 export function ModsTab({
   installedMods,
+  settings,
   profileId,
   profileName,
   profileLoader,
@@ -76,6 +83,11 @@ export function ModsTab({
   onInstallMod,
   onRemoveMod,
   onToggleMod,
+  onToggleAutoUpdateMods,
+  onCheckUpdates,
+  isCheckingUpdates,
+  lastUpdateCheck,
+  lastUpdateSummary,
   onLog,
 }: ModsTabProps) {
   const [projectType, setProjectType] = useState<ProjectTypeFilter>('mod');
@@ -312,26 +324,69 @@ export function ModsTab({
       <div className="flex-1 overflow-y-auto px-6 md:px-10 py-6 bg-[#08060e]/38 backdrop-blur-md">
         <div className="max-w-[1280px] mx-auto">
           {projectType === 'installed' ? (
-            installedMods.length === 0 ? (
-              <div className="py-20 text-center space-y-3">
-                <Package className="w-8 h-8 text-[#5c536d] mx-auto" />
-                <p className="text-sm text-[#dfd8ec]">
-                  Brak zainstalowanych modów w „{profileName}”
-                </p>
-                <p className="text-xs text-[#786f88] max-w-sm mx-auto">
-                  Mody instalują się osobno dla każdej instancji.
-                </p>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3 border-b border-white/[0.08]">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-medium text-[#f7f5fa]">
+                      Aktualizacje na bieżąco
+                    </span>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-[#c4b5fd] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settings.autoUpdateMods !== false}
+                        onChange={(e) => onToggleAutoUpdateMods(e.target.checked)}
+                        className="w-3.5 h-3.5 accent-[#c4b5fd] cursor-pointer"
+                      />
+                      Auto
+                    </label>
+                  </div>
+                  <p className="text-[11px] font-mono text-[#786f88] truncate">
+                    {isCheckingUpdates
+                      ? 'Sprawdzanie najnowszych wersji na Modrinth...'
+                      : lastUpdateSummary
+                        ? `${lastUpdateSummary}${
+                            lastUpdateCheck
+                              ? ` · ${new Date(lastUpdateCheck).toLocaleTimeString('pl-PL', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}`
+                              : ''
+                          }`
+                        : 'Automatyczne sprawdzanie co 15 min i przed startem gry.'}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setProjectType('mod')}
-                  className="btn-amethyst mt-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                  onClick={onCheckUpdates}
+                  disabled={isCheckingUpdates}
+                  className="px-3 py-1.5 rounded-lg border border-white/[0.12] hover:bg-white/[0.06] disabled:opacity-50 text-xs text-[#f7f5fa] inline-flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
                 >
-                  Przeglądaj katalog
+                  <RefreshCw className={`w-3.5 h-3.5 text-[#c4b5fd] ${isCheckingUpdates ? 'animate-spin' : ''}`} />
+                  {isCheckingUpdates ? 'Sprawdzam...' : 'Sprawdź teraz'}
                 </button>
               </div>
-            ) : (
-              <div className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
-                {installedMods.map((mod) => (
+
+              {installedMods.length === 0 ? (
+                <div className="py-16 text-center space-y-3">
+                  <Package className="w-8 h-8 text-[#5c536d] mx-auto" />
+                  <p className="text-sm text-[#dfd8ec]">
+                    Brak zainstalowanych modów w „{profileName}”
+                  </p>
+                  <p className="text-xs text-[#786f88] max-w-sm mx-auto">
+                    Mody instalują się osobno dla każdej instancji.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setProjectType('mod')}
+                    className="btn-amethyst mt-2 px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                  >
+                    Przeglądaj katalog
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-white/[0.06] border-b border-white/[0.06]">
+                  {installedMods.map((mod) => (
                   <div
                     key={mod.project_id}
                     className="flex items-center gap-4 py-3.5 hover:bg-white/[0.02] px-2 transition-colors"
@@ -375,8 +430,9 @@ export function ModsTab({
                     </div>
                   </div>
                 ))}
-              </div>
-            )
+                </div>
+              )}
+            </div>
           ) : loading ? (
             <div className="py-24 flex flex-col items-center justify-center gap-2.5 text-[#8e859f]">
               <Loader2 className="w-5 h-5 animate-spin text-[#c4b5fd]" />

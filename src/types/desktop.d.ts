@@ -13,6 +13,7 @@ export interface DesktopLaunchPayload {
   profileId?: string;
   enableVoidGui?: boolean;
   enableFpsBoost?: boolean;
+  autoUpdateMods?: boolean;
   classicEscGui?: boolean;
   auroraSky?: boolean;
   auroraStyle?: string;
@@ -43,6 +44,33 @@ export interface DesktopLaunchPayload {
   }>;
 }
 
+export interface ModUpdateItem {
+  projectId: string | null;
+  oldFilename: string;
+  newFilename: string;
+  versionNumber: string;
+  gameVersion?: string;
+  loader?: string;
+  downloadUrl?: string;
+}
+
+export interface ModUpdateResult {
+  ok: boolean;
+  busy?: boolean;
+  offline?: boolean;
+  skippedRunning?: boolean;
+  checked: number;
+  updated: ModUpdateItem[];
+  pendingUpdates: Array<{
+    projectId: string | null;
+    oldFilename: string;
+    newFilename: string;
+    versionNumber: string;
+  }>;
+  checkedAt: number;
+  error?: string;
+}
+
 export interface SingularityDesktopBridge {
   isDesktop: true;
   restoreSession: () => Promise<MinecraftAccount | null>;
@@ -58,6 +86,22 @@ export interface SingularityDesktopBridge {
   ) => Promise<string>;
   stopMinecraft: () => Promise<{ stopped: boolean }>;
   launchMinecraft: (payload: DesktopLaunchPayload) => Promise<{ ok: boolean; root: string }>;
+  checkModUpdates: (payload: {
+    gameDir: string;
+    version: string;
+    loader: LoaderType;
+    profileId?: string;
+    mods: Array<{ project_id: string; filename?: string }>;
+  }) => Promise<ModUpdateResult>;
+  onModsUpdated: (
+    cb: (data: {
+      profileId: string | null;
+      version: string;
+      loader: LoaderType;
+      updated: ModUpdateItem[];
+      checkedAt: number;
+    }) => void,
+  ) => () => void;
   onProgress: (
     cb: (data: { stage: string; percent: number; running?: boolean; closed?: boolean }) => void,
   ) => () => void;

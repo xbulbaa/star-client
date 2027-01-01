@@ -253,6 +253,7 @@ export interface LauncherSettings {
   autoSwitchLogs: boolean;
   enableVoidGui: boolean;
   enableFpsBoost: boolean;
+  autoUpdateMods: boolean;
   classicEscGui: boolean;
   auroraSky: boolean;
   auroraStyle: AuroraStyleId;
@@ -279,6 +280,7 @@ export const DEFAULT_SETTINGS: LauncherSettings = {
   autoSwitchLogs: false,
   enableVoidGui: true,
   enableFpsBoost: true,
+  autoUpdateMods: true,
   classicEscGui: false,
   auroraSky: true,
   auroraStyle: 'violet_mint',

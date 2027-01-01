@@ -177,6 +177,9 @@ export default function App() {
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [launchProgress, setLaunchProgress] = useState(0);
   const [launchStage, setLaunchStage] = useState('');
+  const [modUpdateChecking, setModUpdateChecking] = useState(false);
+  const [lastModUpdateCheck, setLastModUpdateCheck] = useState<number | null>(null);
+  const [lastModUpdateSummary, setLastModUpdateSummary] = useState<string | null>(null);
   const launchTimersRef = useRef<number[]>([]);
   const mainRef = useRef<HTMLElement>(null);
 
@@ -424,12 +427,191 @@ export default function App() {
     const offLog = bridge.onLog((entry) => {
       addLog(entry.level, entry.source, entry.message);
     });
+    const offModsUpdated =
+      typeof bridge.onModsUpdated === 'function'
+        ? bridge.onModsUpdated((data) => {
+            if (!data || !Array.isArray(data.updated) || data.updated.length === 0) return;
+            const targetPid = data.profileId;
+            setModsByProfile((prev) => {
+              const keys = targetPid ? [targetPid] : Object.keys(prev);
+              let changed = false;
+              const next = { ...prev };
+              for (const pid of keys) {
+                const list = prev[pid];
+                if (!Array.isArray(list)) continue;
+                const patched = list.map((m) => {
+                  const hit = data.updated.find(
+                    (u) =>
+                      (u.projectId && u.projectId === m.project_id) ||
+                      (m.filename && u.oldFilename.toLowerCase() === m.filename.toLowerCase()),
+                  );
+                  if (!hit) return m;
+                  changed = true;
+                  return {
+                    ...m,
+                    filename: hit.newFilename,
+                    downloadUrl: hit.downloadUrl || m.downloadUrl,
+                    versionLabel: hit.versionNumber
+                      ? `${hit.versionNumber}${hit.gameVersion ? ` (${hit.gameVersion})` : ''}`
+                      : m.versionLabel,
+                  };
+                });
+                next[pid] = patched;
+              }
+              return changed ? next : prev;
+            });
+            setLastModUpdateCheck(data.checkedAt || Date.now());
+            setLastModUpdateSummary(`Zaktualizowano ${data.updated.length} mod.`);
+          })
+        : () => {};
     return () => {
       cancelled = true;
       offProgress();
       offLog();
+      offModsUpdated();
     };
   }, [addLog]);
+
+  const checkModUpdatesNow = useCallback(
+    async (silent = false) => {
+      if (modUpdateChecking) return;
+      if (selectedProfile.loader === 'vanilla') {
+        if (!silent) {
+          setLastModUpdateSummary('Profil Vanilla nie używa modów.');
+        }
+        return;
+      }
+
+      setModUpdateChecking(true);
+      try {
+        const bridge = window.singularityDesktop;
+        if (bridge?.isDesktop && typeof bridge.checkModUpdates === 'function') {
+          const res = await bridge.checkModUpdates({
+            gameDir: settings.gameDir,
+            version: selectedProfile.version,
+            loader: selectedProfile.loader,
+            profileId: selectedProfile.id,
+            mods: activeProfileMods.map((m) => ({
+              project_id: m.project_id,
+              filename: m.filename,
+            })),
+          });
+          setLastModUpdateCheck(res.checkedAt || Date.now());
+          if (res.offline) {
+            if (!silent) {
+              setLastModUpdateSummary('Brak połączenia z Modrinth.');
+              addLog('WARN', 'AutoUpdate', 'Nie udało się sprawdzić aktualizacji modów (offline).');
+            }
+          } else if (res.skippedRunning && res.pendingUpdates.length > 0) {
+            const msg = `${res.pendingUpdates.length} aktualizacji czeka na restart gry.`;
+            setLastModUpdateSummary(msg);
+            addLog('MODS', 'AutoUpdate', msg);
+          } else if (res.updated.length > 0) {
+            const msg = `Zaktualizowano ${res.updated.length} ${res.updated.length === 1 ? 'mod' : 'mody'}.`;
+            setLastModUpdateSummary(msg);
+          } else {
+            const msg =
+              res.checked > 0
+                ? `Wszystkie mody (${res.checked}) są aktualne.`
+                : 'Brak plików .jar do sprawdzenia.';
+            setLastModUpdateSummary(msg);
+            if (!silent && res.checked > 0) {
+              addLog('INFO', 'AutoUpdate', msg);
+            }
+          }
+          return;
+        }
+
+        // Web preview fallback: query Modrinth API proxy to keep tracked versions up to date
+        const modsToCheck = activeProfileMods.filter((m) => m.enabled && m.project_type === 'mod');
+        if (modsToCheck.length === 0) {
+          setLastModUpdateCheck(Date.now());
+          if (!silent) setLastModUpdateSummary('Brak zainstalowanych modów do sprawdzenia.');
+          return;
+        }
+        let updatedCount = 0;
+        const patches = new Map<string, Partial<InstalledMod>>();
+        await Promise.allSettled(
+          modsToCheck.map(async (mod) => {
+            const params = new URLSearchParams();
+            if (selectedProfile.loader) params.set('loader', selectedProfile.loader);
+            if (selectedProfile.version) params.set('version', selectedProfile.version);
+            const r = await fetch(
+              `/api/modrinth/project/${encodeURIComponent(mod.project_id)}/version?${params.toString()}`,
+            );
+            if (!r.ok) return;
+            const list = (await r.json()) as Array<{
+              version_number?: string;
+              version_type?: string;
+              game_versions?: string[];
+              files?: Array<{ url?: string; filename?: string; primary?: boolean }>;
+            }>;
+            if (!Array.isArray(list) || list.length === 0) return;
+            const latest = list.find((v) => v.version_type === 'release') || list.find((v) => v.version_type !== 'alpha') || list[0];
+            const primary = latest?.files?.find((f) => f.primary) || latest?.files?.[0];
+            if (!latest?.version_number || !primary?.filename) return;
+            const nextLabel = `${latest.version_number}${selectedProfile.version ? ` (${selectedProfile.version})` : ''}`;
+            const differs =
+              (mod.filename && mod.filename !== primary.filename) ||
+              (!mod.filename && mod.versionLabel !== nextLabel);
+            if (differs) {
+              updatedCount++;
+              patches.set(mod.project_id, {
+                versionLabel: nextLabel,
+                filename: primary.filename,
+                downloadUrl: primary.url,
+              });
+            }
+          }),
+        );
+        if (patches.size > 0) {
+          const pid = selectedProfile.id;
+          setModsByProfile((prev) => {
+            const list = prev[pid] || [];
+            return {
+              ...prev,
+              [pid]: list.map((m) => (patches.has(m.project_id) ? { ...m, ...patches.get(m.project_id) } : m)),
+            };
+          });
+          addLog('MODS', 'AutoUpdate', `Zaktualizowano ${updatedCount} ${updatedCount === 1 ? 'mod' : 'mody'} z Modrinth.`);
+        }
+        setLastModUpdateCheck(Date.now());
+        setLastModUpdateSummary(
+          updatedCount > 0
+            ? `Zaktualizowano ${updatedCount} ${updatedCount === 1 ? 'mod' : 'mody'}.`
+            : `Wszystkie mody (${modsToCheck.length}) są aktualne.`,
+        );
+      } finally {
+        setModUpdateChecking(false);
+      }
+    },
+    [
+      activeProfileMods,
+      addLog,
+      modUpdateChecking,
+      selectedProfile.id,
+      selectedProfile.loader,
+      selectedProfile.version,
+      settings.gameDir,
+    ],
+  );
+
+  // Automatic live mod update check on startup, profile change, and every 15 minutes
+  useEffect(() => {
+    if (!desktopStateHydrated || settings.autoUpdateMods === false) return;
+    if (selectedProfile.loader === 'vanilla') return;
+    const initTimer = window.setTimeout(() => {
+      void checkModUpdatesNow(true);
+    }, 3500);
+    const interval = window.setInterval(() => {
+      void checkModUpdatesNow(true);
+    }, 15 * 60 * 1000);
+    return () => {
+      window.clearTimeout(initTimer);
+      window.clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desktopStateHydrated, settings.autoUpdateMods, selectedProfile.id, selectedProfile.version, selectedProfile.loader]);
 
   const handleStop = async () => {
     if (!window.singularityDesktop?.isDesktop) return;
@@ -489,6 +671,7 @@ export default function App() {
           profileId: selectedProfile.id,
           enableVoidGui: settings.enableVoidGui,
           enableFpsBoost: settings.enableFpsBoost,
+          autoUpdateMods: settings.autoUpdateMods !== false,
           classicEscGui: settings.classicEscGui,
           auroraSky: settings.auroraSky,
           auroraStyle: settings.auroraStyle,
@@ -919,6 +1102,13 @@ export default function App() {
               onInstallMod={handleInstallMod}
               onRemoveMod={handleRemoveMod}
               onToggleMod={handleToggleMod}
+              onToggleAutoUpdateMods={(next) =>
+                setSettings((prev) => ({ ...prev, autoUpdateMods: next }))
+              }
+              onCheckUpdates={() => void checkModUpdatesNow(false)}
+              isCheckingUpdates={modUpdateChecking}
+              lastUpdateCheck={lastModUpdateCheck}
+              lastUpdateSummary={lastModUpdateSummary}
               onLog={addLog}
             />
           </section>

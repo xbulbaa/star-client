@@ -562,6 +562,13 @@ public final class VoidAmetystScreen extends Screen {
     }
 
     @Override
+    public void close() {
+        if (this.client != null) {
+            this.client.setScreen(this.parent);
+        }
+    }
+
+    @Override
     public boolean shouldPause() {
         return true;
     }

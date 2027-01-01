@@ -10,11 +10,12 @@ import net.minecraft.client.gui.screen.option.OptionsScreen;
 import net.minecraft.text.Text;
 
 /**
- * Compact 4-button capsule ESC pause menu matching the reference 1:1:
+ * Compact 5-button capsule ESC pause menu:
  *   1. Wróć do gry (soft lavender->white pill, dark text + play icon)
- *   2. Ustawienia  (dark frosted capsule)
- *   3. Mod Menu    (dark frosted capsule)
- *   4. Wyjdź       (muted warm rose-brown capsule)
+ *   2. Ametyst     (dark frosted capsule -> opens VoidAmetystScreen menu)
+ *   3. Ustawienia  (dark frosted capsule)
+ *   4. Mod Menu    (dark frosted capsule)
+ *   5. Wyjdź       (muted warm rose-brown capsule)
  */
 public final class VoidPauseScreen extends GameMenuScreen {
     public VoidPauseScreen() {
@@ -27,9 +28,9 @@ public final class VoidPauseScreen extends GameMenuScreen {
         VoidWidgets.markScreenOpen();
 
         int btnW = 148;
-        int btnH = 22;
-        int gap = 7;
-        int totalH = btnH * 4 + gap * 3;
+        int btnH = 20;
+        int gap = 6;
+        int totalH = btnH * 5 + gap * 4;
         int x = (this.width - btnW) / 2;
         int y = (this.height - totalH) / 2;
 
@@ -43,6 +44,14 @@ public final class VoidPauseScreen extends GameMenuScreen {
                     this.client.mouse.lockCursor();
                 }
             }
+        ));
+        y += btnH + gap;
+
+        addDrawableChild(new VoidCapsuleButton(
+            x, y, btnW, btnH,
+            Text.literal("Ametyst"),
+            Style.GLASS, VoidWidgets.ICON_POTIONS,
+            () -> { if (this.client != null) this.client.setScreen(new VoidAmetystScreen(this)); }
         ));
         y += btnH + gap;
 

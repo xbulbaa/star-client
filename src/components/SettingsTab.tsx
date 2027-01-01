@@ -255,13 +255,33 @@ export function SettingsTab({
               <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
                 <div>
                   <div className="text-sm font-medium text-[#f7f5fa] flex items-center gap-2">
+                    Auto-aktualizacja modów
+                    <span className="font-mono text-[10px] text-[#c4b5fd]">
+                      {settings.autoUpdateMods !== false ? 'ON' : 'OFF'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#786f88] mt-0.5 max-w-md">
+                    Automatycznie sprawdza Modrinth (SHA-1) co 15 min i przed uruchomieniem gry, pobierając najnowsze stabilne wersje modów.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.autoUpdateMods !== false}
+                  onChange={(e) => update('autoUpdateMods', e.target.checked)}
+                  className="w-4 h-4 accent-[#c4b5fd] cursor-pointer shrink-0"
+                />
+              </label>
+
+              <label className="py-5 flex items-center justify-between gap-6 cursor-pointer">
+                <div>
+                  <div className="text-sm font-medium text-[#f7f5fa] flex items-center gap-2">
                     Styl menu ESC
                     <span className="font-mono text-[10px] text-[#c4b5fd]">
                       {settings.classicEscGui ? 'KLASYCZNE' : 'AMETYST'}
                     </span>
                   </div>
                   <div className="text-xs text-[#786f88] mt-0.5">
-                    Przełączaj między kompaktowym ESC Ametyst (3 przyciski) a klasycznym Minecrafta.
+                    Przełączaj między kompaktowym ESC Ametyst (5 przycisków, z menu Ametyst) a klasycznym Minecrafta.
                   </div>
                 </div>
                 <input

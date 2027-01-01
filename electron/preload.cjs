@@ -11,6 +11,12 @@ contextBridge.exposeInMainWorld('singularityDesktop', {
     ipcRenderer.invoke('singularity:open-mods-folder', { gameDir, version, loader, profileId }),
   stopMinecraft: () => ipcRenderer.invoke('singularity:stop-minecraft'),
   launchMinecraft: (payload) => ipcRenderer.invoke('singularity:launch-minecraft', payload),
+  checkModUpdates: (payload) => ipcRenderer.invoke('singularity:check-mod-updates', payload),
+  onModsUpdated: (cb) => {
+    const listener = (_e, data) => cb(data);
+    ipcRenderer.on('singularity:mods-updated', listener);
+    return () => ipcRenderer.removeListener('singularity:mods-updated', listener);
+  },
   onProgress: (cb) => {
     const listener = (_e, data) => cb(data);
     ipcRenderer.on('singularity:progress', listener);

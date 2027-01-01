@@ -3,6 +3,7 @@ const { execFile } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
+const crypto = require('crypto');
 const os = require('os');
 const { startLocalAppServer } = require('./apiServer.cjs');
 
@@ -83,6 +84,70 @@ function fetchJsonHttps(url, allowedHosts) {
     req.on('timeout', () => req.destroy(new Error('Przekroczono czas połączenia')));
     req.on('error', reject);
   });
+}
+
+function postJsonHttps(url, payload, allowedHosts, timeoutMs = 12000) {
+  return new Promise((resolve, reject) => {
+    if (!isAllowedHost(url, allowedHosts)) {
+      reject(new Error('Niedozwolony adres HTTPS'));
+      return;
+    }
+    const body = JSON.stringify(payload);
+    const parsed = new URL(url);
+    const req = https.request(
+      {
+        hostname: parsed.hostname,
+        path: `${parsed.pathname}${parsed.search}`,
+        method: 'POST',
+        timeout: timeoutMs,
+        headers: {
+          'User-Agent': 'AmetystLauncher/1.3 (desktop)',
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(body),
+        },
+      },
+      (res) => {
+        if (res.statusCode !== 200) {
+          res.resume();
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        let data = '';
+        res.setEncoding('utf8');
+        res.on('data', (chunk) => {
+          data += chunk;
+          if (data.length > 4 * 1024 * 1024) {
+            req.destroy(new Error('Odpowiedź zbyt duża'));
+          }
+        });
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(data));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      },
+    );
+    req.on('timeout', () => req.destroy(new Error('Przekroczono czas połączenia')));
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+function computeFileSha1(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = crypto.createHash('sha1');
+    const stream = fs.createReadStream(filePath);
+    stream.on('data', (chunk) => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+    stream.on('error', reject);
+  });
+}
+
+function computeFileSha1Sync(filePath) {
+  return crypto.createHash('sha1').update(fs.readFileSync(filePath)).digest('hex');
 }
 
 function downloadModJar(url, destPath, redirects = 0) {
@@ -515,15 +580,258 @@ function syncVoidFabricMod(root, instanceDir, safeLoader, safeVersion, base64Bun
     const modsDir = path.join(instanceDir, 'mods');
     fs.mkdirSync(modsDir, { recursive: true });
     const destJar = path.join(modsDir, path.basename(builtJar));
-    const needsCopy =
-      !fs.existsSync(destJar) ||
-      fs.statSync(destJar).size !== fs.statSync(builtJar).size;
+    let needsCopy = !fs.existsSync(destJar);
+    if (!needsCopy) {
+      const srcStat = fs.statSync(builtJar);
+      const dstStat = fs.statSync(destJar);
+      needsCopy =
+        srcStat.size !== dstStat.size ||
+        computeFileSha1Sync(builtJar) !== computeFileSha1Sync(destJar);
+    }
     if (needsCopy) {
-      fs.copyFileSync(builtJar, destJar);
+      const tmpDest = `${destJar}.part`;
+      fs.copyFileSync(builtJar, tmpDest);
+      fs.renameSync(tmpDest, destJar);
     }
     return 'installed_jar';
   }
   return 'synced_source';
+}
+
+async function checkAndUpdateModsInInstance({
+  instanceDir,
+  safeVersion,
+  safeLoader,
+  profileId,
+  modCache = null,
+  trackedFpsJars = null,
+  userMods = [],
+  dryRun = false,
+}) {
+  const checkedAt = Date.now();
+  if (!['fabric', 'quilt', 'forge', 'neoforge'].includes(safeLoader)) {
+    return { ok: true, checked: 0, updated: [], pendingUpdates: [], checkedAt, skippedLoader: true };
+  }
+  const modsDir = path.join(instanceDir, 'mods');
+  if (!fs.existsSync(modsDir)) {
+    return { ok: true, checked: 0, updated: [], pendingUpdates: [], checkedAt };
+  }
+
+  const jarFiles = fs
+    .readdirSync(modsDir)
+    .filter((f) => f.endsWith('.jar') && !/^(void-client|singularity-void-client)-.*\.jar$/i.test(f));
+
+  if (jarFiles.length === 0) {
+    return { ok: true, checked: 0, updated: [], pendingUpdates: [], checkedAt };
+  }
+
+  const hashToFile = new Map();
+  for (const file of jarFiles) {
+    try {
+      const sha1 = (await computeFileSha1(path.join(modsDir, file))).toLowerCase();
+      hashToFile.set(sha1, file);
+    } catch {
+      // ignore unreadable jar
+    }
+  }
+  if (hashToFile.size === 0) {
+    return { ok: true, checked: 0, updated: [], pendingUpdates: [], checkedAt };
+  }
+
+  const loaderList = safeLoader === 'quilt' ? ['quilt', 'fabric'] : [safeLoader];
+  let updatesMap = {};
+  try {
+    updatesMap = await postJsonHttps(
+      'https://api.modrinth.com/v2/version_files/update',
+      {
+        hashes: Array.from(hashToFile.keys()),
+        algorithm: 'sha1',
+        loaders: loaderList,
+        game_versions: [safeVersion],
+      },
+      ['api.modrinth.com'],
+      12000,
+    );
+  } catch (err) {
+    return {
+      ok: false,
+      offline: true,
+      checked: hashToFile.size,
+      updated: [],
+      pendingUpdates: [],
+      checkedAt,
+      error: err && err.message ? err.message : 'Brak połączenia z Modrinth',
+    };
+  }
+
+  if (!updatesMap || typeof updatesMap !== 'object') {
+    return { ok: true, checked: hashToFile.size, updated: [], pendingUpdates: [], checkedAt };
+  }
+
+  // Load cache files if caller didn't supply them
+  const modCachePath = path.join(instanceDir, '.void-mod-cache.json');
+  const fpsJarsPath = path.join(instanceDir, '.void-fps-jars.json');
+  let cacheObj = modCache;
+  let ownsCache = false;
+  if (!cacheObj) {
+    ownsCache = true;
+    try {
+      cacheObj = fs.existsSync(modCachePath) ? JSON.parse(fs.readFileSync(modCachePath, 'utf8')) || {} : {};
+    } catch {
+      cacheObj = {};
+    }
+  }
+  let fpsList = trackedFpsJars;
+  let ownsFps = false;
+  if (!fpsList) {
+    ownsFps = true;
+    try {
+      const parsed = fs.existsSync(fpsJarsPath) ? JSON.parse(fs.readFileSync(fpsJarsPath, 'utf8')) : [];
+      fpsList = Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    } catch {
+      fpsList = [];
+    }
+  }
+
+  let cacheDirty = false;
+  let fpsDirty = false;
+  const updated = [];
+  const pendingUpdates = [];
+
+  for (const [oldHashRaw, latestVer] of Object.entries(updatesMap)) {
+    const oldHash = oldHashRaw.toLowerCase();
+    const oldFilename = hashToFile.get(oldHash);
+    if (!oldFilename || !latestVer || !Array.isArray(latestVer.files)) continue;
+    // Skip unstable alpha builds automatically
+    if (latestVer.version_type === 'alpha') continue;
+    const primary = latestVer.files.find((f) => f && f.primary) || latestVer.files[0];
+    if (!primary || !primary.url || !primary.filename || !primary.filename.endsWith('.jar')) continue;
+    if (!isAllowedHost(primary.url, ['cdn.modrinth.com'])) continue;
+
+    const newHash = primary.hashes && typeof primary.hashes.sha1 === 'string'
+      ? primary.hashes.sha1.toLowerCase()
+      : null;
+    if (newHash && newHash === oldHash) continue;
+
+    const newFilename = path.basename(String(primary.filename));
+    if (newFilename === oldFilename && !newHash) continue;
+
+    if (dryRun) {
+      pendingUpdates.push({
+        projectId: latestVer.project_id || null,
+        oldFilename,
+        newFilename,
+        versionNumber: latestVer.version_number || '',
+      });
+      continue;
+    }
+
+    const oldPath = path.join(modsDir, oldFilename);
+    const destPath = path.join(modsDir, newFilename);
+    try {
+      const tmpDownload = `${destPath}.upd`;
+      await downloadModJar(primary.url, tmpDownload);
+      if (newHash) {
+        const gotHash = (await computeFileSha1(tmpDownload)).toLowerCase();
+        if (gotHash !== newHash) {
+          fs.unlinkSync(tmpDownload);
+          continue;
+        }
+      }
+      fs.renameSync(tmpDownload, destPath);
+      if (oldFilename.toLowerCase() !== newFilename.toLowerCase() && fs.existsSync(oldPath)) {
+        try {
+          fs.unlinkSync(oldPath);
+        } catch {
+          // ignore if locked
+        }
+      }
+
+      // Keep cache mappings pointing at the new filename
+      for (const [k, v] of Object.entries(cacheObj)) {
+        if (typeof v === 'string' && v.toLowerCase() === oldFilename.toLowerCase()) {
+          cacheObj[k] = newFilename;
+          cacheDirty = true;
+        }
+      }
+      const fpsIdx = fpsList.findIndex((f) => f.toLowerCase() === oldFilename.toLowerCase());
+      if (fpsIdx >= 0) {
+        fpsList[fpsIdx] = newFilename;
+        fpsDirty = true;
+      }
+
+      const matchedUserMod = Array.isArray(userMods)
+        ? userMods.find(
+            (m) =>
+              m &&
+              ((m.project_id && latestVer.project_id && m.project_id === latestVer.project_id) ||
+                (m.filename && path.basename(String(m.filename)).toLowerCase() === oldFilename.toLowerCase())),
+          )
+        : null;
+
+      updated.push({
+        projectId: latestVer.project_id || matchedUserMod?.project_id || null,
+        oldFilename,
+        newFilename,
+        versionNumber: latestVer.version_number || '',
+        gameVersion: safeVersion,
+        loader: safeLoader,
+        downloadUrl: primary.url,
+      });
+      send('singularity:log', {
+        level: 'MODS',
+        source: 'AutoUpdate',
+        message: `Zaktualizowano ${oldFilename} -> ${newFilename} (${latestVer.version_number || 'najnowsza'}).`,
+      });
+    } catch {
+      // keep existing working jar if update download fails
+    }
+  }
+
+  if (ownsCache && cacheDirty) {
+    try {
+      fs.writeFileSync(modCachePath, JSON.stringify(cacheObj, null, 2), 'utf8');
+    } catch {
+      // ignore
+    }
+  }
+  if (ownsFps && fpsDirty) {
+    try {
+      fs.writeFileSync(fpsJarsPath, JSON.stringify(fpsList, null, 2), 'utf8');
+    } catch {
+      // ignore
+    }
+  }
+
+  try {
+    fs.writeFileSync(
+      path.join(instanceDir, '.void-mod-updates.json'),
+      JSON.stringify({ checkedAt, lastUpdatedCount: updated.length }, null, 2),
+      'utf8',
+    );
+  } catch {
+    // ignore
+  }
+
+  if (updated.length > 0) {
+    send('singularity:mods-updated', {
+      profileId: profileId || null,
+      version: safeVersion,
+      loader: safeLoader,
+      updated,
+      checkedAt,
+    });
+  }
+
+  return {
+    ok: true,
+    checked: hashToFile.size,
+    updated,
+    pendingUpdates,
+    checkedAt,
+    cacheDirty,
+    fpsDirty,
+  };
 }
 
 function updateOptionsTxtKeys(instanceDir, updates, onlyIfMissing = false) {
@@ -1108,6 +1416,42 @@ ipcMain.handle('singularity:stop-minecraft', async () => {
   return { stopped: false };
 });
 
+let modUpdateInFlight = false;
+ipcMain.handle('singularity:check-mod-updates', async (_event, payload) => {
+  if (modUpdateInFlight) {
+    return { ok: true, busy: true, checked: 0, updated: [], pendingUpdates: [], checkedAt: Date.now() };
+  }
+  modUpdateInFlight = true;
+  try {
+    const isObj = payload && typeof payload === 'object';
+    const root = resolveGameDir(isObj ? payload.gameDir : null);
+    const safeVersion =
+      isObj && typeof payload.version === 'string' && /^[0-9a-zA-Z._-]{2,24}$/.test(payload.version)
+        ? payload.version
+        : '1.21.4';
+    const safeLoader =
+      isObj && ['vanilla', 'fabric', 'quilt', 'forge', 'neoforge'].includes(payload.loader)
+        ? payload.loader
+        : 'fabric';
+    const profileId = isObj && typeof payload.profileId === 'string' ? payload.profileId : null;
+    const userMods = isObj && Array.isArray(payload.mods) ? payload.mods : [];
+    const instanceDir = resolveInstanceDir(root, safeVersion, safeLoader, profileId);
+    const gameRunning = Boolean(activeGameProcess && !activeGameProcess.killed);
+
+    const result = await checkAndUpdateModsInInstance({
+      instanceDir,
+      safeVersion,
+      safeLoader,
+      profileId,
+      userMods,
+      dryRun: gameRunning,
+    });
+    return { ...result, skippedRunning: gameRunning };
+  } finally {
+    modUpdateInFlight = false;
+  }
+});
+
 function syncVoidCosmetics(instanceDir, cosmetics) {
   if (!cosmetics || typeof cosmetics !== 'object') return false;
   try {
@@ -1604,6 +1948,38 @@ ipcMain.handle('singularity:launch-minecraft', async (_event, payload) => {
       }
       if (depTasks.length > 0) {
         await Promise.allSettled(depTasks);
+      }
+    }
+
+    // Step 4d: Live Modrinth SHA-1 auto-updater for ALL installed mods (offline-safe, non-blocking fallback)
+    if (payload?.autoUpdateMods !== false && (safeLoader === 'fabric' || safeLoader === 'quilt' || safeLoader === 'forge' || safeLoader === 'neoforge')) {
+      try {
+        send('singularity:progress', {
+          stage: 'Sprawdzanie aktualizacji modów na bieżąco...',
+          percent: 42,
+          running: false,
+        });
+        const updRes = await checkAndUpdateModsInInstance({
+          instanceDir,
+          safeVersion,
+          safeLoader,
+          profileId,
+          modCache,
+          trackedFpsJars,
+          userMods: Array.isArray(mods) ? mods : [],
+          dryRun: false,
+        });
+        if (updRes.cacheDirty) modCacheDirty = true;
+        if (updRes.fpsDirty) fpsJarsDirty = true;
+        if (updRes.ok && updRes.updated.length === 0 && updRes.checked > 0) {
+          send('singularity:log', {
+            level: 'INFO',
+            source: 'AutoUpdate',
+            message: `Wszystkie mody (${updRes.checked}) są aktualne.`,
+          });
+        }
+      } catch {
+        // continue launch offline
       }
     }
 

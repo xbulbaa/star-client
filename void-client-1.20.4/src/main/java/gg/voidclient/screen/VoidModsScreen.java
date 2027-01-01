@@ -131,6 +131,8 @@ public final class VoidModsScreen extends Screen {
     protected void init() {
         this.clearChildren();
         VoidWidgets.markScreenOpen();
+        loadMods();
+        applyFilter();
         int pad = Math.max(14, Math.min(26, this.width / 24));
         int panelW = Math.min(620, this.width - pad * 2);
         int startX = (this.width - panelW) / 2;
