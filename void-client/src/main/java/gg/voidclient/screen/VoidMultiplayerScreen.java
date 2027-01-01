@@ -232,21 +232,10 @@ public final class VoidMultiplayerScreen extends Screen {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
 
-    /** Clean flat rounded box with zero neon glow — only shape (rounded) and muted purple color. */
+    /** Sleek frosted muted-purple rounded glass box with subtle inner top specular highlight. */
     private static void drawRoundedBox(DrawContext ctx, int x, int y, int w, int h, int fill, int border) {
-        // Fill (rounded 2px corners)
-        ctx.fill(x + 2, y + 1, x + w - 2, y + h - 1, fill);
-        ctx.fill(x + 1, y + 2, x + 2, y + h - 2, fill);
-        ctx.fill(x + w - 2, y + 2, x + w - 1, y + h - 2, fill);
-        // Stronger muted purple border (rounded 2px corners)
-        ctx.fill(x + 2, y, x + w - 2, y + 1, border);
-        ctx.fill(x + 2, y + h - 1, x + w - 2, y + h, border);
-        ctx.fill(x, y + 2, x + 1, y + h - 2, border);
-        ctx.fill(x + w - 1, y + 2, x + w, y + h - 2, border);
-        ctx.fill(x + 1, y + 1, x + 2, y + 2, border);
-        ctx.fill(x + w - 2, y + 1, x + w - 1, y + 2, border);
-        ctx.fill(x + 1, y + h - 2, x + 2, y + h - 1, border);
-        ctx.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, border);
+        int bot = VoidWidgets.darken(fill, 0.78f);
+        VoidWidgets.drawRoundedRect(ctx, x, y, w, h, 4, fill, bot, border, 1.0f);
     }
 
     @Override
@@ -394,13 +383,16 @@ public final class VoidMultiplayerScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
 
+        VoidWidgets.drawAmbientMotes(ctx, this.width, this.height, 0.18f);
         // Classic centered Minecraft title
         ctx.drawCenteredTextWithShadow(this.textRenderer, "Graj w trybie wieloosobowym", this.width / 2, 16, TEXT_WHITE);
 
-        // Classic full-width recessed server list band
+        // Classic full-width recessed server list band with delicate animated aurora hairlines
         ctx.fill(0, listTop, this.width, listBottom, LIST_BAND_BG);
         ctx.fill(0, listTop, this.width, listTop + 1, LIST_BAND_LINE);
         ctx.fill(0, listBottom - 1, this.width, listBottom, LIST_BAND_LINE);
+        VoidWidgets.drawAuroraAccentBar(ctx, 0, listTop, this.width, 1);
+        VoidWidgets.drawAuroraAccentBar(ctx, 0, listBottom - 1, this.width, 1);
 
         if (serverList == null || serverList.size() == 0) {
             ctx.drawCenteredTextWithShadow(this.textRenderer, "Brak zapisanych serwerów", this.width / 2, (listTop + listBottom) / 2 - 4, TEXT_WHITE);
@@ -464,7 +456,12 @@ public final class VoidMultiplayerScreen extends Screen {
                 ServerInfo info = serverList.get(i);
                 boolean active = i == selectedIdx;
                 boolean hov = i == hoveredIdx;
+                if (hov) VoidWidgets.drawSoftGlowBorder(ctx, curX, ry, curW, curH, 4, 0x2CB89EFF, 2);
                 drawRoundedBox(ctx, curX, ry, curW, curH, (active || hov) ? ROW_FILL_ACTIVE : ROW_FILL, (active || hov) ? BORDER_ACTIVE : BORDER_MUTED);
+                if (hov) {
+                    float hs = (float) ((VoidWidgets.animTime() * 0.55 + i * 0.18) % 1.35) - 0.18f;
+                    VoidWidgets.drawShimmerSweep(ctx, curX, ry, curW, curH, 4, hs, 0.34f);
+                }
 
                 // Classic square icon slot (rounded, gently grows on hover)
                 int iconSize = 28 + Math.round(a * 4.0f);
@@ -514,7 +511,9 @@ public final class VoidMultiplayerScreen extends Screen {
         // Classic centered Add / Edit / Direct Connect dialog
         if (modalMode != 0) {
             ctx.fill(0, 0, this.width, this.height, 0x990D0914);
-            drawRoundedBox(ctx, modX, modY, modW, modH, MODAL_BG, BORDER_MUTED);
+            VoidWidgets.drawSoftGlowBorder(ctx, modX, modY, modW, modH, 5, 0x36B89EFF, 4);
+            VoidWidgets.drawRoundedRect(ctx, modX, modY, modW, modH, 5, 0xF0281E3B, 0xF4161022, BORDER_ACTIVE, 1.0f);
+            VoidWidgets.drawAuroraAccentBar(ctx, modX + 16, modY + 26, modW - 32, 1);
             String mTitle = modalMode == 1 ? "Dodaj serwer" : (modalMode == 2 ? "Edytuj serwer" : "Bezpośrednie połączenie");
             ctx.drawCenteredTextWithShadow(this.textRenderer, mTitle, modX + modW / 2, modY + 12, TEXT_WHITE);
 

@@ -439,6 +439,7 @@ public final class VoidWidgets {
         private final float phase;
         private final int iconId;
         private float hoverAnim = 0.0f;
+        private float pressAnim = 0.0f;
 
         public Void3DButton(int x, int y, int width, int height, Text message, Style style, float phase, Runnable onPress) {
             this(x, y, width, height, message, style, phase, ICON_NONE, onPress);
@@ -455,60 +456,76 @@ public final class VoidWidgets {
         @Override
         protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean hovered = this.isHovered();
-            float targetHover = hovered ? 1.0f : 0.0f;
-            hoverAnim += (targetHover - hoverAnim) * 0.24f;
-            float gp = genieProgress(phase * 0.25f);
+            hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.22f;
+            pressAnim *= 0.78f;
+            if (pressAnim < 0.01f) pressAnim = 0.0f;
+
+            float gp = genieProgress(phase * 0.22f);
             float genieInv = 1.0f - gp;
-            int padX = Math.round(hoverAnim * 3.0f) - Math.round(genieInv * getWidth() * 0.26f);
-            int padY = Math.round(hoverAnim * 2.0f) - Math.round(genieInv * getHeight() * 0.22f);
-            int genieLift = Math.round(genieInv * 44.0f);
-            int dy = floatOffset(phase, hovered ? 0.35f : 1.15f) - Math.round(hoverAnim * 2.0f) + genieLift;
-            int depth = hovered ? 4 : 3;
+            int padX = Math.round(hoverAnim * 2.5f - pressAnim * 1.5f) - Math.round(genieInv * getWidth() * 0.22f);
+            int padY = Math.round(hoverAnim * 1.5f - pressAnim * 1.0f) - Math.round(genieInv * getHeight() * 0.18f);
+            int genieLift = Math.round(genieInv * 34.0f);
+            int dy = floatOffset(phase, hovered ? 0.25f : 0.9f) - Math.round(hoverAnim * 1.5f - pressAnim * 1.5f) + genieLift;
+            int depth = pressAnim > 0.2f ? 1 : (hovered ? 4 : 3);
             int rx = getX() - padX;
             int ry = getY() + dy - padY;
             int rw = Math.max(12, getWidth() + padX * 2);
             int rh = Math.max(10, getHeight() + padY * 2);
 
-            int top;
-            int bot;
-            int extrude;
-            int rim;
-            int halo;
-            int textColor;
+            int top, bot, extrude, rim, halo, textColor;
             boolean useShadow;
-
             if (style == Style.PRIMARY) {
-                top = hovered ? CYAN_TOP_HOVER : CYAN_TOP;
-                bot = hovered ? CYAN_BOT_HOVER : CYAN_BOT;
+                top = lerpArgb(CYAN_TOP, CYAN_TOP_HOVER, hoverAnim);
+                bot = lerpArgb(CYAN_BOT, CYAN_BOT_HOVER, hoverAnim);
                 extrude = CYAN_EXTRUDE;
-                rim = hovered ? 0xFFFFFFFF : 0xE6EDE9FE;
-                halo = hovered ? 0x58A78BFA : 0x38C4B5FD;
+                rim = lerpArgb(0xE6EDE9FE, 0xFFFFFFFF, hoverAnim);
+                halo = lerpArgb(0x38C4B5FD, 0x62A78BFA, hoverAnim);
                 textColor = CYAN_DARK_TEXT;
                 useShadow = false;
             } else if (style == Style.DANGER) {
-                top = hovered ? DANGER_TOP_HOVER : DANGER_TOP;
-                bot = hovered ? DANGER_BOT_HOVER : DANGER_BOT;
+                top = lerpArgb(DANGER_TOP, DANGER_TOP_HOVER, hoverAnim);
+                bot = lerpArgb(DANGER_BOT, DANGER_BOT_HOVER, hoverAnim);
                 extrude = DANGER_EXTRUDE;
-                rim = hovered ? 0xFFFB7185 : DANGER_RIM;
-                halo = hovered ? 0x3AFB7185 : 0x20FB7185;
-                textColor = 0xFFFFE4E6;
+                rim = lerpArgb(DANGER_RIM, 0xFFFF99AA, hoverAnim);
+                halo = lerpArgb(0x20FB7185, 0x48FB7185, hoverAnim);
+                textColor = lerpArgb(0xFFFDE4E8, 0xFFFFFFFF, hoverAnim);
                 useShadow = true;
             } else {
-                top = hovered ? VOID_TOP_HOVER : VOID_TOP;
-                bot = hovered ? VOID_BOT_HOVER : VOID_BOT;
+                top = lerpArgb(VOID_TOP, VOID_TOP_HOVER, hoverAnim);
+                bot = lerpArgb(VOID_BOT, VOID_BOT_HOVER, hoverAnim);
                 extrude = VOID_EXTRUDE;
-                rim = hovered ? VOID_RIM_BRIGHT : VOID_RIM;
-                halo = hovered ? VOID_HALO_HOVER : VOID_HALO;
-                textColor = hovered ? 0xFFFFFFFF : 0xFFEDE9FE;
+                rim = lerpArgb(VOID_RIM, VOID_RIM_BRIGHT, hoverAnim);
+                halo = lerpArgb(VOID_HALO, VOID_HALO_HOVER, hoverAnim);
+                textColor = lerpArgb(0xFFE2DAF2, 0xFFFFFFFF, hoverAnim);
                 useShadow = true;
             }
 
-            float btnOp = ((style == Style.PRIMARY) ? Math.max(0.45f, VoidClientMod.CONFIG.guiOpacity) : VoidClientMod.CONFIG.guiOpacity) * Math.max(0.05f, gp);
+            float btnOp = ((style == Style.PRIMARY) ? Math.max(0.55f, VoidClientMod.CONFIG.guiOpacity) : VoidClientMod.CONFIG.guiOpacity) * Math.max(0.05f, gp);
+            if (style == Style.PRIMARY || hoverAnim > 0.08f) {
+                int glowCol = (style == Style.DANGER) ? 0xFB7185 : 0xC4B5FD;
+                int glowA = Math.round(((style == Style.PRIMARY) ? (42 + 28 * hoverAnim) : (48 * hoverAnim)) * Math.max(0.0f, gp));
+                if (glowA > 2) drawSoftGlowBorder(ctx, rx, ry, rw, rh, 4, (glowA << 24) | glowCol, 3);
+            }
             drawGlassPanelAlpha(ctx, rx, ry, rw, rh, top, bot, extrude, rim, halo, depth, true, btnOp);
+
+            // Continuous gentle sheen on PRIMARY, crisp hover sheen on others
+            if (gp > 0.65f) {
+                float sweepCycle = (float) ((animTime() * 0.24 + phase * 0.31) % 1.0);
+                if (style == Style.PRIMARY && sweepCycle < 0.42f) {
+                    drawShimmerSweep(ctx, rx, ry, rw, rh, 4, sweepCycle / 0.42f, 0.72f + hoverAnim * 0.28f);
+                } else if (hoverAnim > 0.08f) {
+                    float hSweep = (float) ((animTime() * 0.65 + phase * 0.2) % 1.25) - 0.12f;
+                    drawShimmerSweep(ctx, rx, ry, rw, rh, 4, hSweep, hoverAnim * 0.62f);
+                }
+            }
+
+            if (pressAnim > 0.08f) {
+                drawRoundedRect(ctx, rx + 1, ry + 1, rw - 2, rh - 2, 3, scaleAlpha(0x38FFFFFF, pressAnim), scaleAlpha(0x18FFFFFF, pressAnim), 0x00000000, 1.0f);
+            }
 
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
             String label = getMessage().getString();
-            int iconColor = (style == Style.PRIMARY) ? CYAN_DARK_TEXT : (style == Style.DANGER ? 0xFFFDA4AF : (hovered ? 0xFFEDE9FE : 0xFFC4B5FD));
+            int iconColor = (style == Style.PRIMARY) ? CYAN_DARK_TEXT : (style == Style.DANGER ? lerpArgb(0xFFFDA4AF, 0xFFFFFFFF, hoverAnim) : lerpArgb(0xFFC4B5FD, 0xFFFFFFFF, hoverAnim));
 
             if (style == Style.ICON || label.isEmpty()) {
                 if (iconId != ICON_NONE) {
@@ -536,6 +553,7 @@ public final class VoidWidgets {
 
         @Override
         public void onClick(double mouseX, double mouseY) {
+            this.pressAnim = 1.0f;
             if (this.active && this.onPress != null) {
                 this.onPress.run();
             }
@@ -554,6 +572,7 @@ public final class VoidWidgets {
         private final java.util.function.BooleanSupplier getter;
         private final java.util.function.Consumer<Boolean> setter;
         private float hoverAnim = 0.0f;
+        private float toggleAnim;
 
         public Void3DToggleCard(
             int x,
@@ -572,63 +591,63 @@ public final class VoidWidgets {
             this.phase = phase;
             this.getter = getter;
             this.setter = setter;
+            this.toggleAnim = getter.getAsBoolean() ? 1.0f : 0.0f;
         }
 
         @Override
         protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean on = getter.getAsBoolean();
             boolean hovered = this.isHovered();
-            hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.24f;
-            float gp = genieProgress(phase * 0.25f);
+            hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.22f;
+            toggleAnim += ((on ? 1.0f : 0.0f) - toggleAnim) * 0.25f;
+
+            float gp = genieProgress(phase * 0.22f);
             float genieInv = 1.0f - gp;
-            int padX = Math.round(hoverAnim * 2.0f) - Math.round(genieInv * getWidth() * 0.18f);
-            int genieLift = Math.round(genieInv * 34.0f);
-            int dy = floatOffset(phase, hovered ? 0.35f : 1.05f) - Math.round(hoverAnim * 1.5f) + genieLift;
+            int padX = Math.round(hoverAnim * 2.0f) - Math.round(genieInv * getWidth() * 0.16f);
+            int genieLift = Math.round(genieInv * 28.0f);
+            int dy = floatOffset(phase, hovered ? 0.25f : 0.85f) - Math.round(hoverAnim * 1.5f) + genieLift;
             int rx = getX() - padX;
             int ry = getY() + dy;
             int rw = Math.max(20, getWidth() + padX * 2);
 
-            int top = hovered ? VOID_TOP_HOVER : (on ? 0xDE221638 : 0xC8110C1B);
-            int bot = hovered ? VOID_BOT_HOVER : (on ? 0xEB0E091A : 0xD809060F);
-            int rim = on ? (hovered ? 0xFFEDE9FE : 0xCCC4B5FD) : (hovered ? 0x99A79CB8 : 0x44FFFFFF);
-            int halo = on ? (hovered ? 0x48A78BFA : 0x2AC4B5FD) : 0x10000000;
-            int extrude = on ? 0xEE3C1E6E : VOID_EXTRUDE;
+            int baseTop = lerpArgb(0xC8110C1B, 0xDE24173B, toggleAnim);
+            int baseBot = lerpArgb(0xD809060F, 0xEB0F091B, toggleAnim);
+            int top = lerpArgb(baseTop, VOID_TOP_HOVER, hoverAnim * 0.72f);
+            int bot = lerpArgb(baseBot, VOID_BOT_HOVER, hoverAnim * 0.72f);
+            int rim = lerpArgb(lerpArgb(0x44FFFFFF, 0xCCC4B5FD, toggleAnim), 0xFFEDE9FE, hoverAnim);
+            int halo = lerpArgb(lerpArgb(0x10000000, 0x2AC4B5FD, toggleAnim), 0x48A78BFA, hoverAnim);
+            int extrude = lerpArgb(VOID_EXTRUDE, 0xEE3C1E6E, toggleAnim);
 
-            drawGlassPanelAlpha(ctx, rx, ry, rw, getHeight(), top, bot, extrude, rim, halo, 3, true, VoidClientMod.CONFIG.guiOpacity * Math.max(0.05f, gp));
+            float cardOp = VoidClientMod.CONFIG.guiOpacity * Math.max(0.05f, gp);
+            if (toggleAnim > 0.06f || hoverAnim > 0.08f) {
+                int glowA = Math.round((26.0f * toggleAnim + 28.0f * hoverAnim) * gp);
+                if (glowA > 2) drawSoftGlowBorder(ctx, rx, ry, rw, getHeight(), 4, (glowA << 24) | 0xA78BFA, 2);
+            }
+            drawGlassPanelAlpha(ctx, rx, ry, rw, getHeight(), top, bot, extrude, rim, halo, 3, true, cardOp);
+            if (hoverAnim > 0.08f && gp > 0.65f) {
+                float hSweep = (float) ((animTime() * 0.6 + phase * 0.15) % 1.3) - 0.15f;
+                drawShimmerSweep(ctx, rx, ry, rw, getHeight(), 4, hSweep, hoverAnim * 0.5f);
+            }
 
             boolean compact = getWidth() < 110;
-            // Left crisp vector icon
-            int iconColor = on ? 0xFFD8CBFF : 0xFF7E7394;
+            int iconColor = lerpArgb(0xFF7E7394, 0xFFE9D5FF, Math.max(toggleAnim, hoverAnim * 0.6f));
             int iconX = rx + (compact ? 10 : 14);
             drawIcon(ctx, iconId, iconX, ry + getHeight() / 2, iconColor);
 
-            // Rounded glowing pill toggle switch on the right
             int sw = compact ? 18 : 22;
             int sh = compact ? 10 : 12;
             int sx = rx + rw - sw - (compact ? 6 : 8);
             int sy = ry + (getHeight() - sh) / 2;
-            drawRoundedPill(ctx, sx, sy, sw, sh, on ? 0xFFA78BFA : 0xFF281F3A, on ? 0xFFEDE9FE : 0x557E7394);
-            int kw = compact ? 6 : 8;
-            int knobX = on ? sx + sw - kw - 2 : sx + 2;
-            ctx.fill(knobX, sy + 2, knobX + kw, sy + sh - 2, on ? 0xFFFFFFFF : 0xFFB0A6C4);
-            ctx.fill(knobX + 1, sy + 1, knobX + kw - 1, sy + 2, on ? 0xFFF3EEFF : 0xFFD8D0E6);
-            ctx.fill(knobX + 1, sy + sh - 2, knobX + kw - 1, sy + sh - 1, on ? 0xFFD8CBFF : 0xFF7E7394);
+            drawAnimatedToggle(ctx, sx, sy, sw, sh, toggleAnim);
 
-            // Title text scaled down smoothly if card is narrow so it NEVER overlaps the switch
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
             int textX = rx + (compact ? 19 : 25);
             int maxTextW = Math.max(20, sx - textX - 4);
             int rawW = tr.getWidth(title);
             float tScale = rawW > maxTextW ? Math.max(0.72f, maxTextW / (float) rawW) : 1.0f;
             int textY = ry + Math.round((getHeight() - tr.fontHeight * tScale) / 2f) + 1;
-            drawScaledText(ctx, tr, title, textX, textY, tScale, on ? 0xFFFFFFFF : 0xFFA89EBC, true);
-        }
-
-        private static void drawRoundedPill(DrawContext ctx, int x, int y, int w, int h, int fill, int rim) {
-            ctx.fill(x + 3, y, x + w - 3, y + h, rim);
-            ctx.fill(x + 1, y + 2, x + w - 1, y + h - 2, rim);
-            ctx.fill(x + 3, y + 1, x + w - 3, y + h - 1, fill);
-            ctx.fill(x + 2, y + 2, x + w - 2, y + h - 2, fill);
+            int txtCol = lerpArgb(0xFFA89EBC, 0xFFFFFFFF, Math.max(toggleAnim, hoverAnim * 0.7f));
+            drawScaledText(ctx, tr, title, textX, textY, tScale, txtCol, true);
         }
 
         @Override
@@ -640,6 +659,207 @@ public final class VoidWidgets {
         protected void appendClickableNarrations(NarrationMessageBuilder builder) {
             appendDefaultNarrations(builder);
         }
+    }
+
+    // ── Mini-Shader & Smooth Animation Helpers (pure 2D DrawContext, zero GC, Sodium-safe) ──
+
+    public static double animTime() {
+        return (System.currentTimeMillis() % 10_000_000L) / 1000.0;
+    }
+
+    public static float easeOutCubic(float t) {
+        float k = Math.max(0.0f, Math.min(1.0f, t));
+        float inv = 1.0f - k;
+        return 1.0f - inv * inv * inv;
+    }
+
+    private static int roundedInset(int row, int h, int r) {
+        if (r <= 0) return 0;
+        if (row < r) {
+            double dy = r - row - 0.5;
+            return Math.max(0, r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy))));
+        }
+        if (row >= h - r) {
+            double dy = row - (h - r) + 0.5;
+            return Math.max(0, r - (int) Math.round(Math.sqrt(Math.max(0.0, r * r - dy * dy))));
+        }
+        return 0;
+    }
+
+    /**
+     * Multi-layer feathered ambient bloom outside a rounded rectangle (soft shader-like glow).
+     */
+    public static void drawSoftGlowBorder(DrawContext ctx, int x, int y, int w, int h, int radius, int color, int spread) {
+        int baseA = (color >>> 24) & 0xFF;
+        if (baseA <= 2 || spread <= 0 || w <= 2 || h <= 2) return;
+        int rgb = color & 0x00FFFFFF;
+        int maxR = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        for (int s = spread; s >= 1; s--) {
+            float k = 1.0f - (s - 0.5f) / (spread + 0.4f);
+            int ringA = Math.round(baseA * k * k * 0.55f);
+            if (ringA <= 1) continue;
+            int col = (ringA << 24) | rgb;
+            int gx = x - s;
+            int gy = y - s;
+            int gw = w + s * 2;
+            int gh = h + s * 2;
+            int gr = Math.min(maxR + s, Math.min(gw, gh) / 2);
+            for (int row = 0; row < gh; row++) {
+                int inset = roundedInset(row, gh, gr);
+                int lx = gx + inset;
+                int rx = gx + gw - inset;
+                if (rx <= lx) continue;
+                if (row < s || row >= gh - s) {
+                    ctx.fill(lx, gy + row, rx, gy + row + 1, col);
+                } else {
+                    int innerInset = roundedInset(row - s, h, maxR);
+                    int ilx = x + innerInset;
+                    int irx = x + w - innerInset;
+                    if (ilx > lx) ctx.fill(lx, gy + row, ilx, gy + row + 1, col);
+                    if (rx > irx) ctx.fill(irx, gy + row, rx, gy + row + 1, col);
+                }
+            }
+        }
+    }
+
+    /**
+     * Diagonal liquid-glass specular shimmer sweep clipped cleanly to a rounded silhouette.
+     * progress in [-0.35, 1.35] sweeps left-to-right smoothly.
+     */
+    public static void drawShimmerSweep(DrawContext ctx, int x, int y, int w, int h, int radius, float progress, float intensity) {
+        if (intensity <= 0.01f || w <= 6 || h <= 4) return;
+        if (progress < -0.4f || progress > 1.4f) return;
+        int r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+        float bandW = Math.max(10.0f, w * 0.24f);
+        float centerBase = x + progress * (w + bandW * 0.9f) - bandW * 0.45f;
+        float skew = 0.55f;
+        int peakA = Math.min(115, Math.round(58.0f * intensity));
+        if (peakA <= 1) return;
+
+        for (int row = 1; row < h - 1; row++) {
+            int inset = roundedInset(row, h, r);
+            int lx = x + inset + 1;
+            int rx = x + w - inset - 1;
+            if (rx <= lx) continue;
+
+            float rowCenter = centerBase - (row - h * 0.5f) * skew;
+            int sx0 = Math.max(lx, (int) Math.floor(rowCenter - bandW));
+            int sx1 = Math.min(rx, (int) Math.ceil(rowCenter + bandW));
+            if (sx1 <= sx0) continue;
+
+            // 3 smooth sub-bands for feathered cosine-like falloff with zero banding
+            int core0 = Math.max(sx0, (int) Math.floor(rowCenter - bandW * 0.26f));
+            int core1 = Math.min(sx1, (int) Math.ceil(rowCenter + bandW * 0.26f));
+            int mid0 = Math.max(sx0, (int) Math.floor(rowCenter - bandW * 0.62f));
+            int mid1 = Math.min(sx1, (int) Math.ceil(rowCenter + bandW * 0.62f));
+
+            int aOuter = Math.max(1, peakA / 4);
+            int aMid = Math.max(2, peakA / 2);
+            int colOuter = (aOuter << 24) | 0xEDE9FE;
+            int colMid = (aMid << 24) | 0xF5F3FF;
+            int colCore = (peakA << 24) | 0xFFFFFF;
+
+            if (mid0 > sx0) ctx.fill(sx0, y + row, mid0, y + row + 1, colOuter);
+            if (sx1 > mid1) ctx.fill(mid1, y + row, sx1, y + row + 1, colOuter);
+            if (core0 > mid0) ctx.fill(mid0, y + row, core0, y + row + 1, colMid);
+            if (mid1 > core1) ctx.fill(core1, y + row, mid1, y + row + 1, colMid);
+            if (core1 > core0) ctx.fill(core0, y + row, core1, y + row + 1, colCore);
+        }
+    }
+
+    /**
+     * Animated flowing aurora hairline (lavender -> violet -> pearl -> mint) with soft faded edges.
+     */
+    public static void drawAuroraAccentBar(DrawContext ctx, int x, int y, int w, int h) {
+        if (w <= 6 || h <= 0) return;
+        double t = animTime();
+        int segs = Math.min(48, Math.max(12, w / 3));
+        for (int i = 0; i < segs; i++) {
+            float u = (i + 0.5f) / segs;
+            int x0 = x + (i * w) / segs;
+            int x1 = x + ((i + 1) * w) / segs;
+            if (x1 <= x0) continue;
+            // Smooth feathered edge fade
+            float edge = (float) Math.sin(u * Math.PI);
+            edge = edge * edge;
+            float wave = (float) (0.5 + 0.5 * Math.sin(u * 6.28318 * 1.15 - t * 1.55));
+            float sparkle = (float) (0.5 + 0.5 * Math.sin(u * 6.28318 * 2.1 - t * 2.35 + 1.2));
+            int c1 = lerpArgb(0xFF8B5CF6, 0xFFE9D5FF, wave);
+            int c2 = lerpArgb(c1, 0xFF6EE7B7, sparkle * 0.42f);
+            int a = Math.max(0, Math.min(255, Math.round(edge * (135 + 95 * wave))));
+            if (a <= 2) continue;
+            ctx.fill(x0, y, x1, y + h, (a << 24) | (c2 & 0x00FFFFFF));
+        }
+    }
+
+    /**
+     * Delicate slow drifting amethyst & pearl dust motes for living menu depth (deterministic, zero GC).
+     */
+    public static void drawAmbientMotes(DrawContext ctx, int width, int height, float alpha) {
+        if (alpha <= 0.01f || width <= 40 || height <= 40) return;
+        double t = animTime();
+        final int count = 22;
+        for (int i = 0; i < count; i++) {
+            // Deterministic golden-ratio seed per mote
+            float seedX = (i * 0.6180339f) % 1.0f;
+            float seedY = (i * 0.3819660f + 0.13f) % 1.0f;
+            float speed = 0.014f + (i % 5) * 0.0045f;
+            float driftX = (float) Math.sin(t * (0.35 + (i % 4) * 0.11) + i * 1.7) * 14.0f;
+            float pyNorm = (seedY - (float) (t * speed)) % 1.0f;
+            if (pyNorm < 0.0f) pyNorm += 1.0f;
+
+            int mx = Math.round(seedX * width + driftX);
+            int my = Math.round(pyNorm * height);
+            if (mx < 4 || mx > width - 4 || my < 4 || my > height - 4) continue;
+
+            // Gentle twinkle envelope & fade near top/bottom borders
+            float edgeFade = Math.min(1.0f, Math.min(pyNorm, 1.0f - pyNorm) * 5.0f);
+            float twinkle = (float) (0.45 + 0.55 * Math.sin(t * (1.1 + (i % 6) * 0.24) + i * 2.3));
+            float aNorm = alpha * edgeFade * twinkle;
+            int coreA = Math.min(220, Math.round(165.0f * aNorm));
+            if (coreA <= 3) continue;
+
+            int rgb = (i % 5 == 0) ? 0x6EE7B7 : ((i % 3 == 0) ? 0xFFFFFF : 0xD8B4FE);
+            int glowA = Math.max(2, coreA / 5);
+            if (i % 4 == 0) {
+                // Slightly larger soft pearl spark
+                ctx.fill(mx - 2, my - 1, mx + 3, my + 2, (glowA << 24) | rgb);
+                ctx.fill(mx - 1, my - 2, mx + 2, my + 3, (glowA << 24) | rgb);
+                ctx.fill(mx, my, mx + 1, my + 1, (coreA << 24) | 0xFFFFFF);
+                ctx.fill(mx - 1, my, mx + 2, my + 1, ((coreA / 2) << 24) | rgb);
+                ctx.fill(mx, my - 1, mx + 1, my + 2, ((coreA / 2) << 24) | rgb);
+            } else {
+                ctx.fill(mx - 1, my - 1, mx + 2, my + 2, (glowA << 24) | rgb);
+                ctx.fill(mx, my, mx + 1, my + 1, (coreA << 24) | rgb);
+            }
+        }
+    }
+
+    /**
+     * Smoothly animated iOS/macOS pill toggle switch (animT in 0.0 -> 1.0).
+     */
+    public static void drawAnimatedToggle(DrawContext ctx, int x, int y, int w, int h, float animT) {
+        float k = Math.max(0.0f, Math.min(1.0f, animT));
+        float eased = k * k * (3.0f - 2.0f * k); // smoothstep
+        if (eased > 0.04f) {
+            int ga = Math.round(62.0f * eased);
+            drawSoftGlowBorder(ctx, x, y, w, h, h / 2, (ga << 24) | 0xA78BFA, 2);
+        }
+        int trackTop = lerpArgb(0xAA3B2F52, 0xFFE2C4FF, eased);
+        int trackBot = lerpArgb(0xBB251C36, 0xFF8B5CF6, eased);
+        int trackRim = lerpArgb(0x55A79CB8, 0xEEEDE9FE, eased);
+        drawCapsule(ctx, x, y, w, h, trackTop, trackBot, trackRim, 1.0f);
+
+        int kd = Math.max(4, h - 4);
+        int ky = y + (h - kd) / 2;
+        int minKx = x + 2;
+        int maxKx = x + w - kd - 2;
+        int kx = Math.round(minKx + (maxKx - minKx) * eased);
+        int r = Math.max(2, kd / 2);
+        int knobTop = lerpArgb(0xFFD0C6E0, 0xFFFFFFFF, eased);
+        int knobBot = lerpArgb(0xFF9689AD, 0xFFE9E2FF, eased);
+        int knobRim = lerpArgb(0x55FFFFFF, 0xFFFFFFFF, eased);
+        drawRoundedRect(ctx, kx, ky, kd, kd, r, knobTop, knobBot, knobRim, 1.0f);
     }
 
     /**
@@ -704,9 +924,13 @@ public final class VoidWidgets {
                 ctx.fill(lx, y + row, Math.min(rx, lx + rimSpan), y + row + 1, rc);
                 ctx.fill(Math.max(lx, rx - rimSpan), y + row, rx, y + row + 1, rc);
             }
-            // Subtle top inner glass specular highlight
+            // Subtle liquid-glass inner bevel (bright top edge + soft upper sheen + faint inner bottom lip)
             if (row == 1 && rx - lx > 6) {
-                ctx.fill(lx + 2, y + row, rx - 2, y + row + 1, scaleAlpha(0x38FFFFFF, op));
+                ctx.fill(lx + 2, y + row, rx - 2, y + row + 1, scaleAlpha(0x46FFFFFF, op));
+            } else if (row == 2 && h >= 14 && rx - lx > 10) {
+                ctx.fill(lx + 3, y + row, rx - 3, y + row + 1, scaleAlpha(0x1CFFFFFF, op));
+            } else if (row == h - 2 && h >= 10 && rx - lx > 6) {
+                ctx.fill(lx + 2, y + row, rx - 2, y + row + 1, scaleAlpha(0x28000000, op));
             }
         }
     }
@@ -732,21 +956,7 @@ public final class VoidWidgets {
      * Draw a sleek rounded iOS/macOS purple toggle switch matching the Moduły HUD mockup.
      */
     public static void drawToggleSwitch(DrawContext ctx, int x, int y, int w, int h, boolean on) {
-        if (on) {
-            // Soft outer glow
-            drawRoundedRect(ctx, x - 1, y - 1, w + 2, h + 2, (h + 2) / 2, 0x36C4B5FD, 0x368B5CF6, 0x00000000, 1.0f);
-            drawCapsule(ctx, x, y, w, h, 0xFFD8B4FE, 0xFF8B5CF6, 0xDDE9D5FF, 1.0f);
-        } else {
-            drawCapsule(ctx, x, y, w, h, 0xAA3B2F52, 0xBB251C36, 0x55A79CB8, 1.0f);
-        }
-        int kd = Math.max(4, h - 4);
-        int ky = y + (h - kd) / 2;
-        int kx = on ? (x + w - kd - 2) : (x + 2);
-        // Circular knob
-        int r = kd / 2;
-        int knobTop = on ? 0xFFFFFFFF : 0xFFC7BCD9;
-        int knobBot = on ? 0xFFEDE9FE : 0xFF9689AD;
-        drawRoundedRect(ctx, kx, ky, kd, kd, Math.max(2, r), knobTop, knobBot, on ? 0xFFFFFFFF : 0x44FFFFFF, 1.0f);
+        drawAnimatedToggle(ctx, x, y, w, h, on ? 1.0f : 0.0f);
     }
 
     public static void drawBackChevron(DrawContext ctx, int cx, int cy, int color) {
@@ -786,6 +996,7 @@ public final class VoidWidgets {
         private final int iconId;
         private final int cornerRadius;
         private float hoverAnim = 0.0f;
+        private float pressAnim = 0.0f;
 
         public VoidCapsuleButton(int x, int y, int width, int height, Text message, Style style, int iconId, Runnable onPress) {
             this(x, y, width, height, message, style, iconId, height / 2, onPress);
@@ -802,10 +1013,18 @@ public final class VoidWidgets {
         @Override
         protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean hovered = this.isHovered();
-            hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.28f;
-            int growX = Math.round(hoverAnim * 1.5f);
+            hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.22f;
+            pressAnim *= 0.76f;
+            if (pressAnim < 0.01f) pressAnim = 0.0f;
+
+            // Deterministic gentle staggered entrance based on button screen position
+            float stagger = ((getY() % 240) / 42.0f) + ((getX() % 200) / 140.0f);
+            float gp = genieProgress(stagger * 0.35f);
+            float genieInv = 1.0f - gp;
+
+            int growX = Math.round(hoverAnim * 1.8f - pressAnim * 1.2f);
             int rx = getX() - growX;
-            int ry = getY();
+            int ry = getY() + Math.round(genieInv * 7.5f + pressAnim * 1.0f - hoverAnim * 0.6f);
             int rw = getWidth() + growX * 2;
             int rh = getHeight();
             int rad = Math.min(cornerRadius, rh / 2);
@@ -813,37 +1032,63 @@ public final class VoidWidgets {
             int top, bot, rim, textCol;
             boolean shadow;
             if (style == Style.PRIMARY) {
-                top = hovered ? 0xFFF3EEFF : 0xFFE9DFFF;
-                bot = hovered ? 0xFFC4B5FD : 0xFFA78BFA;
-                rim = hovered ? 0xFFFFFFFF : 0xE6EDE9FE;
+                top = lerpArgb(0xFFE9DFFF, 0xFFF7F2FF, hoverAnim);
+                bot = lerpArgb(0xFFA78BFA, 0xFFCBB8FF, hoverAnim);
+                rim = lerpArgb(0xE6EDE9FE, 0xFFFFFFFF, hoverAnim);
                 textCol = 0xFF130D22;
                 shadow = false;
             } else if (style == Style.DANGER) {
-                top = hovered ? 0xDD6B434B : 0xCC53353C;
-                bot = hovered ? 0xE8442930 : 0xDC342027;
-                rim = hovered ? 0xCCE5B8C2 : 0x77C89BA6;
-                textCol = 0xFFF7ECEF;
+                top = lerpArgb(0xCC53353C, 0xE275454F, hoverAnim);
+                bot = lerpArgb(0xDC342027, 0xEA4A2A32, hoverAnim);
+                rim = lerpArgb(0x77C89BA6, 0xE0F2BAC6, hoverAnim);
+                textCol = lerpArgb(0xFFF3E4E8, 0xFFFFFFFF, hoverAnim);
                 shadow = true;
             } else {
-                top = hovered ? 0xD82F293B : 0xA81E1A26;
-                bot = hovered ? 0xE41D1925 : 0xB814111B;
-                rim = hovered ? 0x99EDE9FE : 0x3DFFFFFF;
-                textCol = 0xFFF5F3FF;
+                top = lerpArgb(0xA81E1A26, 0xDC342848, hoverAnim);
+                bot = lerpArgb(0xB814111B, 0xE81E172B, hoverAnim);
+                rim = lerpArgb(0x3DFFFFFF, 0xBCE9D5FF, hoverAnim);
+                textCol = lerpArgb(0xFFEBE6F5, 0xFFFFFFFF, hoverAnim);
                 shadow = true;
             }
 
+            float op = Math.max(0.06f, gp);
+            // Smooth multi-layer ambient bloom (always soft on PRIMARY, fades in on hover for others)
             if (style == Style.PRIMARY) {
-                drawRoundedRect(ctx, rx - 2, ry - 2, rw + 4, rh + 4, rad + 2, 0x2AC4B5FD, 0x2A8B5CF6, 0x00000000, 1.0f);
+                int ga = Math.round((46.0f + 36.0f * hoverAnim) * op);
+                if (ga > 2) drawSoftGlowBorder(ctx, rx, ry, rw, rh, rad, (ga << 24) | 0xB89EFF, 3);
+            } else if (hoverAnim > 0.06f) {
+                int glowRgb = (style == Style.DANGER) ? 0xFB7185 : 0xC4B5FD;
+                int ga = Math.round(48.0f * hoverAnim * op);
+                if (ga > 2) drawSoftGlowBorder(ctx, rx, ry, rw, rh, rad, (ga << 24) | glowRgb, 2);
             }
-            drawRoundedRect(ctx, rx, ry, rw, rh, rad, top, bot, rim, 1.0f);
+
+            drawRoundedRect(ctx, rx, ry, rw, rh, rad, top, bot, rim, op);
+
+            // Liquid-glass diagonal shimmer sweep (slow ambient pulse on PRIMARY, crisp sweep on hover)
+            if (gp > 0.6f) {
+                float cycle = (float) ((animTime() * 0.22 + (getX() + getY()) * 0.0017) % 1.0);
+                if (style == Style.PRIMARY && cycle < 0.36f) {
+                    drawShimmerSweep(ctx, rx, ry, rw, rh, rad, cycle / 0.36f, (0.68f + hoverAnim * 0.32f) * op);
+                } else if (hoverAnim > 0.08f) {
+                    float hSweep = (float) ((animTime() * 0.72 + getY() * 0.01) % 1.25) - 0.12f;
+                    drawShimmerSweep(ctx, rx, ry, rw, rh, rad, hSweep, hoverAnim * 0.58f * op);
+                }
+            }
+
+            // Crisp micro-flash on press
+            if (pressAnim > 0.08f) {
+                drawRoundedRect(ctx, rx, ry, rw, rh, rad, scaleAlpha(0x36FFFFFF, pressAnim), scaleAlpha(0x14FFFFFF, pressAnim), 0x00000000, 1.0f);
+            }
 
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
             String label = getMessage().getString();
-            int iconCol = style == Style.PRIMARY ? 0xFF130D22 : (hovered ? 0xFFFFFFFF : 0xFFE9D5FF);
+            int iconCol = style == Style.PRIMARY ? 0xFF130D22 : lerpArgb(style == Style.DANGER ? 0xFFF2BAC6 : 0xFFD9CCF5, 0xFFFFFFFF, hoverAnim);
+            int txtFinal = scaleAlpha(textCol, op);
+            int iconFinal = scaleAlpha(iconCol, op);
 
             if (style == Style.ICON || label.isEmpty()) {
                 if (iconId != ICON_NONE) {
-                    drawIcon(ctx, iconId, rx + rw / 2, ry + rh / 2, iconCol);
+                    drawIcon(ctx, iconId, rx + rw / 2, ry + rh / 2, iconFinal);
                 }
                 return;
             }
@@ -853,18 +1098,19 @@ public final class VoidWidgets {
             int tx = rx + (rw - totalW) / 2;
             int ty = ry + (rh - tr.fontHeight) / 2 + 1;
             if (iconId != ICON_NONE) {
-                drawIcon(ctx, iconId, tx + 3, ry + rh / 2, iconCol);
+                drawIcon(ctx, iconId, tx + 3, ry + rh / 2, iconFinal);
                 tx += gap;
             }
             if (shadow) {
-                ctx.drawTextWithShadow(tr, label, tx, ty, textCol);
+                ctx.drawTextWithShadow(tr, label, tx, ty, txtFinal);
             } else {
-                ctx.drawText(tr, label, tx, ty, textCol, false);
+                ctx.drawText(tr, label, tx, ty, txtFinal, false);
             }
         }
 
         @Override
         public void onClick(double mouseX, double mouseY) {
+            this.pressAnim = 1.0f;
             if (this.active && this.onPress != null) this.onPress.run();
         }
 
@@ -876,13 +1122,16 @@ public final class VoidWidgets {
 
     /**
      * Rounded glass module card for the 4x3 Moduły HUD screen:
-     * vector icon top-left, rounded iOS purple toggle switch top-right, centered label below.
+     * vector icon top-left, smoothly animated iOS purple toggle switch top-right, centered label below.
      */
     public static final class VoidHudCard extends ClickableWidget {
         private final String label;
         private final int iconId;
         private final java.util.function.BooleanSupplier getter;
         private final java.util.function.Consumer<Boolean> setter;
+        private float hoverAnim = 0.0f;
+        private float toggleAnim;
+        private float pressAnim = 0.0f;
 
         public VoidHudCard(
             int x, int y, int width, int height,
@@ -895,41 +1144,68 @@ public final class VoidWidgets {
             this.iconId = iconId;
             this.getter = getter;
             this.setter = setter;
+            this.toggleAnim = getter.getAsBoolean() ? 1.0f : 0.0f;
         }
 
         @Override
         protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean on = getter.getAsBoolean();
             boolean hov = this.isHovered();
+            hoverAnim += ((hov ? 1.0f : 0.0f) - hoverAnim) * 0.22f;
+            toggleAnim += ((on ? 1.0f : 0.0f) - toggleAnim) * 0.24f;
+            pressAnim *= 0.76f;
+            if (pressAnim < 0.01f) pressAnim = 0.0f;
+
+            float stagger = ((getY() % 200) / 38.0f) + ((getX() % 240) / 96.0f);
+            float gp = genieProgress(stagger * 0.35f);
+            float genieInv = 1.0f - gp;
+
             int rx = getX();
-            int ry = getY();
+            int ry = getY() + Math.round(genieInv * 8.0f - hoverAnim * 1.2f + pressAnim * 1.0f);
             int rw = getWidth();
             int rh = getHeight();
 
-            int top = hov ? 0xDD281D3D : (on ? 0xCA1F1631 : 0xBA140F20);
-            int bot = hov ? 0xE8160F24 : (on ? 0xD8120C1E : 0xCA0B0813);
-            int rim = hov ? 0xB8E9D5FF : (on ? 0x80C4B5FD : 0x3DFFFFFF);
+            int baseTop = lerpArgb(0xBA140F20, 0xCC211635, toggleAnim);
+            int baseBot = lerpArgb(0xCA0B0813, 0xDA130C20, toggleAnim);
+            int top = lerpArgb(baseTop, 0xE02F2147, hoverAnim * 0.8f);
+            int bot = lerpArgb(baseBot, 0xEA181028, hoverAnim * 0.8f);
+            int rim = lerpArgb(lerpArgb(0x3DFFFFFF, 0x86C4B5FD, toggleAnim), 0xDCE9D5FF, hoverAnim);
 
-            drawRoundedRect(ctx, rx, ry, rw, rh, 6, top, bot, rim, Math.max(0.55f, VoidClientMod.CONFIG.guiOpacity));
+            float cardOp = Math.max(0.55f, VoidClientMod.CONFIG.guiOpacity) * Math.max(0.06f, gp);
+            if (toggleAnim > 0.08f || hoverAnim > 0.08f) {
+                int ga = Math.round((24.0f * toggleAnim + 30.0f * hoverAnim) * gp);
+                if (ga > 2) drawSoftGlowBorder(ctx, rx, ry, rw, rh, 6, (ga << 24) | 0xA78BFA, 2);
+            }
+            drawRoundedRect(ctx, rx, ry, rw, rh, 6, top, bot, rim, cardOp);
 
-            int iconColor = on ? 0xFFF5F3FF : 0xFF9489A8;
+            if (hoverAnim > 0.08f && gp > 0.6f) {
+                float hSweep = (float) ((animTime() * 0.65 + (getX() + getY()) * 0.004) % 1.3) - 0.15f;
+                drawShimmerSweep(ctx, rx, ry, rw, rh, 6, hSweep, hoverAnim * 0.55f * gp);
+            }
+            if (pressAnim > 0.08f) {
+                drawRoundedRect(ctx, rx, ry, rw, rh, 6, scaleAlpha(0x30FFFFFF, pressAnim), scaleAlpha(0x10FFFFFF, pressAnim), 0x00000000, 1.0f);
+            }
+
+            int iconColor = scaleAlpha(lerpArgb(0xFF9489A8, 0xFFF5F3FF, Math.max(toggleAnim, hoverAnim * 0.7f)), Math.max(0.1f, gp));
             drawIcon(ctx, iconId, rx + 13, ry + 13, iconColor);
 
             int sw = Math.min(24, Math.max(18, rw / 3));
             int sh = 11;
             int sx = rx + rw - sw - 7;
             int sy = ry + 8;
-            drawToggleSwitch(ctx, sx, sy, sw, sh, on);
+            drawAnimatedToggle(ctx, sx, sy, sw, sh, toggleAnim);
 
             TextRenderer tr = MinecraftClient.getInstance().textRenderer;
             int tw = tr.getWidth(label);
             int tx = rx + (rw - tw) / 2;
             int ty = ry + rh - tr.fontHeight - 6;
-            ctx.drawTextWithShadow(tr, label, tx, ty, on ? 0xFFFFFFFF : 0xFFB7ADCA);
+            int lblCol = scaleAlpha(lerpArgb(0xFFB7ADCA, 0xFFFFFFFF, Math.max(toggleAnim, hoverAnim * 0.75f)), Math.max(0.1f, gp));
+            ctx.drawTextWithShadow(tr, label, tx, ty, lblCol);
         }
 
         @Override
         public void onClick(double mouseX, double mouseY) {
+            this.pressAnim = 1.0f;
             setter.accept(!getter.getAsBoolean());
         }
 

@@ -386,6 +386,7 @@ public final class VoidHudModulesScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         VoidClientConfig cfg = VoidClientMod.CONFIG;
         int cx = this.width / 2;
+        VoidWidgets.drawAmbientMotes(ctx, this.width, this.height, 0.22f);
 
         // Top subtle instructional pill matching Screenshot 4
         String hint = "Przeciągnij element · kliknij, aby zmienić przezroczystość i rozmiar";
@@ -494,11 +495,13 @@ public final class VoidHudModulesScreen extends Screen {
             }
         }
 
-        // Exact 1:1 diagonal pixel-art Ametyst shard logo from ametyst_logo.png
-        drawAmetystShardLogo(ctx, cx, mainBtnY - 24, 3);
+        // Gently floating diagonal pixel-art Ametyst shard logo with breathing halo
+        int shardBob = Math.round((float) Math.sin(VoidWidgets.animTime() * 1.55) * 1.6f);
+        drawAmetystShardLogo(ctx, cx, mainBtnY - 24 + shardBob, 3);
 
-        // Big smooth capsule "ametyst" button
+        // Big smooth capsule "ametyst" button with soft ambient bloom & hover shimmer
         boolean hovMain = hitRect(mouseX, mouseY, mainBtnX, mainBtnY, mainBtnW, mainBtnH);
+        if (hovMain) VoidWidgets.drawSoftGlowBorder(ctx, mainBtnX - 2, mainBtnY - 1, mainBtnW + 4, mainBtnH + 2, (mainBtnH + 2) / 2, 0x44C4B5FD, 3);
         VoidWidgets.drawCapsule(
             ctx,
             mainBtnX - (hovMain ? 2 : 0),
@@ -510,6 +513,10 @@ public final class VoidHudModulesScreen extends Screen {
             hovMain ? 0xFFC4B5FD : VoidClientConfig.applyAlpha(0x66FFFFFF, Math.max(0.25f, cfg.guiOpacity)),
             1.0f
         );
+        if (hovMain) {
+            float hs = (float) ((VoidWidgets.animTime() * 0.65) % 1.3) - 0.15f;
+            VoidWidgets.drawShimmerSweep(ctx, mainBtnX - 2, mainBtnY - 1, mainBtnW + 4, mainBtnH + 2, (mainBtnH + 2) / 2, hs, 0.55f);
+        }
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "ametyst", cx, mainBtnY + 8, 1.0f, 0xFFFFFFFF, true);
 
         // 4 rounded-square quick icon buttons below
@@ -555,7 +562,9 @@ public final class VoidHudModulesScreen extends Screen {
                     tbY = Math.max(20, Math.min(this.height - tbH - 4, pos[1]));
                 }
 
-                VoidWidgets.drawRoundedRect(ctx, tbX, tbY, tbW, tbH, 8, 0xF0120C20, 0xF40B0714, draggingEditor ? 0xFFC084FC : 0x88A78BFA, 1.0f);
+                VoidWidgets.drawSoftGlowBorder(ctx, tbX, tbY, tbW, tbH, 8, draggingEditor ? 0x44C084FC : 0x28A78BFA, 3);
+                VoidWidgets.drawRoundedRect(ctx, tbX, tbY, tbW, tbH, 8, 0xF0140E24, 0xF40B0714, draggingEditor ? 0xFFC084FC : 0x88A78BFA, 1.0f);
+                VoidWidgets.drawAuroraAccentBar(ctx, tbX + 12, tbY + 21, tbW - 24, 1);
 
                 // Row 1: 6-dot grip + "Wygląd elementu" + "Na wszystkie" + "Ukryj" + reset + close
                 int gx = tbX + 9;
@@ -656,7 +665,10 @@ public final class VoidHudModulesScreen extends Screen {
     private void drawAmetystShardLogo(DrawContext ctx, int cx, int cy, int pxSize) {
         int ox = cx - (13 * pxSize) / 2;
         int oy = cy - (13 * pxSize) / 2;
-        VoidWidgets.drawGlowCircle(ctx, cx, cy, 20, 0x1CC4B5FD);
+        double gt = VoidWidgets.animTime();
+        int gr = 20 + Math.round((float) Math.sin(gt * 1.8) * 2.5f);
+        int ga = Math.round(28.0f + 14.0f * (float) (0.5 + 0.5 * Math.sin(gt * 1.8)));
+        VoidWidgets.drawGlowCircle(ctx, cx, cy, gr, (ga << 24) | 0xC4B5FD);
         for (int y = 0; y < AMETYST_SPRITE.length; y++) {
             String row = AMETYST_SPRITE[y];
             for (int x = 0; x < row.length(); x++) {

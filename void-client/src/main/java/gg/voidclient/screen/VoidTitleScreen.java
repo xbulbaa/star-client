@@ -101,31 +101,43 @@ public final class VoidTitleScreen extends Screen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         VoidCosmicRenderer.renderSpace(ctx, this.width, this.height, mouseX, mouseY);
 
-        // Clean borderless top-left user badge matching reference 1:1 (no heavy capsule box!)
+        float intro = VoidWidgets.genieProgress(0.0f);
+        float introLift = 1.0f - intro;
+        float logoBob = (float) Math.sin(VoidWidgets.animTime() * 1.45) * 1.8f;
+
+        // Clean borderless top-left user badge matching reference 1:1 (subtle fade-in)
         if (this.client != null) {
             String user = this.client.getSession() != null ? this.client.getSession().getUsername() : "Gracz";
-            VoidWidgets.drawMiniFace(ctx, 13, 13, 8);
+            int ux = 13;
+            int uy = 13 + Math.round(introLift * 4.0f);
+            VoidWidgets.drawGlowCircle(ctx, ux + 4, uy + 4, 7, VoidWidgets.scaleAlpha(0x28C4B5FD, intro));
+            VoidWidgets.drawMiniFace(ctx, ux, uy, 8);
             int tx = 27;
             String prefix = "Logged in as ";
-            ctx.drawTextWithShadow(this.textRenderer, prefix, tx, 13, 0xB8E5E0EE);
-            ctx.drawTextWithShadow(this.textRenderer, user, tx + this.textRenderer.getWidth(prefix), 13, 0xFFFFFFFF);
+            ctx.drawTextWithShadow(this.textRenderer, prefix, tx, uy, VoidWidgets.scaleAlpha(0xB8E5E0EE, Math.max(0.15f, intro)));
+            ctx.drawTextWithShadow(this.textRenderer, user, tx + this.textRenderer.getWidth(prefix), uy, VoidWidgets.scaleAlpha(0xFFFFFFFF, Math.max(0.15f, intro)));
         }
 
-        // Smooth lavender halo + crisp pixel-art Ametyst crystal (NO black hole!)
+        // Smooth breathing lavender halo + gently floating pixel-art Ametyst crystal (NO black hole!)
         int cx = this.width / 2;
-        int cy = (int) (this.height * 0.28f);
-        VoidCosmicRenderer.renderCrystalGlow(ctx, cx, cy, 86);
+        int cy = (int) (this.height * 0.28f) + Math.round(logoBob + introLift * 10.0f);
+        VoidCosmicRenderer.renderCrystalGlow(ctx, cx, cy, 90);
         drawAmetystShardLogo(ctx, cx, cy, 3);
 
-        // Bold white "Ametyst" wordmark + spaced lavender "C L I E N T"
-        int wordmarkY = (int) (this.height * 0.42f);
+        // Bold white "Ametyst" wordmark + spaced lavender "C L I E N T" with smooth staggered entrance
+        float tProg = VoidWidgets.genieProgress(0.6f);
+        float sProg = VoidWidgets.genieProgress(1.1f);
+        int wordmarkY = (int) (this.height * 0.42f) + Math.round((1.0f - tProg) * 8.0f);
         float titleScale = Math.max(2.0f, Math.min(2.6f, this.height / 108f));
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "Ametyst", cx, wordmarkY, titleScale, 0xFFFFFFFF, true);
-        int subY = wordmarkY + Math.round(titleScale * 9.5f) + 4;
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "C  L  I  E  N  T", cx, subY, 0.85f, 0xD8D4BBFF, false);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "Ametyst", cx, wordmarkY, titleScale, VoidWidgets.scaleAlpha(0xFFFFFFFF, Math.max(0.12f, tProg)), true);
+        int subY = wordmarkY + Math.round(titleScale * 9.5f) + 4 + Math.round((1.0f - sProg) * 5.0f);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "C  L  I  E  N  T", cx, subY, 0.85f, VoidWidgets.scaleAlpha(0xE0D6C0FF, Math.max(0.12f, sProg)), false);
+        // Ultra-delicate animated aurora hairline accent beneath subtitle
+        int accentW = Math.round(64 * Math.max(0.1f, sProg));
+        VoidWidgets.drawAuroraAccentBar(ctx, cx - accentW / 2, subY + 11, accentW, 1);
 
         // Ultra-subtle bottom-left version label
-        ctx.drawText(this.textRenderer, "Ametyst " + VoidClientMod.VERSION, 10, this.height - 13, 0x4CE2DCF0, false);
+        ctx.drawText(this.textRenderer, "Ametyst " + VoidClientMod.VERSION, 10, this.height - 13, 0x52E2DCF0, false);
 
         for (Element child : this.children()) {
             if (child instanceof Drawable drawable) {
@@ -133,17 +145,18 @@ public final class VoidTitleScreen extends Screen {
             }
         }
 
-        // Hover tooltip under 4-icon dock
+        // Sleek frosted glass hover tooltip under 4-icon dock with soft ambient bloom
         for (int i = 0; i < dockBounds.length; i++) {
             int[] b = dockBounds[i];
             if (mouseX >= b[0] && mouseX <= b[0] + b[2] && mouseY >= b[1] && mouseY <= b[1] + b[3]) {
                 String tip = dockTooltips[i];
-                int tw = this.textRenderer.getWidth(tip) + 10;
+                int tw = this.textRenderer.getWidth(tip) + 12;
                 int tx = Math.max(4, Math.min(this.width - tw - 4, b[0] + b[2] / 2 - tw / 2));
-                int ty = b[1] + b[3] + 5;
-                if (ty + 14 > this.height - 4) ty = b[1] - 16;
-                VoidWidgets.drawRoundedRect(ctx, tx, ty, tw, 13, 4, 0xEE171024, 0xF20D0916, 0x77C4B5FD, 1.0f);
-                ctx.drawText(this.textRenderer, tip, tx + 5, ty + 3, 0xFFF7F5FA, false);
+                int ty = b[1] + b[3] + 6;
+                if (ty + 14 > this.height - 4) ty = b[1] - 17;
+                VoidWidgets.drawSoftGlowBorder(ctx, tx, ty, tw, 13, 4, 0x38B89EFF, 2);
+                VoidWidgets.drawRoundedRect(ctx, tx, ty, tw, 13, 4, 0xF01C142B, 0xF40F0A1A, 0x99D8B4FE, 1.0f);
+                ctx.drawText(this.textRenderer, tip, tx + 6, ty + 3, 0xFFF7F5FA, false);
                 break;
             }
         }

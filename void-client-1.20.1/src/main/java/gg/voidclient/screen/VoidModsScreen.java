@@ -319,6 +319,7 @@ public final class VoidModsScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         this.renderBackground(ctx);
+        VoidWidgets.drawAmbientMotes(ctx, this.width, this.height, 0.22f);
         super.render(ctx, mouseX, mouseY, delta);
 
         // Header
@@ -332,9 +333,14 @@ public final class VoidModsScreen extends Screen {
         VoidWidgets.drawScaledText(ctx, this.textRenderer, title, hx, hy, 1.25f, 0xFFFFFFFF, true);
         VoidWidgets.drawGlassPanelAlpha(ctx, hx + titleW + 8, hy - 1, badgeW, 13, 0xCC1B122B, 0xDC0C0815, VoidWidgets.VOID_EXTRUDE, 0x99C4B5FD, 0x20C4B5FD, 1, false, VoidClientMod.CONFIG.guiOpacity);
         ctx.drawText(this.textRenderer, badgeTxt, hx + titleW + 14, hy + 2, 0xFFD8CBFF, false);
+        VoidWidgets.drawAuroraAccentBar(ctx, hx, hy + 14, totalHW, 1);
 
-        // Obsidian glass search bar
-        int sRim = searchFocused ? 0xCCC4B5FD : 0x66C4B5FD;
+        // Obsidian glass search bar with subtle pulsing focus bloom
+        if (searchFocused) {
+            int pulseA = Math.round(28.0f + 16.0f * (float) (0.5 + 0.5 * Math.sin(VoidWidgets.animTime() * 2.8)));
+            VoidWidgets.drawSoftGlowBorder(ctx, searchX, searchY, searchW, searchH, 4, (pulseA << 24) | 0xC4B5FD, 2);
+        }
+        int sRim = searchFocused ? 0xE6D8B4FE : 0x66C4B5FD;
         VoidWidgets.drawGlassPanelAlpha(ctx, searchX, searchY, searchW, searchH, 0xD8140D22, 0xE60B0714, VoidWidgets.VOID_EXTRUDE, sRim, 0x1AC4B5FD, 2, true, VoidClientMod.CONFIG.guiOpacity);
         boolean blink = searchFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L);
         String displayQuery = query.isEmpty()
@@ -357,6 +363,10 @@ public final class VoidModsScreen extends Screen {
             int halo = sel ? 0x38C4B5FD : 0x12C4B5FD;
             VoidWidgets.drawGlassPanelAlpha(ctx, listX, ry, listW - 6, ROW_H, top, bot, VoidWidgets.VOID_EXTRUDE, rim, halo, 1, sel || hov, VoidClientMod.CONFIG.guiOpacity);
 
+            if (sel) {
+                float sCycle = (float) ((VoidWidgets.animTime() * 0.20) % 1.0);
+                if (sCycle < 0.35f) VoidWidgets.drawShimmerSweep(ctx, listX, ry, listW - 6, ROW_H, 3, sCycle / 0.35f, 0.42f);
+            }
             int maxNameW = Math.max(40, listW - 76);
             String shortName = clipText(m.name, maxNameW);
             ctx.drawTextWithShadow(this.textRenderer, shortName, listX + 8, ry + 5, m.id.equals("void_client") ? 0xFFD8CBFF : 0xFFFFFFFF);
@@ -406,7 +416,7 @@ public final class VoidModsScreen extends Screen {
                     ty += 12;
                 }
 
-                ctx.fill(tx, ty + 2, tx + tw, ty + 3, 0x33C4B5FD);
+                VoidWidgets.drawAuroraAccentBar(ctx, tx, ty + 2, tw, 1);
                 ty += 9;
 
                 String desc = sel.description.isEmpty() ? "Brak opisu w pliku moda." : sel.description;

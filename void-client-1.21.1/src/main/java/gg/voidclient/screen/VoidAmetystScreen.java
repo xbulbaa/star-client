@@ -480,6 +480,7 @@ public final class VoidAmetystScreen extends Screen {
             VoidWidgets.drawRoundedRect(ctx, backBtnX, backBtnY, backBtnS, backBtnS, 4, hovBack ? 0xEE2C2042 : 0xCC181224, 0xDD0F0B18, hovBack ? 0xAAC4B5FD : 0x55FFFFFF, 1.0f);
             VoidWidgets.drawBackChevron(ctx, backBtnX + backBtnS / 2, backBtnY + backBtnS / 2, 0xFFF5F3FF);
             ctx.drawTextWithShadow(this.textRenderer, header, backBtnX + backBtnS + 6, backBtnY + 4, 0xFFFFFFFF);
+            VoidWidgets.drawAuroraAccentBar(ctx, cx - totalHeaderW / 2, backBtnY + backBtnS + 3, totalHeaderW, 1);
 
             for (Element child : this.children()) {
                 if (child instanceof Drawable drawable) drawable.render(ctx, mouseX, mouseY, delta);
@@ -498,19 +499,28 @@ public final class VoidAmetystScreen extends Screen {
             case 6 -> "Wszystkie moduły HUD (40)";
             default -> "Ametyst";
         };
-        int ty = page == 0 ? Math.max(22, this.height / 2 - 74) : 14;
+        float headProg = VoidWidgets.genieProgress(0.2f);
+        int ty = (page == 0 ? Math.max(22, this.height / 2 - 74) : 14) + Math.round((1.0f - headProg) * 6.0f);
         float sc = page == 0 ? 1.9f : 1.05f;
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, title, cx, ty, sc, 0xFFF7F5FA, true);
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, title, cx, ty, sc, VoidWidgets.scaleAlpha(0xFFF7F5FA, Math.max(0.15f, headProg)), true);
+        if (page != 0) {
+            int barW = Math.min(180, Math.round(this.textRenderer.getWidth(title) * sc + 18));
+            VoidWidgets.drawAuroraAccentBar(ctx, cx - barW / 2, ty + 12, barW, 1);
+        }
 
         if (page == 0) {
             String sub = VoidClientMod.CONFIG.auroraSky ? "aurora · client" : "client";
-            VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, sub, cx, ty + 20, 0.85f, 0xBB6EE7B7, false);
+            VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, sub, cx, ty + 20, 0.85f, VoidWidgets.scaleAlpha(0xCC6EE7B7, Math.max(0.15f, headProg)), false);
+            VoidWidgets.drawAuroraAccentBar(ctx, cx - 36, ty + 30, 72, 1);
         } else if (page == 1) {
             int pw = Math.min(248, this.width - 40);
             int px = cx - pw / 2;
             int py = 32;
             int ph = 64;
-            VoidWidgets.drawRoundedRect(ctx, px, py, pw, ph, 7, 0xAA100C1C, 0xCC1E3A1E, 0x66C4B5FD, 1.0f);
+            VoidWidgets.drawSoftGlowBorder(ctx, px, py, pw, ph, 7, 0x2EA78BFA, 3);
+            VoidWidgets.drawRoundedRect(ctx, px, py, pw, ph, 7, 0xB8110C1E, 0xD2182B22, 0x7EC4B5FD, 1.0f);
+            float pSweep = (float) ((VoidWidgets.animTime() * 0.18) % 1.0);
+            if (pSweep < 0.4f) VoidWidgets.drawShimmerSweep(ctx, px, py, pw, ph, 7, pSweep / 0.4f, 0.35f);
             if (VoidClientMod.CONFIG.jumpCirclesEnabled) {
                 int col = JUMP_COLORS[indexOf(JUMP_STYLES, VoidClientMod.CONFIG.jumpCircleStyle)];
                 double t = (System.currentTimeMillis() % 1800L) / 1800.0;
@@ -526,6 +536,8 @@ public final class VoidAmetystScreen extends Screen {
                         double ang = (s / 24.0) * Math.PI * 2.0;
                         int dx = ox + (int) Math.round(Math.cos(ang) * rx);
                         int dy = oy + (int) Math.round(Math.sin(ang) * ry);
+                        int haloA = Math.max(0, (int) Math.round((1.0 - p) * 65.0));
+                        ctx.fill(dx - 2, dy - 2, dx + 3, dy + 2, (haloA << 24) | (col & 0x00FFFFFF));
                         ctx.fill(dx - 1, dy - 1, dx + 2, dy + 1, c);
                     }
                 }
@@ -536,7 +548,8 @@ public final class VoidAmetystScreen extends Screen {
             int px = cx - pw / 2;
             int py = 32;
             int ph = 52;
-            VoidWidgets.drawRoundedRect(ctx, px, py, pw, ph, 7, 0xAA241820, 0xDD0D0A14, 0x66C4B5FD, 1.0f);
+            VoidWidgets.drawSoftGlowBorder(ctx, px, py, pw, ph, 7, 0x2AA78BFA, 3);
+            VoidWidgets.drawRoundedRect(ctx, px, py, pw, ph, 7, 0xB81E1528, 0xDE0C0915, 0x7EC4B5FD, 1.0f);
             ctx.fill(cx - 8, py + 13, cx + 8, py + 29, 0xFF7C5032);
             ctx.fill(cx - 8, py + 13, cx + 8, py + 18, 0xFF1C1614);
             ctx.fill(cx - 8, py + 29, cx + 8, py + 47, 0xFF3F6212);
@@ -549,7 +562,9 @@ public final class VoidAmetystScreen extends Screen {
                     double ang = tt + (i * Math.PI * 2.0 / cnt);
                     int ox = cx + (int) Math.round(Math.cos(ang) * 34);
                     int oy = py + 29 + (int) Math.round(Math.sin(ang * 1.4) * 14);
+                    VoidWidgets.drawGlowCircle(ctx, ox, oy, 5, (0x34 << 24) | (gCol & 0x00FFFFFF));
                     ctx.fill(ox - 2, oy - 2, ox + 2, oy + 2, gCol);
+                    ctx.fill(ox - 1, oy - 1, ox + 1, oy + 1, 0xFFFFFFFF);
                 }
             }
             String label = "TARGET GLOW · " + TARGET_GLOW_LABELS[gIdx];

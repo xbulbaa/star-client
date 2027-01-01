@@ -114,10 +114,16 @@ public final class VoidPauseScreen extends GameMenuScreen {
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.render(ctx, mouseX, mouseY, delta);
 
+        // Subtle floating ambient amethyst dust motes over the pause backdrop
+        VoidWidgets.drawAmbientMotes(ctx, this.width, this.height, 0.28f);
+
         String brandTop = "Ametyst";
         String brandSub = "client";
-        ctx.drawTextWithShadow(this.textRenderer, brandTop, this.width - this.textRenderer.getWidth(brandTop) - 10, 9, 0xEEF7F5FA);
-        ctx.drawText(this.textRenderer, brandSub, this.width - this.textRenderer.getWidth(brandSub) - 10, 19, 0xB8C4B5FD, false);
+        int bTopW = this.textRenderer.getWidth(brandTop);
+        int bxRight = this.width - 10;
+        ctx.drawTextWithShadow(this.textRenderer, brandTop, bxRight - bTopW, 9, 0xF2F7F5FA);
+        ctx.drawText(this.textRenderer, brandSub, bxRight - this.textRenderer.getWidth(brandSub), 19, 0xC8D4BBFF, false);
+        VoidWidgets.drawAuroraAccentBar(ctx, bxRight - Math.max(bTopW, 42), 29, Math.max(bTopW, 42), 1);
     }
 
     @Override

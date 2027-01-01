@@ -250,12 +250,15 @@ public final class VoidAccountsScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        VoidWidgets.drawAmbientMotes(ctx, this.width, this.height, 0.24f);
         super.render(ctx, mouseX, mouseY, delta);
 
         float guiOp = VoidClientMod.CONFIG.guiOpacity;
         int hy = Math.max(12, cardY - 22) + VoidWidgets.floatOffset(0.2f, 0.8f);
         VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "AMETYST  ·  Konta (IAS)", this.width / 2, hy, 1.25f, 0xFFFFFFFF, true);
+        VoidWidgets.drawAuroraAccentBar(ctx, this.width / 2 - 78, hy + 13, 156, 1);
 
+        VoidWidgets.drawSoftGlowBorder(ctx, cardX, cardY, cardW, cardH, 6, 0x2AA78BFA, 3);
         VoidWidgets.drawGlassPanelAlpha(ctx, cardX, cardY, cardW, cardH, 0xDE140D22, 0xEE0B0714, VoidWidgets.VOID_EXTRUDE, 0x99C4B5FD, 0x2438BDF8, 3, true, guiOp);
 
         Session session = this.client != null ? this.client.getSession() : null;
@@ -276,7 +279,7 @@ public final class VoidAccountsScreen extends Screen {
         VoidWidgets.drawGlassPanelAlpha(ctx, cardX + cardW - bw - 12, cardY + 14, bw, 14, 0xCC1B122B, 0xDC0C0815, VoidWidgets.VOID_EXTRUDE, 0xAAC4B5FD, 0x1AC4B5FD, 1, false, guiOp);
         ctx.drawText(this.textRenderer, badge, cardX + cardW - bw - 6, cardY + 17, 0xFFD8CBFF, false);
 
-        ctx.fill(padX, cardY + 42, cardX + cardW - 12, cardY + 43, 0x33C4B5FD);
+        VoidWidgets.drawAuroraAccentBar(ctx, padX, cardY + 42, cardW - 24, 1);
         ctx.drawText(this.textRenderer, "Konta non-premium (offline):", padX, cardY + 45, 0xFFC4B5FD, false);
 
         if (store.offlineAccounts.isEmpty()) {
@@ -289,29 +292,35 @@ public final class VoidAccountsScreen extends Screen {
                 int rx = padX;
                 int rw = cardW - 24;
                 boolean isSel = nick.equalsIgnoreCase(store.activeName);
-                int bg = VoidClientConfig.applyAlpha(isSel ? 0xCC2E1D52 : 0xAA171024, Math.max(0.25f, guiOp));
-                ctx.fill(rx, ry, rx + rw, ry + rowH, bg);
-                ctx.fill(rx, ry, rx + rw, ry + 1, isSel ? 0xFFC4B5FD : 0x33FFFFFF);
-                ctx.fill(rx, ry + rowH - 1, rx + rw, ry + rowH, isSel ? 0xFFC4B5FD : 0x33FFFFFF);
+                boolean hovRow = mouseX >= rx && mouseX <= rx + rw && mouseY >= ry && mouseY <= ry + rowH;
+                int rowTop = isSel ? 0xDC34205C : (hovRow ? 0xCC261B3D : 0xAA171024);
+                int rowBot = isSel ? 0xE61F1338 : (hovRow ? 0xD8150E24 : 0xB80E0A17);
+                int rowRim = isSel ? 0xDDC4B5FD : (hovRow ? 0x88E9D5FF : 0x33FFFFFF);
+                VoidWidgets.drawRoundedRect(ctx, rx, ry, rw, rowH, 4, rowTop, rowBot, rowRim, Math.max(0.45f, guiOp));
                 ctx.drawTextWithShadow(this.textRenderer, nick + (isSel ? "  ✓" : ""), rx + 6, ry + 5, isSel ? 0xFFFFFFFF : 0xFFE2E8F0);
                 ctx.drawText(this.textRenderer, "×", rx + rw - 11, ry + 5, 0xFFFDA4AF, false);
             }
         }
 
-        // Offline nick input box
-        int inBg = VoidClientConfig.applyAlpha(0xCC0D0916, Math.max(0.35f, guiOp));
-        ctx.fill(inputX, inputY, inputX + inputW, inputY + inputH, inBg);
-        ctx.fill(inputX, inputY, inputX + inputW, inputY + 1, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
-        ctx.fill(inputX, inputY + inputH - 1, inputX + inputW, inputY + inputH, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
-        ctx.fill(inputX, inputY, inputX + 1, inputY + inputH, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
-        ctx.fill(inputX + inputW - 1, inputY, inputX + inputW, inputY + inputH, inputFocused ? 0xFFC4B5FD : 0x55FFFFFF);
-        String shown = inputNick.isEmpty() ? "Wpisz nick non-premium..." : (inputNick + (inputFocused ? "_" : ""));
+        // Offline nick rounded glass input box with pulsing focus bloom
+        if (inputFocused) {
+            int pA = Math.round(26.0f + 14.0f * (float) (0.5 + 0.5 * Math.sin(VoidWidgets.animTime() * 2.8)));
+            VoidWidgets.drawSoftGlowBorder(ctx, inputX, inputY, inputW, inputH, 4, (pA << 24) | 0xC4B5FD, 2);
+        }
+        VoidWidgets.drawRoundedRect(ctx, inputX, inputY, inputW, inputH, 4, 0xD4140D22, 0xE20B0714, inputFocused ? 0xDDD8B4FE : 0x55FFFFFF, Math.max(0.55f, guiOp));
+        boolean cursorOn = inputFocused && ((System.currentTimeMillis() / 500L) % 2L == 0L);
+        String shown = inputNick.isEmpty() ? (cursorOn ? "|" : "Wpisz nick non-premium...") : (inputNick + (cursorOn ? "|" : ""));
         ctx.drawText(this.textRenderer, shown, inputX + 6, inputY + 5, inputNick.isEmpty() ? 0xFF7D7196 : 0xFFFFFFFF, false);
 
-        // Add button
+        // Rounded glowing "+ Dodaj" button with shimmer on hover
         boolean hovAdd = mouseX >= addBtnX && mouseX <= addBtnX + addBtnW && mouseY >= addBtnY && mouseY <= addBtnY + addBtnH;
-        ctx.fill(addBtnX, addBtnY, addBtnX + addBtnW, addBtnY + addBtnH, hovAdd ? 0xEE8B5CF6 : 0xDD6D28D9);
-        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "+ Dodaj", addBtnX + addBtnW / 2, addBtnY + 5, 0.95f, 0xFFFFFFFF, true);
+        if (hovAdd) VoidWidgets.drawSoftGlowBorder(ctx, addBtnX, addBtnY, addBtnW, addBtnH, 4, 0x48C4B5FD, 2);
+        VoidWidgets.drawRoundedRect(ctx, addBtnX, addBtnY, addBtnW, addBtnH, 4, hovAdd ? 0xFFF0E6FF : 0xFFD8B4FE, hovAdd ? 0xFF9F7AEA : 0xFF7C3AED, hovAdd ? 0xFFFFFFFF : 0xCCE9D5FF, 1.0f);
+        if (hovAdd) {
+            float hs = (float) ((VoidWidgets.animTime() * 0.75) % 1.25) - 0.12f;
+            VoidWidgets.drawShimmerSweep(ctx, addBtnX, addBtnY, addBtnW, addBtnH, 4, hs, 0.7f);
+        }
+        VoidWidgets.drawScaledCenteredText(ctx, this.textRenderer, "+ Dodaj", addBtnX + addBtnW / 2, addBtnY + 5, 0.92f, 0xFF130D22, false);
 
         if (!notice.isEmpty()) {
             ctx.drawTextWithShadow(this.textRenderer, notice, padX, inputY + 23, noticeColor);
