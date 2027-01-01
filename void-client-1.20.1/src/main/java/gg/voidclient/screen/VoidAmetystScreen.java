@@ -28,14 +28,20 @@ public final class VoidAmetystScreen extends Screen {
     private static final String[] KILL_LABELS = {
         "Brak", "Rozbłysk ametystu", "Piorun", "Zorza pyłu", "Fala uderzeniowa", "Rozpuszczenie"
     };
+    private static final String[] JUMP_PATTERNS = {
+        "amethyst", "mandala", "hex_cyber", "compass", "ripple", "spiral", "aurora", "rune", "hearts", "stars"
+    };
+    private static final String[] JUMP_PATTERN_LABELS = {
+        "Ametystowy", "Mandala", "Cyber Hex", "Kompas", "Fala", "Spirala", "Zorza", "Runy", "Serca", "Gwiazdy"
+    };
     private static final String[] JUMP_STYLES = {
-        "amethyst_ring", "aurora", "neon_violet", "crystal_white", "emerald"
+        "amethyst_ring", "aurora", "neon_violet", "crystal_white", "emerald", "sakura", "solar_gold", "crimson"
     };
     private static final String[] JUMP_LABELS = {
-        "Ametystowy", "Zorza", "Neon fiolet", "Kryształ", "Szmaragd"
+        "Ametyst", "Zorza", "Neon fiolet", "Kryształ", "Szmaragd", "Sakura", "Złoto", "Szkarłat"
     };
     private static final int[] JUMP_COLORS = {
-        0xFFC4B5FD, 0xFF6EE7B7, 0xFFD946EF, 0xFFE2E8F0, 0xFF34D399
+        0xFFC4B5FD, 0xFF34EAB8, 0xFFD946EF, 0xFFE2E8F0, 0xFF34D399, 0xFFF472B6, 0xFFFBBF24, 0xFFFB7185
     };
     private static final String[] TARGET_GLOWS = {
         "none", "birds", "cards", "wind", "dust", "flames", "amethyst_shards", "aurora_ring", "stars", "butterflies"
@@ -54,8 +60,20 @@ public final class VoidAmetystScreen extends Screen {
     };
     private static final String[] AURAS = { "none", "ice_ring", "stardust" };
     private static final String[] HEADS = { "none", "halo", "crown", "visor" };
-    private static final String[] AURORA_STYLES = { "blue_green", "violet_mint", "emerald", "cosmic", "rose", "gold" };
-    private static final String[] AURORA_LABELS = { "Niebiesko-zielona", "Fiolet i mięta", "Szmaragd", "Kosmos", "Róż", "Złoto" };
+    private static final String[] SKY_BGS = {
+        "stars", "milky_way", "nebula_purple", "crystal_night", "crimson_eclipse", "pure_black"
+    };
+    private static final String[] SKY_BG_LABELS = {
+        "Białe gwiazdy", "Droga Mleczna", "Mgławica fiolet", "Kryształowa noc", "Zaćmienie", "Czysta czerń"
+    };
+    private static final String[] AURORA_STYLES = {
+        "blue_green", "violet_mint", "emerald", "cosmic", "rose", "gold", "ice_cyan", "crimson", "white"
+    };
+    private static final String[] AURORA_LABELS = {
+        "Niebiesko-zielona", "Fioletowa", "Szmaragdowa", "Kosmiczna", "Różowa", "Złota", "Lodowy błękit", "Szkarłatna", "Biała"
+    };
+    private static final String[] BH_STYLES = { "cyan", "gold", "violet" };
+    private static final String[] BH_LABELS = { "Błękitna", "Złota", "Ametyst" };
 
     private final Screen parent;
     private int page = 0; // 0=home, 1=pvp, 2=visuals, 3=wardrobe, 4=misc, 5=12-card Moduły HUD, 6=all 40
@@ -191,42 +209,80 @@ public final class VoidAmetystScreen extends Screen {
 
         int bw = Math.min(248, this.width - 40);
         int bx = cx - bw / 2;
-        int by = page == 1 || page == 2 ? Math.max(106, this.height / 2 - 20) : Math.max(52, this.height / 2 - 64);
-        int bh = 19;
-        int gap = 5;
+        int by = page == 1 ? Math.max(100, this.height / 2 - 26) : (page == 2 ? Math.max(88, this.height / 2 - 38) : Math.max(52, this.height / 2 - 64));
+        int bh = page == 2 ? 17 : 19;
+        int gap = page == 2 ? 4 : 5;
 
         if (page == 1) {
-            addDrawableChild(new VoidCapsuleButton(bx, by, bw, bh, Text.literal("Kółka po skoku: " + (cfg.jumpCirclesEnabled ? "ON" : "OFF")), cfg.jumpCirclesEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
+            int halfW = (bw - 6) / 2;
+            addDrawableChild(new VoidCapsuleButton(bx, by, halfW, bh, Text.literal("Kółka: " + (cfg.jumpCirclesEnabled ? "ON" : "OFF")), cfg.jumpCirclesEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
                 cfg.jumpCirclesEnabled = !cfg.jumpCirclesEnabled; cfg.save(); this.init();
             }));
-            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap), bw, bh, Text.literal("Styl kółek: " + labelOf(JUMP_STYLES, JUMP_LABELS, cfg.jumpCircleStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx + halfW + 6, by, halfW, bh, Text.literal("Wzorek: " + labelOf(JUMP_PATTERNS, JUMP_PATTERN_LABELS, cfg.jumpCirclePattern)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                cfg.jumpCirclePattern = cycle(JUMP_PATTERNS, cfg.jumpCirclePattern); cfg.save(); this.init();
+            }));
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap), bw, bh, Text.literal("Kolor: " + labelOf(JUMP_STYLES, JUMP_LABELS, cfg.jumpCircleStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
                 cfg.jumpCircleStyle = cycle(JUMP_STYLES, cfg.jumpCircleStyle); cfg.save(); this.init();
             }));
-            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal(String.format(Locale.ROOT, "Rozmiar: %.1fx  ·  Czas: %.1fs", cfg.jumpCircleSize, cfg.jumpCircleDuration)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
-                float s = cfg.jumpCircleSize + 0.3f;
-                cfg.jumpCircleSize = s > 2.0f ? 0.7f : s;
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 2, halfW, bh, Text.literal(String.format(Locale.ROOT, "Rozmiar: %.1fx", cfg.jumpCircleSize)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                float sz = cfg.jumpCircleSize + 0.25f;
+                cfg.jumpCircleSize = sz > 2.0f ? 0.6f : sz;
                 cfg.save(); this.init();
             }));
-            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal("Animacja zabójstwa: " + labelOf(KILL_ANIMS, KILL_LABELS, cfg.killAnimation)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx + halfW + 6, by + (bh + gap) * 2, halfW, bh, Text.literal(String.format(Locale.ROOT, "Czas: %.1fs", cfg.jumpCircleDuration)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                float dr = cfg.jumpCircleDuration + 0.3f;
+                cfg.jumpCircleDuration = dr > 2.4f ? 0.6f : dr;
+                cfg.save(); this.init();
+            }));
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal("Zabójstwo: " + labelOf(KILL_ANIMS, KILL_LABELS, cfg.killAnimation)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
                 cfg.killAnimation = cycle(KILL_ANIMS, cfg.killAnimation); cfg.save(); this.init();
             }));
         } else if (page == 2) {
-            addDrawableChild(new VoidCapsuleButton(bx, by, bw, bh, Text.literal("Target Glow: " + labelOf(TARGET_GLOWS, TARGET_GLOW_LABELS, cfg.targetGlowEffect)), Style.PRIMARY, VoidWidgets.ICON_NONE, 6, () -> {
+            int halfW = (bw - 6) / 2;
+            int r = 0;
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * r, halfW, bh, Text.literal("Target: " + labelOf(TARGET_GLOWS, TARGET_GLOW_LABELS, cfg.targetGlowEffect)), Style.PRIMARY, VoidWidgets.ICON_NONE, 5, () -> {
                 cfg.targetGlowEffect = cycle(TARGET_GLOWS, cfg.targetGlowEffect); cfg.save(); this.init();
             }));
-            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap), bw, bh, Text.literal("Niebo zorzy: " + (cfg.auroraSky ? "ON" : "OFF") + "  ·  " + labelOf(AURORA_STYLES, AURORA_LABELS, cfg.auroraStyle)), cfg.auroraSky ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
+            addDrawableChild(new VoidCapsuleButton(bx + halfW + 6, by + (bh + gap) * r, halfW, bh, Text.literal("Niebo 3D: " + (cfg.auroraSky ? "ON" : "OFF")), cfg.auroraSky ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
                 cfg.auroraSky = !cfg.auroraSky; cfg.save(); this.init();
             }));
-            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 2, bw, bh, Text.literal("Kolor zorzy: " + labelOf(AURORA_STYLES, AURORA_LABELS, cfg.auroraStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
+            r++;
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * r, bw, bh, Text.literal("Tło nieba: " + labelOf(SKY_BGS, SKY_BG_LABELS, cfg.skyBgStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                cfg.skyBgStyle = cycle(SKY_BGS, cfg.skyBgStyle); cfg.save(); this.init();
+            }));
+            r++;
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * r, halfW, bh, Text.literal("Zorza: " + (cfg.auroraEnabled ? "ON" : "OFF")), cfg.auroraEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                cfg.auroraEnabled = !cfg.auroraEnabled; cfg.save(); this.init();
+            }));
+            addDrawableChild(new VoidCapsuleButton(bx + halfW + 6, by + (bh + gap) * r, halfW, bh, Text.literal(labelOf(AURORA_STYLES, AURORA_LABELS, cfg.auroraStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
                 cfg.auroraStyle = cycle(AURORA_STYLES, cfg.auroraStyle); cfg.save(); this.init();
             }));
-            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 3, bw, bh, Text.literal(String.format(Locale.ROOT, "Zorza: Moc %d%% · Wys %.0f · Pręd %.1fx", Math.round(cfg.auroraIntensity * 100f), cfg.auroraHeight, cfg.auroraSpeed)), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
-                float next = cfg.auroraIntensity + 0.2f;
-                cfg.auroraIntensity = next > 1.25f ? 0.35f : next;
+            r++;
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * r, halfW, bh, Text.literal("Dziura: " + (cfg.blackHoleEnabled ? "ON" : "OFF")), cfg.blackHoleEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                cfg.blackHoleEnabled = !cfg.blackHoleEnabled; cfg.save(); this.init();
+            }));
+            addDrawableChild(new VoidCapsuleButton(bx + halfW + 6, by + (bh + gap) * r, halfW, bh, Text.literal("Styl: " + labelOf(BH_STYLES, BH_LABELS, cfg.blackHoleStyle)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                cfg.blackHoleStyle = cycle(BH_STYLES, cfg.blackHoleStyle); cfg.save(); this.init();
+            }));
+            r++;
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * r, halfW, bh, Text.literal("Chmury: " + (cfg.hideClouds ? "Ukryte" : "Vanilla")), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                cfg.hideClouds = !cfg.hideClouds; cfg.save(); this.init();
+            }));
+            addDrawableChild(new VoidCapsuleButton(bx + halfW + 6, by + (bh + gap) * r, halfW, bh, Text.literal(String.format(Locale.ROOT, "Moc zorzy: %d%%", Math.round(cfg.auroraIntensity * 100f))), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                float nxt = cfg.auroraIntensity + 0.2f;
+                cfg.auroraIntensity = nxt > 1.45f ? 0.35f : nxt;
                 cfg.save(); this.init();
             }));
-            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * 4, bw, bh, Text.literal("Motyw akcentu: #" + (cfg.accentTheme + 1) + "  ·  Genie: " + (cfg.genieAnimations ? "ON" : "OFF")), Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
-                cfg.accentTheme = (cfg.accentTheme + 1) % 5; cfg.save(); this.init();
+            r++;
+            addDrawableChild(new VoidCapsuleButton(bx, by + (bh + gap) * r, halfW, bh, Text.literal(String.format(Locale.ROOT, "Wys: %.0f", cfg.auroraHeight)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                float h = cfg.auroraHeight + 16f;
+                cfg.auroraHeight = h > 110f ? 42f : h;
+                cfg.save(); this.init();
+            }));
+            addDrawableChild(new VoidCapsuleButton(bx + halfW + 6, by + (bh + gap) * r, halfW, bh, Text.literal(String.format(Locale.ROOT, "Pręd: %.1fx", cfg.auroraSpeed)), Style.GLASS, VoidWidgets.ICON_NONE, 5, () -> {
+                float sp = cfg.auroraSpeed + 0.4f;
+                cfg.auroraSpeed = sp > 2.4f ? 0.4f : sp;
+                cfg.save(); this.init();
             }));
         } else if (page == 3) {
             addDrawableChild(new VoidCapsuleButton(bx, by, bw, bh, Text.literal("Kosmetyki 3D: " + (cfg.cosmeticsEnabled ? "ON" : "OFF")), cfg.cosmeticsEnabled ? Style.PRIMARY : Style.GLASS, VoidWidgets.ICON_NONE, 6, () -> {
@@ -435,8 +491,8 @@ public final class VoidAmetystScreen extends Screen {
         int cx = this.width / 2;
 
         String title = switch (page) {
-            case 1 -> "PvP · Kółka po skoku & Kill";
-            case 2 -> "Wizualne · Target Glow & Zorza";
+            case 1 -> "PvP · Kółka po skoku (10 wzorków)";
+            case 2 -> "Niebo 3D · Zorza · Czarna dziura";
             case 3 -> "Szafa · Kosmetyki 3D";
             case 4 -> "Różne · Optymalizacja";
             case 6 -> "Wszystkie moduły HUD (40)";
@@ -474,12 +530,12 @@ public final class VoidAmetystScreen extends Screen {
                     }
                 }
             }
-            ctx.drawTextWithShadow(this.textRenderer, labelOf(JUMP_STYLES, JUMP_LABELS, VoidClientMod.CONFIG.jumpCircleStyle), px + 8, py + ph - 12, 0xFFE9D5FF);
+            ctx.drawTextWithShadow(this.textRenderer, labelOf(JUMP_PATTERNS, JUMP_PATTERN_LABELS, VoidClientMod.CONFIG.jumpCirclePattern) + " · " + labelOf(JUMP_STYLES, JUMP_LABELS, VoidClientMod.CONFIG.jumpCircleStyle), px + 8, py + ph - 12, 0xFFE9D5FF);
         } else if (page == 2) {
             int pw = Math.min(248, this.width - 40);
             int px = cx - pw / 2;
             int py = 32;
-            int ph = 64;
+            int ph = 52;
             VoidWidgets.drawRoundedRect(ctx, px, py, pw, ph, 7, 0xAA241820, 0xDD0D0A14, 0x66C4B5FD, 1.0f);
             ctx.fill(cx - 8, py + 13, cx + 8, py + 29, 0xFF7C5032);
             ctx.fill(cx - 8, py + 13, cx + 8, py + 18, 0xFF1C1614);

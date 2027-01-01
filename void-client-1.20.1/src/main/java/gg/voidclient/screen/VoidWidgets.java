@@ -825,14 +825,14 @@ public final class VoidWidgets {
                 textCol = 0xFFF7ECEF;
                 shadow = true;
             } else {
-                top = hovered ? 0xE22B2040 : 0xCE1D152C;
-                bot = hovered ? 0xEC181226 : 0xDE110C1B;
-                rim = hovered ? 0xCCDDD6FE : 0x66C4B5FD;
+                top = hovered ? 0xD82F293B : 0xA81E1A26;
+                bot = hovered ? 0xE41D1925 : 0xB814111B;
+                rim = hovered ? 0x99EDE9FE : 0x3DFFFFFF;
                 textCol = 0xFFF5F3FF;
                 shadow = true;
             }
 
-            if (style == Style.PRIMARY && hovered) {
+            if (style == Style.PRIMARY) {
                 drawRoundedRect(ctx, rx - 2, ry - 2, rw + 4, rh + 4, rad + 2, 0x2AC4B5FD, 0x2A8B5CF6, 0x00000000, 1.0f);
             }
             drawRoundedRect(ctx, rx, ry, rw, rh, rad, top, bot, rim, 1.0f);

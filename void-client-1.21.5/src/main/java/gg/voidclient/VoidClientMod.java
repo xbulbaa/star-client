@@ -14,6 +14,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRe
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
+import net.minecraft.client.option.CloudRenderMode;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.effect.StatusEffectInstance;
@@ -37,6 +38,7 @@ public final class VoidClientMod implements ClientModInitializer {
     private static int savedFovBeforeZoom = -1;
     private static int auraParticleTick = 0;
     private static boolean appliedNightVision = false;
+    private static CloudRenderMode savedCloudMode = null;
     public static net.minecraft.entity.LivingEntity lastAttackedEntity = null;
     public static long lastAttackedEntityAt = 0L;
     private static boolean prevOnGround = true;
@@ -169,6 +171,19 @@ public final class VoidClientMod implements ClientModInitializer {
                         }
                     }
                 }
+            }
+
+            // Hide vanilla clouds while custom cosmic sky is active (and restore cleanly when disabled)
+            boolean wantHideClouds = CONFIG.auroraSky && CONFIG.hideClouds && client.world != null;
+            if (wantHideClouds) {
+                var cloudOpt = client.options.getCloudRenderMode();
+                if (cloudOpt.getValue() != CloudRenderMode.OFF) {
+                    savedCloudMode = cloudOpt.getValue();
+                    cloudOpt.setValue(CloudRenderMode.OFF);
+                }
+            } else if (savedCloudMode != null) {
+                client.options.getCloudRenderMode().setValue(savedCloudMode);
+                savedCloudMode = null;
             }
 
             // Smooth zero-mixin Zoom (saves & restores exact user FOV!)

@@ -53,6 +53,24 @@ public final class VoidWorldVisualsRenderer {
     private static final Identifier TEX_SKY_STARS = Identifier.of("void_client", "textures/sky/sky_stars.png");
     private static final Identifier TEX_SKY_AURORA = Identifier.of("void_client", "textures/sky/aurora_blue_green.png");
     private static final Identifier TEX_BLACK_HOLE = Identifier.of("void_client", "textures/sky/black_hole.png");
+    private static final Identifier TEX_SKY_MILKY = Identifier.of("void_client", "textures/sky/sky_milky_way.png");
+    private static final Identifier TEX_SKY_NEBULA = Identifier.of("void_client", "textures/sky/sky_nebula_purple.png");
+    private static final Identifier TEX_SKY_CRYSTAL = Identifier.of("void_client", "textures/sky/sky_crystal_night.png");
+    private static final Identifier TEX_SKY_ECLIPSE = Identifier.of("void_client", "textures/sky/sky_crimson_eclipse.png");
+    private static final Identifier TEX_AURORA_MASK = Identifier.of("void_client", "textures/sky/aurora_mask.png");
+    private static final Identifier TEX_BH_GOLD = Identifier.of("void_client", "textures/sky/black_hole_gold.png");
+    private static final Identifier TEX_BH_VIOLET = Identifier.of("void_client", "textures/sky/black_hole_violet.png");
+
+    private static final Identifier TEX_CIR_AMETHYST = Identifier.of("void_client", "textures/effects/circles/ring_amethyst.png");
+    private static final Identifier TEX_CIR_MANDALA  = Identifier.of("void_client", "textures/effects/circles/ring_mandala.png");
+    private static final Identifier TEX_CIR_HEX      = Identifier.of("void_client", "textures/effects/circles/ring_hex_cyber.png");
+    private static final Identifier TEX_CIR_COMPASS  = Identifier.of("void_client", "textures/effects/circles/ring_compass.png");
+    private static final Identifier TEX_CIR_RIPPLE   = Identifier.of("void_client", "textures/effects/circles/ring_ripple.png");
+    private static final Identifier TEX_CIR_SPIRAL   = Identifier.of("void_client", "textures/effects/circles/ring_spiral.png");
+    private static final Identifier TEX_CIR_AURORA   = Identifier.of("void_client", "textures/effects/circles/ring_aurora.png");
+    private static final Identifier TEX_CIR_RUNE     = Identifier.of("void_client", "textures/effects/circles/ring_rune.png");
+    private static final Identifier TEX_CIR_HEARTS   = Identifier.of("void_client", "textures/effects/circles/ring_hearts.png");
+    private static final Identifier TEX_CIR_STARS    = Identifier.of("void_client", "textures/effects/circles/ring_stars.png");
 
     private VoidWorldVisualsRenderer() {}
 
@@ -77,7 +95,7 @@ public final class VoidWorldVisualsRenderer {
         if (cfg.jumpCirclesEnabled) {
             List<double[]> circles = VoidClientMod.getActiveJumpCircles();
             if (!circles.isEmpty()) {
-                VertexConsumer ringVc = consumers.getBuffer(RenderLayer.getEntityTranslucent(TEX_RING));
+                VertexConsumer ringVc = consumers.getBuffer(RenderLayer.getEyes(jumpCircleTexture(cfg.jumpCirclePattern)));
                 renderJumpCircles(matrices, ringVc, cfg, camPos, circles);
             }
         }
@@ -103,15 +121,54 @@ public final class VoidWorldVisualsRenderer {
         }
     }
 
+    private static Identifier skyBgTexture(String style) {
+        if (style == null) return TEX_SKY_STARS;
+        return switch (style) {
+            case "milky_way" -> TEX_SKY_MILKY;
+            case "nebula_purple" -> TEX_SKY_NEBULA;
+            case "crystal_night" -> TEX_SKY_CRYSTAL;
+            case "crimson_eclipse" -> TEX_SKY_ECLIPSE;
+            default -> TEX_SKY_STARS;
+        };
+    }
+
+    private static Identifier blackHoleTexture(String style) {
+        if (style == null) return TEX_BLACK_HOLE;
+        return switch (style) {
+            case "gold" -> TEX_BH_GOLD;
+            case "violet" -> TEX_BH_VIOLET;
+            default -> TEX_BLACK_HOLE;
+        };
+    }
+
     private static int[] auroraTint(String style) {
         if (style == null) return new int[] { 255, 255, 255 };
         return switch (style) {
-            case "violet_mint" -> new int[] { 215, 185, 255 };
-            case "emerald" -> new int[] { 120, 255, 195 };
-            case "cosmic" -> new int[] { 170, 195, 255 };
-            case "rose" -> new int[] { 255, 175, 225 };
-            case "gold" -> new int[] { 255, 230, 145 };
-            default -> new int[] { 255, 255, 255 }; // "blue_green": pure electric cyan-emerald from PNG!
+            case "violet_mint" -> new int[] { 196, 148, 255 };
+            case "emerald" -> new int[] { 40, 255, 165 };
+            case "cosmic" -> new int[] { 125, 145, 255 };
+            case "rose" -> new int[] { 255, 115, 200 };
+            case "gold" -> new int[] { 255, 210, 82 };
+            case "ice_cyan" -> new int[] { 92, 232, 255 };
+            case "crimson" -> new int[] { 255, 88, 108 };
+            case "white" -> new int[] { 245, 250, 255 };
+            default -> new int[] { 255, 255, 255 }; // "blue_green" uses authentic cyan-emerald PNG
+        };
+    }
+
+    private static Identifier jumpCircleTexture(String pattern) {
+        if (pattern == null) return TEX_CIR_AMETHYST;
+        return switch (pattern) {
+            case "mandala" -> TEX_CIR_MANDALA;
+            case "hex_cyber" -> TEX_CIR_HEX;
+            case "compass" -> TEX_CIR_COMPASS;
+            case "ripple" -> TEX_CIR_RIPPLE;
+            case "spiral" -> TEX_CIR_SPIRAL;
+            case "aurora" -> TEX_CIR_AURORA;
+            case "rune" -> TEX_CIR_RUNE;
+            case "hearts" -> TEX_CIR_HEARTS;
+            case "stars" -> TEX_CIR_STARS;
+            default -> TEX_CIR_AMETHYST;
         };
     }
 
@@ -129,72 +186,78 @@ public final class VoidWorldVisualsRenderer {
         float intensity = Math.max(0.25f, Math.min(1.5f, cfg.auroraIntensity));
         float heightScale = Math.max(0.6f, Math.min(1.5f, cfg.auroraHeight / 62.0f));
         double animT = t * Math.max(0.2f, Math.min(2.5f, cfg.auroraSpeed)) * 0.42;
+
+        boolean pureBlack = "pure_black".equals(cfg.skyBgStyle);
+        Identifier bgTex = skyBgTexture(cfg.skyBgStyle);
+        boolean isBlueGreen = cfg.auroraStyle == null || "blue_green".equals(cfg.auroraStyle);
+        Identifier aurTex = isBlueGreen ? TEX_SKY_AURORA : TEX_AURORA_MASK;
         int[] tint = auroraTint(cfg.auroraStyle);
 
         VertexConsumerProvider.Immediate imm = (consumers instanceof VertexConsumerProvider.Immediate i) ? i : null;
-        RenderLayer starsLayer = RenderLayer.getEntityCutoutNoCull(TEX_SKY_STARS);
-        RenderLayer auroraLayer = RenderLayer.getEyes(TEX_SKY_AURORA);
-        RenderLayer bhLayer = RenderLayer.getEntityTranslucent(TEX_BLACK_HOLE);
+        RenderLayer starsLayer = RenderLayer.getEntityCutoutNoCull(bgTex);
+        RenderLayer auroraLayer = RenderLayer.getEyes(aurTex);
+        RenderLayer bhLayer = RenderLayer.getEntityTranslucent(blackHoleTexture(cfg.blackHoleStyle));
 
         Fog oldFog = RenderSystem.getShaderFog();
         RenderSystem.setShaderFog(Fog.DUMMY);
         try {
-            // 1) Full 360-degree pitch-black starry skybox cube (replaces bright day sky & clouds behind terrain!)
+            // 1) Live-switching 360-degree sky background cube
             matrices.push();
             MatrixStack.Entry skyEntry = matrices.peek();
             VertexConsumer starVc = consumers.getBuffer(starsLayer);
-            drawSkyCube(starVc, skyEntry, skyR, 1.0f);
+            if (pureBlack) {
+                drawSkyCubeColored(starVc, skyEntry, skyR, 1.0f, 0, 0, 0, 255);
+            } else {
+                drawSkyCubeColored(starVc, skyEntry, skyR, 1.0f, 255, 255, 255, 255);
+            }
             matrices.pop();
             if (imm != null) imm.draw(starsLayer);
 
-            // 2) Luminous 360-degree blue-green Aurora Borealis curtains soaring over the black starry sky
-            matrices.push();
-            MatrixStack.Entry aurEntry = matrices.peek();
-            VertexConsumer aurVc = consumers.getBuffer(auroraLayer);
-            int ar = clampByte(tint[0] * Math.min(1.0f, 0.82f + 0.18f * intensity));
-            int ag = clampByte(tint[1] * Math.min(1.0f, 0.82f + 0.18f * intensity));
-            int ab = clampByte(tint[2] * Math.min(1.0f, 0.82f + 0.18f * intensity));
-            int aa = clampByte(225f * intensity);
+            // 2) Live-switching additive glowing Aurora Borealis curtains (uses pure-white mask for vivid custom colors!)
+            if (cfg.auroraEnabled) {
+                matrices.push();
+                MatrixStack.Entry aurEntry = matrices.peek();
+                VertexConsumer aurVc = consumers.getBuffer(auroraLayer);
+                float br = Math.min(1.0f, 0.78f + 0.22f * intensity);
+                int ar = clampByte(tint[0] * br);
+                int ag = clampByte(tint[1] * br);
+                int ab = clampByte(tint[2] * br);
+                int aa = clampByte(230f * intensity);
 
-            // Outer sweeping crown curtain
-            drawAuroraRing(aurVc, aurEntry, skyR * 0.83f, skyR * 0.08f, skyR * 0.50f * heightScale, 36, animT, 0.0, ar, ag, ab, aa);
-            // Second overlapping higher northern-lights veil for rich depth
-            drawAuroraRing(aurVc, aurEntry, skyR * 0.78f, skyR * 0.22f, skyR * 0.62f * heightScale, 32, -animT * 0.85, 1.9, ar, ag, ab, clampByte(aa * 0.78f));
-            matrices.pop();
-            if (imm != null) imm.draw(auroraLayer);
+                drawAuroraRing(aurVc, aurEntry, skyR * 0.83f, skyR * 0.08f, skyR * 0.50f * heightScale, 36, animT, 0.0, ar, ag, ab, aa);
+                drawAuroraRing(aurVc, aurEntry, skyR * 0.78f, skyR * 0.22f, skyR * 0.62f * heightScale, 32, -animT * 0.85, 1.9, ar, ag, ab, clampByte(aa * 0.76f));
+                matrices.pop();
+                if (imm != null) imm.draw(auroraLayer);
+            }
 
-            // 3) Majestic tilted glowing Black Hole hovering cleanly high in the night sky
-            float bhDist = skyR * 0.80f;
-            float bhHalf = skyR * 0.155f;
-            float bx = 0.42f * bhDist;
-            float by = 0.46f * bhDist;
-            float bz = -0.78f * bhDist;
-            matrices.push();
-            matrices.translate(bx, by, bz);
-            matrices.multiply(camera.getRotation());
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) (Math.sin(t * 0.18) * 3.0)));
-            VertexConsumer bhVc = consumers.getBuffer(bhLayer);
-            texturedVerticalQuad(bhVc, matrices.peek(), bhHalf, bhHalf, 255, 255, 255, 255);
-            matrices.pop();
-            if (imm != null) imm.draw(bhLayer);
+            // 3) Live-switching floating Black Hole (cyan / gold Gargantua / violet void)
+            if (cfg.blackHoleEnabled) {
+                float bhDist = skyR * 0.80f;
+                float bhHalf = skyR * 0.16f;
+                float bx = 0.42f * bhDist;
+                float by = 0.45f * bhDist;
+                float bz = -0.78f * bhDist;
+                matrices.push();
+                matrices.translate(bx, by, bz);
+                matrices.multiply(camera.getRotation());
+                matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) (Math.sin(t * 0.18) * 3.0)));
+                VertexConsumer bhVc = consumers.getBuffer(bhLayer);
+                texturedVerticalQuad(bhVc, matrices.peek(), bhHalf, bhHalf, 255, 255, 255, 255);
+                matrices.pop();
+                if (imm != null) imm.draw(bhLayer);
+            }
         } finally {
-        RenderSystem.setShaderFog(oldFog);
+            RenderSystem.setShaderFog(oldFog);
         }
     }
 
-    private static void drawSkyCube(VertexConsumer vc, MatrixStack.Entry e, float r, float uv) {
-        // +Y (top)
-        quadUv(vc, e, -r,  r, -r,  r,  r, -r,  r,  r,  r, -r,  r,  r, uv, uv, 255, 255, 255, 255, 0f, -1f, 0f);
-        // -Y (bottom)
-        quadUv(vc, e, -r, -r,  r,  r, -r,  r,  r, -r, -r, -r, -r, -r, uv, uv, 255, 255, 255, 255, 0f, 1f, 0f);
-        // -Z (north)
-        quadUv(vc, e, -r, -r, -r,  r, -r, -r,  r,  r, -r, -r,  r, -r, uv, uv, 255, 255, 255, 255, 0f, 0f, 1f);
-        // +Z (south)
-        quadUv(vc, e,  r, -r,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r, uv, uv, 255, 255, 255, 255, 0f, 0f, -1f);
-        // -X (west)
-        quadUv(vc, e, -r, -r,  r, -r, -r, -r, -r,  r, -r, -r,  r,  r, uv, uv, 255, 255, 255, 255, 1f, 0f, 0f);
-        // +X (east)
-        quadUv(vc, e,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r,  r, -r, uv, uv, 255, 255, 255, 255, -1f, 0f, 0f);
+    private static void drawSkyCubeColored(VertexConsumer vc, MatrixStack.Entry e, float r, float uv, int cr, int cg, int cb, int ca) {
+        quadUv(vc, e, -r,  r, -r,  r,  r, -r,  r,  r,  r, -r,  r,  r, uv, uv, cr, cg, cb, ca, 0f, -1f, 0f);
+        quadUv(vc, e, -r, -r,  r,  r, -r,  r,  r, -r, -r, -r, -r, -r, uv, uv, cr, cg, cb, ca, 0f, 1f, 0f);
+        quadUv(vc, e, -r, -r, -r,  r, -r, -r,  r,  r, -r, -r,  r, -r, uv, uv, cr, cg, cb, ca, 0f, 0f, 1f);
+        quadUv(vc, e,  r, -r,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r, uv, uv, cr, cg, cb, ca, 0f, 0f, -1f);
+        quadUv(vc, e, -r, -r,  r, -r, -r, -r, -r,  r, -r, -r,  r,  r, uv, uv, cr, cg, cb, ca, 1f, 0f, 0f);
+        quadUv(vc, e,  r, -r, -r,  r, -r,  r,  r,  r,  r,  r,  r, -r, uv, uv, cr, cg, cb, ca, -1f, 0f, 0f);
     }
 
     private static void drawAuroraRing(
@@ -227,7 +290,6 @@ public final class VoidWorldVisualsRenderer {
             float dy0 = (float) Math.sin(a0 * 2.0 + animT * 0.8 + phase) * 8.0f;
             float dy1 = (float) Math.sin(a1 * 2.0 + animT * 0.8 + phase) * 8.0f;
 
-            // Sample full aurora_blue_green.png smoothly twice around the 360-degree horizon
             float tu0 = (u0 * 2.0f) % 1.0f;
             float tu1 = (u1 * 2.0f) % 1.0f;
             if (tu1 < tu0) tu1 = 1.0f;
@@ -257,11 +319,14 @@ public final class VoidWorldVisualsRenderer {
     private static int[] jumpCircleColor(String style, boolean inner) {
         if (style == null) style = "amethyst_ring";
         return switch (style) {
-            case "aurora" -> inner ? new int[] { 110, 231, 183 } : new int[] { 167, 139, 250 };
-            case "neon_violet" -> inner ? new int[] { 232, 121, 249 } : new int[] { 147, 51, 234 };
-            case "crystal_white" -> inner ? new int[] { 248, 250, 252 } : new int[] { 147, 197, 253 };
-            case "emerald" -> inner ? new int[] { 110, 231, 183 } : new int[] { 16, 185, 129 };
-            default -> inner ? new int[] { 233, 213, 255 } : new int[] { 168, 85, 247 };
+            case "aurora" -> inner ? new int[] { 80, 255, 200 } : new int[] { 34, 211, 238 };
+            case "neon_violet" -> inner ? new int[] { 240, 130, 255 } : new int[] { 147, 51, 234 };
+            case "crystal_white" -> inner ? new int[] { 255, 255, 255 } : new int[] { 165, 212, 255 };
+            case "emerald" -> inner ? new int[] { 110, 255, 195 } : new int[] { 16, 185, 129 };
+            case "sakura" -> inner ? new int[] { 255, 205, 230 } : new int[] { 244, 114, 182 };
+            case "solar_gold" -> inner ? new int[] { 255, 240, 150 } : new int[] { 245, 158, 11 };
+            case "crimson" -> inner ? new int[] { 255, 155, 165 } : new int[] { 239, 68, 68 };
+            default -> inner ? new int[] { 238, 215, 255 } : new int[] { 168, 85, 247 };
         };
     }
 
@@ -287,10 +352,10 @@ public final class VoidWorldVisualsRenderer {
             matrices.push();
             matrices.translate(dx, dy, dz);
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (p * 110.0)));
-            texturedFlatQuad(vc, matrices.peek(), radius, cOuter[0], cOuter[1], cOuter[2], clampByte(215f * alphaFactor));
+            texturedFlatQuad(vc, matrices.peek(), radius, cOuter[0], cOuter[1], cOuter[2], clampByte(230f * alphaFactor));
             matrices.translate(0f, 0.008f, 0f);
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees((float) (-p * 180.0)));
-            texturedFlatQuad(vc, matrices.peek(), radius * 0.72f, cInner[0], cInner[1], cInner[2], clampByte(235f * alphaFactor));
+            texturedFlatQuad(vc, matrices.peek(), radius * 0.72f, cInner[0], cInner[1], cInner[2], clampByte(245f * alphaFactor));
             matrices.pop();
         }
     }

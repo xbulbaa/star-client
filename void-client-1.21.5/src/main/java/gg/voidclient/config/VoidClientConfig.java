@@ -84,14 +84,20 @@ public final class VoidClientConfig {
     public boolean replaceEscMenu = true;
     public boolean fpsBoostEnabled = true;
     public boolean auroraSky = true;
-    public int configVersion = 2;
+    public int configVersion = 3;
+    public String skyBgStyle = "stars";
+    public boolean auroraEnabled = true;
     public String auroraStyle = "blue_green";
+    public boolean blackHoleEnabled = true;
+    public String blackHoleStyle = "cyan";
+    public boolean hideClouds = true;
     public float auroraIntensity = 1.0f;
     public float auroraHeight = 62.0f;
     public float auroraSpeed = 1.0f;
     public boolean genieAnimations = true;
     public String killAnimation = "amethyst_burst";
     public boolean jumpCirclesEnabled = true;
+    public String jumpCirclePattern = "amethyst";
     public String jumpCircleStyle = "amethyst_ring";
     public float jumpCircleSize = 1.0f;
     public float jumpCircleDuration = 1.2f;
@@ -181,7 +187,10 @@ public final class VoidClientConfig {
         if (!Float.isFinite(jumpCircleDuration)) jumpCircleDuration = 1.2f;
         jumpCircleDuration = Math.max(0.5f, Math.min(2.5f, jumpCircleDuration));
         if (targetGlowEffect == null || targetGlowEffect.isEmpty()) targetGlowEffect = "birds";
-        if (configVersion < 2) { auroraSky = true; auroraStyle = "blue_green"; auroraIntensity = 1.0f; configVersion = 2; }
+        if (configVersion < 3) { auroraSky = true; auroraEnabled = true; skyBgStyle = "stars"; auroraStyle = "blue_green"; blackHoleEnabled = true; blackHoleStyle = "cyan"; hideClouds = true; auroraIntensity = 1.0f; if (jumpCirclePattern == null || jumpCirclePattern.isEmpty()) jumpCirclePattern = "amethyst"; configVersion = 3; }
+        if (skyBgStyle == null || skyBgStyle.isEmpty()) skyBgStyle = "stars";
+        if (blackHoleStyle == null || blackHoleStyle.isEmpty()) blackHoleStyle = "cyan";
+        if (jumpCirclePattern == null || jumpCirclePattern.isEmpty()) jumpCirclePattern = "amethyst";
         if (auroraStyle == null || auroraStyle.isEmpty()) auroraStyle = "blue_green";
         if (!Float.isFinite(auroraIntensity)) auroraIntensity = 1.0f;
         auroraIntensity = Math.max(0.2f, Math.min(1.5f, auroraIntensity));
