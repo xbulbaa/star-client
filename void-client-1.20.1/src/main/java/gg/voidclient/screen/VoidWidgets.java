@@ -803,7 +803,7 @@ public final class VoidWidgets {
         }
 
         @Override
-        protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        protected void renderButton(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean hovered = this.isHovered();
             hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * 0.28f;
             int growX = Math.round(hoverAnim * 1.5f);
@@ -901,7 +901,7 @@ public final class VoidWidgets {
         }
 
         @Override
-        protected void renderWidget(DrawContext ctx, int mouseX, int mouseY, float delta) {
+        protected void renderButton(DrawContext ctx, int mouseX, int mouseY, float delta) {
             boolean on = getter.getAsBoolean();
             boolean hov = this.isHovered();
             int rx = getX();

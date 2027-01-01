@@ -78,7 +78,7 @@ public final class VoidCosmicRenderer {
                 int topY = (int) (height * (0.02 + 0.08 * Math.sin(phase * 0.9)));
                 int bh = (int) (height * (0.38 + 0.16 * Math.sin(phase * 1.25)));
                 float edge = (float) Math.sin(u * Math.PI);
-                int alpha = Math.max(8, Math.min(48, Math.round(edge * (20 + 14 * Math.sin(phase * 1.7)) * inten)));
+                int alpha = Math.max(8, Math.min(48, (int) Math.round(edge * (20 + 14 * Math.sin(phase * 1.7)) * inten)));
                 int col = (alpha << 24) | pal[i % pal.length];
                 ctx.fillGradient(bx - bw / 2, topY, bx + bw / 2, topY + bh, col, 0x00000000);
             }
