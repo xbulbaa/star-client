@@ -235,7 +235,6 @@ public final class VoidModsScreen extends Screen {
     }
 
     @Override
-    @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
         ctx.fillGradient(0, 0, this.width, this.height, 0x7806070C, 0xC005050A);

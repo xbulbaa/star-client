@@ -214,7 +214,6 @@ public final class VoidHudModulesScreen extends Screen {
     }
 
     @Override
-    @Override
     public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
         super.renderBackground(ctx, mouseX, mouseY, delta);
         ctx.fillGradient(0, 0, this.width, this.height, 0x5E06070C, 0xA205050A);

@@ -60,6 +60,7 @@ public final class VoidWorldVisualsRenderer {
     private static final Identifier TEX_BH_GOLD = new Identifier("void_client", "textures/sky/black_hole_gold.png");
     private static final Identifier TEX_BH_VIOLET = new Identifier("void_client", "textures/sky/black_hole_violet.png");
     private static final Identifier TEX_STAR_GLINT = new Identifier("void_client", "textures/sky/sky_star_glint.png");
+    private static final Identifier TEX_STAR_DOT = new Identifier("void_client", "textures/sky/sky_star_dot.png");
 
     private static final Identifier TEX_CIR_AMETHYST = new Identifier("void_client", "textures/effects/circles/ring_amethyst.png");
     private static final Identifier TEX_CIR_MANDALA  = new Identifier("void_client", "textures/effects/circles/ring_mandala.png");
@@ -74,13 +75,15 @@ public final class VoidWorldVisualsRenderer {
 
 
     // Precomputed Fibonacci-hemisphere 3D twinkling stars (uniform density even at zenith, zero GC per frame)
-    private static final int TWINKLE_STAR_COUNT = 140;
+    private static final int TWINKLE_STAR_COUNT = 480;
     private static final float[] STAR_DX = new float[TWINKLE_STAR_COUNT];
     private static final float[] STAR_DY = new float[TWINKLE_STAR_COUNT];
     private static final float[] STAR_DZ = new float[TWINKLE_STAR_COUNT];
     private static final float[] STAR_SIZE = new float[TWINKLE_STAR_COUNT];
     private static final float[] STAR_SPEED = new float[TWINKLE_STAR_COUNT];
     private static final float[] STAR_PHASE = new float[TWINKLE_STAR_COUNT];
+    private static final float[] STAR_ROT = new float[TWINKLE_STAR_COUNT];
+    private static final boolean[] STAR_HERO = new boolean[TWINKLE_STAR_COUNT];
     private static final int[] STAR_R = new int[TWINKLE_STAR_COUNT];
     private static final int[] STAR_G = new int[TWINKLE_STAR_COUNT];
     private static final int[] STAR_B = new int[TWINKLE_STAR_COUNT];
@@ -89,33 +92,37 @@ public final class VoidWorldVisualsRenderer {
         long seed = 0x5A17C93BL;
         int[][] tints = {
             { 255, 255, 255 },
-            { 225, 240, 255 },
-            { 198, 224, 255 },
-            { 236, 220, 255 },
-            { 255, 242, 214 },
+            { 230, 242, 255 },
+            { 205, 228, 255 },
+            { 242, 232, 255 },
+            { 255, 245, 224 },
         };
         double golden = Math.PI * (3.0 - Math.sqrt(5.0));
         for (int i = 0; i < TWINKLE_STAR_COUNT; i++) {
-            // Deterministic hash PRNG (no Random allocation)
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             float r1 = ((seed >>> 33) & 0xFFFF) / 65535.0f;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
             float r2 = ((seed >>> 33) & 0xFFFF) / 65535.0f;
             seed = seed * 6364136223846793005L + 1442695040888963407L;
+            float r3 = ((seed >>> 33) & 0xFFFF) / 65535.0f;
+            seed = seed * 6364136223846793005L + 1442695040888963407L;
             int tintIdx = (int) ((seed >>> 33) % tints.length);
 
-            // Even coverage from elevation +5 deg all the way to zenith (+90 deg)
-            float y = 0.08f + 0.91f * ((i + 0.5f) / TWINKLE_STAR_COUNT);
+            // Uniform Fibonacci hemisphere from horizon (+4 deg) all the way to zenith (+90 deg)
+            float y = 0.07f + 0.925f * ((i + 0.5f) / TWINKLE_STAR_COUNT);
             float rad = (float) Math.sqrt(Math.max(0.0f, 1.0f - y * y));
-            double ang = i * golden + r1 * 0.14;
+            double ang = i * golden + r1 * 0.22;
             STAR_DX[i] = (float) Math.cos(ang) * rad;
             STAR_DY[i] = y;
             STAR_DZ[i] = (float) Math.sin(ang) * rad;
 
-            boolean hero = (i % 13 == 0);
-            STAR_SIZE[i] = hero ? (0.022f + r2 * 0.008f) : (0.009f + r2 * 0.007f);
-            STAR_SPEED[i] = 1.1f + r1 * 2.4f;
+            // Delicate non-pixelated star sizes: ~90% smooth round pinpoints + ~10% soft sparkle stars
+            boolean hero = (i % 11 == 0);
+            STAR_HERO[i] = hero;
+            STAR_SIZE[i] = hero ? (0.0115f + r2 * 0.0065f) : (0.0042f + r2 * r2 * 0.0058f);
+            STAR_SPEED[i] = 0.9f + r1 * 2.1f;
             STAR_PHASE[i] = r2 * 6.28318f;
+            STAR_ROT[i] = (r3 - 0.5f) * 32.0f;
             STAR_R[i] = tints[tintIdx][0];
             STAR_G[i] = tints[tintIdx][1];
             STAR_B[i] = tints[tintIdx][2];
@@ -145,7 +152,7 @@ public final class VoidWorldVisualsRenderer {
         if (cfg.jumpCirclesEnabled) {
             List<double[]> circles = VoidClientMod.getActiveJumpCircles();
             if (!circles.isEmpty()) {
-                VertexConsumer ringVc = consumers.getBuffer(RenderLayer.getEyes(jumpCircleTexture(cfg.jumpCirclePattern)));
+                VertexConsumer ringVc = consumers.getBuffer(RenderLayer.getEntityTranslucentEmissive(jumpCircleTexture(cfg.jumpCirclePattern)));
                 renderJumpCircles(matrices, ringVc, cfg, camPos, circles);
             }
         }
@@ -233,7 +240,7 @@ public final class VoidWorldVisualsRenderer {
         float viewDistBlocks = mc.options.getViewDistance().getValue() * 16.0f;
         float farPlane = mc.gameRenderer.getFarPlaneDistance();
         // Keep the entire spherical dome strictly inside farPlane and strictly behind loaded chunks
-        float skyR = Math.min(farPlane * 0.85f, Math.max(viewDistBlocks + 48.0f, 160.0f));
+        float skyR = Math.min(farPlane * 0.90f, Math.max(viewDistBlocks * 1.65f + 64.0f, 280.0f));
         float intensity = Math.max(0.25f, Math.min(1.5f, cfg.auroraIntensity));
         float heightScale = Math.max(0.6f, Math.min(1.5f, cfg.auroraHeight / 62.0f));
         double animT = t * Math.max(0.2f, Math.min(2.5f, cfg.auroraSpeed)) * 0.42;
@@ -248,8 +255,9 @@ public final class VoidWorldVisualsRenderer {
         VertexConsumerProvider.Immediate imm = (consumers instanceof VertexConsumerProvider.Immediate i) ? i : null;
         // Emissive unlit layers eliminate directional cube-face brightness seams & dark overhead patches
         RenderLayer starsLayer = RenderLayer.getEntityTranslucentEmissive(bgTex);
-        RenderLayer twinkleLayer = RenderLayer.getEyes(TEX_STAR_GLINT);
-        RenderLayer auroraLayer = RenderLayer.getEyes(aurTex);
+        RenderLayer starDotLayer = RenderLayer.getEntityTranslucentEmissive(TEX_STAR_DOT);
+        RenderLayer twinkleLayer = RenderLayer.getEntityTranslucentEmissive(TEX_STAR_GLINT);
+        RenderLayer auroraLayer = RenderLayer.getEntityTranslucentEmissive(aurTex);
         RenderLayer bhLayer = RenderLayer.getEntityTranslucentEmissive(blackHoleTexture(cfg.blackHoleStyle));
 
         float oldFogStart = RenderSystem.getShaderFogStart();
@@ -257,23 +265,27 @@ public final class VoidWorldVisualsRenderer {
         RenderSystem.setShaderFogStart(1_000_000.0f);
         RenderSystem.setShaderFogEnd(1_000_001.0f);
         try {
-            // 1) Seamless 360-degree spherical sky dome (zero corners, zero directional seams, zero far-plane holes)
+            // 1) Seamless solid pitch-black spherified cube dome (zero zenith pinch, zero chunk-corner clip)
             matrices.push();
             MatrixStack.Entry skyEntry = matrices.peek();
-            VertexConsumer starVc = consumers.getBuffer(starsLayer);
-            if (pureBlack) {
-                drawSkySphereColored(starVc, skyEntry, skyR, 40, 20, 1, 0, 0, 0, 255);
-            } else {
-                drawSkySphereColored(starVc, skyEntry, skyR, 40, 20, 1, 255, 255, 255, 255);
-            }
+            VertexConsumer baseVc = consumers.getBuffer(starsLayer);
+            drawSkyCubeSphere(baseVc, skyEntry, skyR, 6, 0, 0, 0, 255, false);
             matrices.pop();
             if (imm != null) imm.draw(starsLayer);
 
+            // 1a) Optional deep-space texture overlay with smooth radial edge fade to hide every cube seam
+            if (!pureBlack && !isStars) {
+                matrices.push();
+                MatrixStack.Entry ovEntry = matrices.peek();
+                VertexConsumer ovVc = consumers.getBuffer(starsLayer);
+                drawSkyCubeSphere(ovVc, ovEntry, skyR * 0.985f, 6, 255, 255, 255, 255, true);
+                matrices.pop();
+                if (imm != null) imm.draw(starsLayer);
+            }
+
             // 1b) Living 3D twinkling stars (uniform Fibonacci hemisphere up to zenith) + subtle shooting star
             if (!pureBlack) {
-                VertexConsumer twVc = consumers.getBuffer(twinkleLayer);
-                renderTwinklingStarsAndMeteor(matrices, twVc, camera, skyR, t, isStars);
-                if (imm != null) imm.draw(twinkleLayer);
+                renderTwinklingStarsAndMeteor(matrices, consumers, imm, starDotLayer, twinkleLayer, camera, skyR, t, isStars);
             }
 
             // 2) Spherical-curved additive Aurora Borealis ribbons (strictly inside skyR, never clips ceiling!)
@@ -287,18 +299,18 @@ public final class VoidWorldVisualsRenderer {
                 int ab = clampByte(tint[2] * br);
                 int aa = clampByte(220f * Math.min(1.0f, intensity));
 
-                float elevTop1 = Math.min(1.12f, 0.52f * heightScale);
-                float elevTop2 = Math.min(1.22f, 0.66f * heightScale);
-                drawAuroraArcSphere(aurVc, aurEntry, skyR * 0.86f, 0.08f, elevTop1, 40, animT, 0.0, ar, ag, ab, aa);
-                drawAuroraArcSphere(aurVc, aurEntry, skyR * 0.81f, 0.16f, elevTop2, 36, -animT * 0.85, 1.9, ar, ag, ab, clampByte(aa * 0.72f));
+                float elevTop1 = Math.min(0.84f, 0.48f * heightScale);
+                float elevTop2 = Math.min(0.90f, 0.60f * heightScale);
+                drawAuroraArcSphere(aurVc, aurEntry, skyR * 0.92f, 0.14f, elevTop1, 44, animT, 0.0, ar, ag, ab, aa);
+                drawAuroraArcSphere(aurVc, aurEntry, skyR * 0.88f, 0.18f, elevTop2, 40, -animT * 0.85, 1.9, ar, ag, ab, clampByte(aa * 0.72f));
                 matrices.pop();
                 if (imm != null) imm.draw(auroraLayer);
             }
 
             // 3) Live-switching floating Black Hole (strictly inside aurora & sky dome)
             if (cfg.blackHoleEnabled) {
-                float bhDist = skyR * 0.74f;
-                float bhHalf = skyR * 0.15f;
+                float bhDist = skyR * 0.84f;
+                float bhHalf = skyR * 0.14f;
                 float bx = 0.42f * bhDist;
                 float by = 0.45f * bhDist;
                 float bz = -0.78f * bhDist;
@@ -317,51 +329,87 @@ public final class VoidWorldVisualsRenderer {
         }
     }
 
-    private static void drawSkySphereColored(
+    private static float smoothstep(float e0, float e1, float x) {
+        float t = Math.max(0.0f, Math.min(1.0f, (x - e0) / (e1 - e0)));
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    /**
+     * Inward-facing subdivided spherified cube (6 faces * segs * segs quads).
+     * Eliminates UV-sphere zenith pole pinching and flat-texture corner distortion.
+     * When fadeEdges is true, vertex color & alpha smoothly fade to 0 at every cube face edge
+     * so all 6 faces melt seamlessly into the pitch-black dome underneath.
+     */
+    private static void drawSkyCubeSphere(
         VertexConsumer vc,
         MatrixStack.Entry e,
         float radius,
-        int lonSegs,
-        int latSegs,
-        int uRepeat,
-        int cr, int cg, int cb, int ca
+        int segs,
+        int cr, int cg, int cb, int ca,
+        boolean fadeEdges
     ) {
-        // Uniform upward normal keeps shading 100% consistent across all rings (no zenith seam)
-        int segsPerTile = Math.max(1, lonSegs / Math.max(1, uRepeat));
-        for (int lat = 0; lat < latSegs; lat++) {
-            float v0 = lat / (float) latSegs;       // 0 = zenith (+90 deg)
-            float v1 = (lat + 1) / (float) latSegs; // 1 = nadir (-90 deg)
-            double phi0 = Math.PI * 0.5 - v0 * Math.PI;
-            double phi1 = Math.PI * 0.5 - v1 * Math.PI;
-            float cos0 = (float) Math.cos(phi0);
-            float sin0 = (float) Math.sin(phi0);
-            float cos1 = (float) Math.cos(phi1);
-            float sin1 = (float) Math.sin(phi1);
-            float y0 = sin0 * radius;
-            float y1 = sin1 * radius;
+        // 6 orthonormal face frames where right x up == fwd (inward-facing CCW winding)
+        float[][] faces = {
+            {  0,  0,  1,   1,  0,  0,   0,  1,  0 }, // +Z
+            {  0,  0, -1,  -1,  0,  0,   0,  1,  0 }, // -Z
+            {  1,  0,  0,   0,  0, -1,   0,  1,  0 }, // +X
+            { -1,  0,  0,   0,  0,  1,   0,  1,  0 }, // -X
+            {  0,  1,  0,   1,  0,  0,   0,  0, -1 }, // +Y (zenith)
+            {  0, -1,  0,   1,  0,  0,   0,  0,  1 }  // -Y (nadir)
+        };
+        for (float[] f : faces) {
+            float fx = f[0], fy = f[1], fz = f[2];
+            float rx = f[3], ry = f[4], rz = f[5];
+            float ux = f[6], uy = f[7], uz = f[8];
+            for (int j = 0; j < segs; j++) {
+                float v0 = j / (float) segs;
+                float v1 = (j + 1) / (float) segs;
+                float sv0 = v0 * 2.0f - 1.0f;
+                float sv1 = v1 * 2.0f - 1.0f;
+                for (int i = 0; i < segs; i++) {
+                    float u0 = i / (float) segs;
+                    float u1 = (i + 1) / (float) segs;
+                    float su0 = u0 * 2.0f - 1.0f;
+                    float su1 = u1 * 2.0f - 1.0f;
 
-            for (int lon = 0; lon < lonSegs; lon++) {
-                // Segment-local [0, 1] UVs work cleanly even with CLAMP_TO_EDGE wrapping
-                int tileIdx = lon % segsPerTile;
-                float u0 = tileIdx / (float) segsPerTile;
-                float u1 = (tileIdx + 1) / (float) segsPerTile;
-                double theta0 = (lon / (double) lonSegs) * Math.PI * 2.0;
-                double theta1 = ((lon + 1) / (double) lonSegs) * Math.PI * 2.0;
-                float c0 = (float) Math.cos(theta0), s0 = (float) Math.sin(theta0);
-                float c1 = (float) Math.cos(theta1), s1 = (float) Math.sin(theta1);
-
-                float x00 = c0 * cos0 * radius, z00 = s0 * cos0 * radius;
-                float x10 = c1 * cos0 * radius, z10 = s1 * cos0 * radius;
-                float x11 = c1 * cos1 * radius, z11 = s1 * cos1 * radius;
-                float x01 = c0 * cos1 * radius, z01 = s0 * cos1 * radius;
-
-                // Inward-facing quad winding
-                vtx(vc, e, x01, y1, z01, u0, v1, cr, cg, cb, ca, 0f, 1f, 0f);
-                vtx(vc, e, x11, y1, z11, u1, v1, cr, cg, cb, ca, 0f, 1f, 0f);
-                vtx(vc, e, x10, y0, z10, u1, v0, cr, cg, cb, ca, 0f, 1f, 0f);
-                vtx(vc, e, x00, y0, z00, u0, v0, cr, cg, cb, ca, 0f, 1f, 0f);
+                    emitCubeSphereVert(vc, e, radius, fx, fy, fz, rx, ry, rz, ux, uy, uz, su0, sv0, u0, 1.0f - v0, cr, cg, cb, ca, fadeEdges);
+                    emitCubeSphereVert(vc, e, radius, fx, fy, fz, rx, ry, rz, ux, uy, uz, su0, sv1, u0, 1.0f - v1, cr, cg, cb, ca, fadeEdges);
+                    emitCubeSphereVert(vc, e, radius, fx, fy, fz, rx, ry, rz, ux, uy, uz, su1, sv1, u1, 1.0f - v1, cr, cg, cb, ca, fadeEdges);
+                    emitCubeSphereVert(vc, e, radius, fx, fy, fz, rx, ry, rz, ux, uy, uz, su1, sv0, u1, 1.0f - v0, cr, cg, cb, ca, fadeEdges);
+                }
             }
         }
+    }
+
+    private static void emitCubeSphereVert(
+        VertexConsumer vc,
+        MatrixStack.Entry e,
+        float radius,
+        float fx, float fy, float fz,
+        float rx, float ry, float rz,
+        float ux, float uy, float uz,
+        float su, float sv,
+        float u, float v,
+        int cr, int cg, int cb, int ca,
+        boolean fadeEdges
+    ) {
+        float px = fx + su * rx + sv * ux;
+        float py = fy + su * ry + sv * uy;
+        float pz = fz + su * rz + sv * uz;
+        float len = (float) Math.sqrt(px * px + py * py + pz * pz);
+        if (len < 1e-5f) len = 1.0f;
+        float nx = px / len;
+        float ny = py / len;
+        float nz = pz / len;
+        float k = 1.0f;
+        if (fadeEdges) {
+            float eu = Math.min(u, 1.0f - u);
+            float ev = Math.min(v, 1.0f - v);
+            k = smoothstep(0.0f, 0.24f, Math.min(eu, ev));
+        }
+        vtx(vc, e, nx * radius, ny * radius, nz * radius, u, v,
+            clampByte(cr * k), clampByte(cg * k), clampByte(cb * k), clampByte(ca * k),
+            -nx, -ny, -nz);
     }
 
     private static void drawAuroraArcSphere(
@@ -390,10 +438,10 @@ public final class VoidWorldVisualsRenderer {
 
             float dEl0 = (float) Math.sin(a0 * 2.0 + animT * 0.8 + phase) * 0.045f;
             float dEl1 = (float) Math.sin(a1 * 2.0 + animT * 0.8 + phase) * 0.045f;
-            float eBot0 = Math.max(0.02f, elevBotBase + dEl0);
-            float eBot1 = Math.max(0.02f, elevBotBase + dEl1);
-            float eTop0 = Math.min(1.24f, Math.max(eBot0 + 0.16f, elevTopBase + dEl0));
-            float eTop1 = Math.min(1.24f, Math.max(eBot1 + 0.16f, elevTopBase + dEl1));
+            float eBot0 = Math.max(0.14f, elevBotBase + dEl0);
+            float eBot1 = Math.max(0.14f, elevBotBase + dEl1);
+            float eTop0 = Math.min(0.90f, Math.max(eBot0 + 0.16f, elevTopBase + dEl0));
+            float eTop1 = Math.min(0.90f, Math.max(eBot1 + 0.16f, elevTopBase + dEl1));
 
             float cb0 = (float) Math.cos(eBot0), sb0 = (float) Math.sin(eBot0);
             float cb1 = (float) Math.cos(eBot1), sb1 = (float) Math.sin(eBot1);
@@ -739,64 +787,104 @@ public final class VoidWorldVisualsRenderer {
 
     private static void renderTwinklingStarsAndMeteor(
         MatrixStack matrices,
-        VertexConsumer vc,
+        VertexConsumerProvider consumers,
+        VertexConsumerProvider.Immediate imm,
+        RenderLayer dotLayer,
+        RenderLayer glintLayer,
         Camera camera,
         float skyR,
         double t,
         boolean extraDense
     ) {
-        float starDist = skyR * 0.92f;
-        int count = extraDense ? TWINKLE_STAR_COUNT : (TWINKLE_STAR_COUNT / 2);
-        for (int i = 0; i < count; i++) {
+        float starDist = skyR * 0.955f;
+        int stride = extraDense ? 1 : 2;
+
+        // Pass 1: Smooth anti-aliased round pinpoint stars (zero diamond/pixel artifacts)
+        VertexConsumer dotVc = consumers.getBuffer(dotLayer);
+        for (int i = 0; i < TWINKLE_STAR_COUNT; i += stride) {
+            if (STAR_HERO[i]) continue;
             float tw = 0.5f + 0.5f * (float) Math.sin(t * STAR_SPEED[i] + STAR_PHASE[i]);
-            float br = 0.28f + 0.72f * (tw * tw);
-            float half = starDist * STAR_SIZE[i] * (0.82f + 0.26f * tw);
+            float br = 0.42f + 0.58f * (tw * tw);
+            float half = starDist * STAR_SIZE[i] * (0.90f + 0.16f * tw);
             int cr = clampByte(STAR_R[i] * br);
             int cg = clampByte(STAR_G[i] * br);
             int cb = clampByte(STAR_B[i] * br);
-            int ca = clampByte(255f * br);
+            int ca = clampByte(255f * (0.55f + 0.45f * tw));
 
             matrices.push();
             matrices.translate(STAR_DX[i] * starDist, STAR_DY[i] * starDist, STAR_DZ[i] * starDist);
             matrices.multiply(camera.getRotation());
-            singleSidedQuad(vc, matrices.peek(), -half, -half, 0f, half, -half, 0f, half, half, 0f, -half, half, 0f, cr, cg, cb, ca, 0f, 0f, 1f);
+            singleSidedQuad(dotVc, matrices.peek(), -half, -half, 0f, half, -half, 0f, half, half, 0f, -half, half, 0f, cr, cg, cb, ca, 0f, 0f, 1f);
             matrices.pop();
         }
-
-        // Occasional subtle shooting star gliding gracefully high across the dome every ~9s
+        // Subtle shooting star tail using smooth round star sprite
         double cycle = 9.0;
         double localT = t % cycle;
-        if (localT < 1.35) {
+        boolean meteorActive = localT < 1.35;
+        float meteorFade = 0.0f;
+        double meteorAz = 0.0;
+        double meteorEl = 0.0;
+        float mDist = skyR * 0.94f;
+        if (meteorActive) {
             float p = (float) (localT / 1.35);
-            float fade = (float) Math.sin(p * Math.PI);
+            meteorFade = (float) Math.sin(p * Math.PI);
             long eventIdx = (long) Math.floor(t / cycle);
             double baseAz = (eventIdx * 2.39996) % (Math.PI * 2.0);
-            double az = baseAz + p * 0.42;
-            double el = 0.68 - p * 0.26;
-            float mDist = skyR * 0.90f;
-
-            for (int seg = 0; seg < 6; seg++) {
-                float back = seg * 0.022f;
-                double saz = az - back * 1.45;
-                double sel = el + back * 0.90;
+            meteorAz = baseAz + p * 0.42;
+            meteorEl = 0.68 - p * 0.26;
+            for (int seg = 1; seg < 8; seg++) {
+                float back = seg * 0.017f;
+                double saz = meteorAz - back * 1.45;
+                double sel = meteorEl + back * 0.90;
                 float cx = (float) (Math.cos(sel) * Math.cos(saz)) * mDist;
                 float cy = (float) Math.sin(sel) * mDist;
                 float cz = (float) (Math.cos(sel) * Math.sin(saz)) * mDist;
-                float k = (1.0f - seg / 6.0f);
-                float br = fade * k * k;
-                float half = mDist * (seg == 0 ? 0.024f : 0.013f * k);
-                int cr = clampByte((seg == 0 ? 255 : 210) * br);
-                int cg = clampByte((seg == 0 ? 255 : 228) * br);
-                int cb = clampByte(255 * br);
-                int ca = clampByte(255 * br);
-
+                float k = (1.0f - seg / 8.0f);
+                float br = meteorFade * k * k;
+                float half = mDist * (0.010f * k + 0.002f);
                 matrices.push();
                 matrices.translate(cx, cy, cz);
                 matrices.multiply(camera.getRotation());
-                singleSidedQuad(vc, matrices.peek(), -half, -half, 0f, half, -half, 0f, half, half, 0f, -half, half, 0f, cr, cg, cb, ca, 0f, 0f, 1f);
+                singleSidedQuad(dotVc, matrices.peek(), -half, -half, 0f, half, -half, 0f, half, half, 0f, -half, half, 0f,
+                    clampByte(218 * br), clampByte(234 * br), clampByte(255 * br), clampByte(235 * br), 0f, 0f, 1f);
                 matrices.pop();
             }
         }
+        if (imm != null) imm.draw(dotLayer);
+
+        // Pass 2: Delicate hero sparkle stars (smooth circular core + thin tapered diffraction rays)
+        VertexConsumer glintVc = consumers.getBuffer(glintLayer);
+        for (int i = 0; i < TWINKLE_STAR_COUNT; i += stride) {
+            if (!STAR_HERO[i]) continue;
+            float tw = 0.5f + 0.5f * (float) Math.sin(t * STAR_SPEED[i] + STAR_PHASE[i]);
+            float br = 0.52f + 0.48f * (tw * tw);
+            float half = starDist * STAR_SIZE[i] * (0.86f + 0.24f * tw);
+            int cr = clampByte(STAR_R[i] * br);
+            int cg = clampByte(STAR_G[i] * br);
+            int cb = clampByte(STAR_B[i] * br);
+            int ca = clampByte(255f * (0.60f + 0.40f * tw));
+
+            matrices.push();
+            matrices.translate(STAR_DX[i] * starDist, STAR_DY[i] * starDist, STAR_DZ[i] * starDist);
+            matrices.multiply(camera.getRotation());
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(STAR_ROT[i]));
+            singleSidedQuad(glintVc, matrices.peek(), -half, -half, 0f, half, -half, 0f, half, half, 0f, -half, half, 0f, cr, cg, cb, ca, 0f, 0f, 1f);
+            matrices.pop();
+        }
+        if (meteorActive) {
+            float cx = (float) (Math.cos(meteorEl) * Math.cos(meteorAz)) * mDist;
+            float cy = (float) Math.sin(meteorEl) * mDist;
+            float cz = (float) (Math.cos(meteorEl) * Math.sin(meteorAz)) * mDist;
+            float half = mDist * 0.020f;
+            matrices.push();
+            matrices.translate(cx, cy, cz);
+            matrices.multiply(camera.getRotation());
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(28.0f));
+            singleSidedQuad(glintVc, matrices.peek(), -half, -half, 0f, half, -half, 0f, half, half, 0f, -half, half, 0f,
+                255, 255, 255, clampByte(255 * meteorFade), 0f, 0f, 1f);
+            matrices.pop();
+        }
+        if (imm != null) imm.draw(glintLayer);
     }
 
     private static int clampByte(float v) {
