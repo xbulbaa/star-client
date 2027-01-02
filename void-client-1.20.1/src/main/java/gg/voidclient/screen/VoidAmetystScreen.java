@@ -251,7 +251,7 @@ public final class VoidAmetystScreen extends Screen {
         int botY = winY + winH - 48;
         boolean hvEd = hit(mouseX, mouseY, tx, botY, tw, 18);
         VoidWidgets.drawRoundedRect(ctx, tx, botY, tw, 18, 5, hvEd ? 0xFFFFFFFF : 0xFFEFEAFF, hvEd ? 0xFFEDE9FE : 0xFFD4CCF8, 0xFFFFFFFF, 1.0f);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, "Edytor HUD", tx + tw / 2, botY + 5, VoidWidgets.INK_DARK);
+        ctx.drawText(this.textRenderer, "Edytor HUD", (tx + tw / 2) - this.textRenderer.getWidth("Edytor HUD") / 2, botY + 5, VoidWidgets.INK_DARK, false);
 
         boolean hvBk = hit(mouseX, mouseY, tx, botY + 21, tw, 18);
         VoidWidgets.drawRoundedRect(ctx, tx, botY + 21, tw, 18, 5, hvBk ? 0xE0212334 : 0xAA131520, hvBk ? 0xEE141622 : 0xBB0A0B11, hvBk ? 0x66C4B5FD : 0x22FFFFFF, 1.0f);

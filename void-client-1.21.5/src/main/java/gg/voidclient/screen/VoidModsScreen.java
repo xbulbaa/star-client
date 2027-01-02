@@ -331,7 +331,7 @@ public final class VoidModsScreen extends Screen {
             if (modMenuLoaded) {
                 boolean hvM = hit(mouseX, mouseY, mmBtnX, mmBtnY, mmBtnW, 19);
                 VoidWidgets.drawRoundedRect(ctx, mmBtnX, mmBtnY, mmBtnW, 19, 5, hvM ? 0xFFFFFFFF : 0xFFF3F1FF, hvM ? 0xFFEDE9FE : 0xFFD5CEF8, 0xFFFFFFFF, 1.0f);
-                ctx.drawCenteredTextWithShadow(this.textRenderer, "Mod Menu", mmBtnX + mmBtnW / 2, mmBtnY + 6, VoidWidgets.INK_DARK);
+                ctx.drawText(this.textRenderer, "Mod Menu", (mmBtnX + mmBtnW / 2) - this.textRenderer.getWidth("Mod Menu") / 2, mmBtnY + 6, VoidWidgets.INK_DARK, false);
             }
         }
     }

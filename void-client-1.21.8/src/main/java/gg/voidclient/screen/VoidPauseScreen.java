@@ -121,7 +121,7 @@ public final class VoidPauseScreen extends GameMenuScreen {
                     VoidWidgets.lerpArgb(0xFFF6F5FF, 0xFFFFFFFF, h),
                     VoidWidgets.lerpArgb(0xFFCFC6FA, 0xFFE6E0FE, h),
                     0xFFFFFFFF, 1.0f);
-                ctx.drawCenteredTextWithShadow(this.textRenderer, LABELS[i], btnX + btnW / 2, dy + 7, VoidWidgets.INK_DARK);
+                ctx.drawText(this.textRenderer, LABELS[i], btnX + (btnW - this.textRenderer.getWidth(LABELS[i])) / 2, dy + 7, VoidWidgets.INK_DARK, false);
             } else if (i == 4) {
                 VoidWidgets.drawCapsule(ctx, btnX, dy, btnW, btnH,
                     VoidWidgets.lerpArgb(0xCC3C232A, 0xE6542E38, h),

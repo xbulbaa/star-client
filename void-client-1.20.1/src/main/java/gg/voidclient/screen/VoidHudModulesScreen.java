@@ -255,7 +255,7 @@ public final class VoidHudModulesScreen extends Screen {
         VoidWidgets.drawCapsule(ctx, topModsX, topBtnY, 46, topBtnH, 0xE6221B3A, 0xEE141024, 0x66C4B5FD, 1.0f);
         ctx.drawCenteredTextWithShadow(this.textRenderer, "Moduły", topModsX + 23, topBtnY + 4, 0xFFE9D5FF);
         VoidWidgets.drawCapsule(ctx, topCloseX, topBtnY, 44, topBtnH, 0xFFF3F1FF, 0xFFD5CEF8, 0xFFFFFFFF, 1.0f);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, "Gotowe", topCloseX + 22, topBtnY + 4, VoidWidgets.INK_DARK);
+        ctx.drawText(this.textRenderer, "Gotowe", (topCloseX + 22) - this.textRenderer.getWidth("Gotowe") / 2, topBtnY + 4, VoidWidgets.INK_DARK, false);
 
         // Live draggable HUD elements
         String pName = (this.client != null && this.client.getSession() != null) ? this.client.getSession().getUsername() : "Gracz";
@@ -342,7 +342,7 @@ public final class VoidHudModulesScreen extends Screen {
         boolean hMain = hit(mouseX, mouseY, mainBtnX, mainBtnY, mainBtnW, mainBtnH);
         if (hMain) VoidWidgets.drawSoftGlowBorder(ctx, mainBtnX, mainBtnY, mainBtnW, mainBtnH, 6, 0x3EC4B5FD, 2);
         VoidWidgets.drawRoundedRect(ctx, mainBtnX, mainBtnY, mainBtnW, mainBtnH, 6, hMain ? 0xFFFFFFFF : 0xFFF3F1FF, hMain ? 0xFFEDE9FE : 0xFFD5CEF8, 0xFFFFFFFF, 1.0f);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, "Moduły HUD", cx, mainBtnY + 7, VoidWidgets.INK_DARK);
+        ctx.drawText(this.textRenderer, "Moduły HUD", (cx) - this.textRenderer.getWidth("Moduły HUD") / 2, mainBtnY + 7, VoidWidgets.INK_DARK, false);
 
         // Floating bottom Inspector Dock
         if (selectedId != null) {

@@ -212,7 +212,7 @@ public final class VoidAccountsScreen extends Screen {
 
         boolean hvIas = hit(mouseX, mouseY, iasX, iasY, iasW, 20);
         VoidWidgets.drawRoundedRect(ctx, iasX, iasY, iasW, 20, 5, hvIas ? 0xFFFFFFFF : 0xFFF3F1FF, hvIas ? 0xFFEDE9FE : 0xFFD5CEF8, 0xFFFFFFFF, 1.0f);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, iasLoaded ? "Otwórz IAS" : (modMenuLoaded ? "Mod Menu" : "Mody"), iasX + iasW / 2, iasY + 6, VoidWidgets.INK_DARK);
+        ctx.drawText(this.textRenderer, iasLoaded ? "Otwórz IAS" : (modMenuLoaded ? "Mod Menu" : "Mody"), (iasX + iasW / 2) - this.textRenderer.getWidth(iasLoaded ? "Otwórz IAS" : (modMenuLoaded ? "Mod Menu" : "Mody")) / 2, iasY + 6, VoidWidgets.INK_DARK, false);
 
         // Right Offline Vault
         VoidWidgets.drawRoundedRect(ctx, rightX, rightY, rightW, rightH, 8, 0xC410111A, 0xD4090A10, 0x22FFFFFF, 1.0f);
@@ -246,7 +246,7 @@ public final class VoidAccountsScreen extends Screen {
 
         boolean hvAdd = hit(mouseX, mouseY, addX, addY, addW, inputH);
         VoidWidgets.drawRoundedRect(ctx, addX, addY, addW, inputH, 5, hvAdd ? 0xFFFFFFFF : 0xFFEFEAFF, hvAdd ? 0xFFEDE9FE : 0xFFD5CEF8, 0xFFFFFFFF, 1.0f);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, "+ Dodaj", addX + addW / 2, addY + 6, VoidWidgets.INK_DARK);
+        ctx.drawText(this.textRenderer, "+ Dodaj", (addX + addW / 2) - this.textRenderer.getWidth("+ Dodaj") / 2, addY + 6, VoidWidgets.INK_DARK, false);
     }
 
     @Override

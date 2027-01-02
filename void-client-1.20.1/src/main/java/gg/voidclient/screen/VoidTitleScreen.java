@@ -175,7 +175,7 @@ public final class VoidTitleScreen extends Screen {
             VoidWidgets.lerpArgb(0xFFF6F5FF, 0xFFFFFFFF, playHover),
             VoidWidgets.lerpArgb(0xFFD5CEF8, 0xFFEDE9FE, playHover),
             0xFFFFFFFF, 1.0f);
-        ctx.drawCenteredTextWithShadow(this.textRenderer, "Graj", playX + mainBtnW / 2, py + 7, VoidWidgets.INK_DARK);
+        ctx.drawText(this.textRenderer, "Graj", playX + (mainBtnW - this.textRenderer.getWidth("Graj")) / 2, py + 7, VoidWidgets.INK_DARK, false);
 
         boolean hSrv = hit(mouseX, mouseY, srvX, srvY, mainBtnW, mainBtnH);
         srvHover += ((hSrv ? 1.0f : 0.0f) - srvHover) * 0.24f;

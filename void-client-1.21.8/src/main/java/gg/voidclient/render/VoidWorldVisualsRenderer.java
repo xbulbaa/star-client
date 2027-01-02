@@ -5,9 +5,13 @@ import gg.voidclient.config.VoidClientConfig;
 import gg.voidclient.cosmetics.VoidCosmeticsManager;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.RenderSystem;
+import gg.voidclient.mixin.GameRendererAccessor;
 import net.minecraft.client.render.Camera;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
+import net.minecraft.client.render.fog.FogRenderer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
@@ -239,7 +243,7 @@ public final class VoidWorldVisualsRenderer {
         float viewDistBlocks = mc.options.getViewDistance().getValue() * 16.0f;
         float farPlane = mc.gameRenderer.getFarPlaneDistance();
         // Keep the entire spherical dome strictly inside farPlane and strictly behind loaded chunks
-        float skyR = Math.min(farPlane * 0.90f, Math.max(viewDistBlocks * 1.65f + 64.0f, 280.0f));
+        float skyR = Math.min(farPlane * 0.85f, Math.max(viewDistBlocks * 1.50f + 32.0f, 200.0f));
         float intensity = Math.max(0.25f, Math.min(1.5f, cfg.auroraIntensity));
         float heightScale = Math.max(0.6f, Math.min(1.5f, cfg.auroraHeight / 62.0f));
         double animT = t * Math.max(0.2f, Math.min(2.5f, cfg.auroraSpeed)) * 0.42;
@@ -260,6 +264,10 @@ public final class VoidWorldVisualsRenderer {
         RenderLayer bhLayer = RenderLayer.getEntityTranslucentEmissive(blackHoleTexture(cfg.blackHoleStyle));
 
 
+        GpuBufferSlice oldFog = RenderSystem.getShaderFog();
+        GpuBufferSlice noFog = ((GameRendererAccessor) mc.gameRenderer).voidClient$getFogRenderer().getFogBuffer(FogRenderer.FogType.NONE);
+        RenderSystem.setShaderFog(noFog);
+        try {
             // 1) Seamless solid pitch-black spherified cube dome (zero zenith pinch, zero chunk-corner clip)
             matrices.push();
             MatrixStack.Entry skyEntry = matrices.peek();
@@ -283,7 +291,7 @@ public final class VoidWorldVisualsRenderer {
                 renderTwinklingStarsAndMeteor(matrices, consumers, imm, starDotLayer, twinkleLayer, camera, skyR, t, isStars);
             }
 
-            // 2) Spherical-curved additive Aurora Borealis ribbons (strictly inside skyR, never clips ceiling!)
+            // 2) Spherical-curved Aurora Borealis ribbons (strictly inside skyR, never clips ceiling!)
             if (cfg.auroraEnabled) {
                 matrices.push();
                 MatrixStack.Entry aurEntry = matrices.peek();
@@ -318,7 +326,9 @@ public final class VoidWorldVisualsRenderer {
                 matrices.pop();
                 if (imm != null) imm.draw(bhLayer);
             }
-
+        } finally {
+            RenderSystem.setShaderFog(oldFog);
+        }
     }
 
     private static float smoothstep(float e0, float e1, float x) {

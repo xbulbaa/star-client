@@ -241,7 +241,7 @@ public final class VoidWorldVisualsRenderer {
         float viewDistBlocks = mc.options.getViewDistance().getValue() * 16.0f;
         float farPlane = mc.gameRenderer.getFarPlaneDistance();
         // Keep the entire spherical dome strictly inside farPlane and strictly behind loaded chunks
-        float skyR = Math.min(farPlane * 0.90f, Math.max(viewDistBlocks * 1.65f + 64.0f, 280.0f));
+        float skyR = Math.min(farPlane * 0.85f, Math.max(viewDistBlocks * 1.50f + 32.0f, 200.0f));
         float intensity = Math.max(0.25f, Math.min(1.5f, cfg.auroraIntensity));
         float heightScale = Math.max(0.6f, Math.min(1.5f, cfg.auroraHeight / 62.0f));
         double animT = t * Math.max(0.2f, Math.min(2.5f, cfg.auroraSpeed)) * 0.42;
