@@ -290,7 +290,6 @@ public final class VoidMultiplayerScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        this.renderBackground(ctx, mouseX, mouseY, delta);
 
         // Centered classic title
         ctx.drawCenteredTextWithShadow(this.textRenderer, "Graj w trybie wieloosobowym", this.width / 2, 13, 0xFFFFFFFF);

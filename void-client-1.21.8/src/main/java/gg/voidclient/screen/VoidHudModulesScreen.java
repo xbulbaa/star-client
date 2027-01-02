@@ -229,7 +229,6 @@ public final class VoidHudModulesScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        this.renderBackground(ctx, mouseX, mouseY, delta);
         VoidClientConfig cfg = VoidClientMod.CONFIG;
         int cx = this.width / 2;
 

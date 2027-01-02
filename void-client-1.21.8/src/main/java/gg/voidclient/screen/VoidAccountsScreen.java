@@ -176,7 +176,6 @@ public final class VoidAccountsScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        this.renderBackground(ctx, mouseX, mouseY, delta);
         VoidWidgets.drawAmbientMotes(ctx, this.width, this.height, 0.22f);
         VoidWidgets.drawObsidianWindow(ctx, winX, winY, winW, winH, 10, Math.max(0.2f, VoidWidgets.genieProgress(0.0f)));
 

@@ -99,7 +99,6 @@ public final class VoidPauseScreen extends GameMenuScreen {
 
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
-        this.renderBackground(ctx, mouseX, mouseY, delta);
 
         // Top-right "Ametyst / client" wordmark
         String w1 = "Ametyst";
